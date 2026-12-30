@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: M0 complete ([findings](../project/spike-findings.md)). M1 and M2 built and passing locally on 2026-12-30; M3 and M5 built and passing locally. M4 is not started. CI has not yet run.
+Status: M0 complete ([findings](../project/spike-findings.md)). M1 and M2 built and passing locally on 2026-12-30; M3 and M5 built and passing locally. M4 is not started. CI passed for the first time on 2026-12-30 (commit `6174556`); it skips the audio playback tests.
 
 ```mermaid
 flowchart LR
@@ -35,7 +35,7 @@ Prerequisites: approval; free disk space (20 GB or more suggested); install the 
 Workspace and CI; shell, tokens and navigation; create/open/save/recent projects; migrations; settings; error contract; type generation; test harnesses (V7, V8).
 **Exit:** AC-2; renders correctly at both target sizes.
 
-**Result:** AC-2 passes, automated in `crates/ad-project/tests` and `tests/native`. Both sizes checked in Chromium screenshots; the real webview was checked at 1440×900. Still open: a manual check of the "Browse…" folder dialog, a first CI run, and undo/redo, which has nothing to act on until M3.
+**Result:** AC-2 passes, automated in `crates/ad-project/tests` and `tests/native`. Both sizes checked in Chromium screenshots; the real webview was checked at 1440×900. Still open: a manual check of the "Browse…" folder dialog and undo/redo, which has nothing to act on until M3.
 
 ## M2 — Synthesis
 

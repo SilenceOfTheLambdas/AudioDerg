@@ -11,8 +11,8 @@ jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
@@ -34,7 +34,7 @@ jobs:
           libappindicator-gtk3-devel librsvg2-devel libxdo-devel dbus-devel rustup nodejs npm
           alsa-lib-devel pipewire-devel pulseaudio-libs-devel
           xorg-x11-server-Xvfb dbus-daemon
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup-init -y --profile minimal -c clippy -c rustfmt
       - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: npm ci && npm run build
@@ -53,5 +53,5 @@ jobs:
   licences:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
