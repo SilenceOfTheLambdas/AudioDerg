@@ -19,7 +19,6 @@ async function mockBackend(page: Page, open: boolean) {
       ],
       settings: {
         uiScale: 1,
-        sidebarCollapsed: false,
         inspectorCollapsed: false,
         reopenLastProject: true,
         projectFolder: "/home/dev/Documents/AudioDerg",
@@ -70,7 +69,7 @@ async function mockBackend(page: Page, open: boolean) {
       tracks: ["Drums", "Bass", "Harmony", "Melody"].map((name, t) => ({
         id: name,
         name,
-        color: ["#f59e0b", "#38bdf8", "#a78bfa", "#f472b6"][t],
+        color: ["#ff8a5c", "#5fd4ff", "#b6a2ff", "#ffd84d"][t],
         gainDb: -t,
         pan: 0,
         mute: false,
@@ -202,6 +201,21 @@ for (const [width, height] of [
       await page.getByRole("button", { name: "Sound FX Studio" }).click();
       await page.getByRole("button", { name: "Generate" }).click();
       await expect(page.getByRole("button", { name: "Variation 8" })).toBeInViewport();
+
+      // Dials turn by dragging, by arrow keys and by typing.
+      const dial = page.getByRole("slider", { name: "Intensity slider" });
+      const number = page.getByLabel("Intensity", { exact: true });
+      const at = await dial.boundingBox();
+      if (!at) throw new Error("no dial");
+      await page.mouse.move(at.x + 20, at.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(at.x + 20, at.y - 10, { steps: 3 });
+      await page.mouse.up();
+      await expect(number).toHaveValue("80");
+      await page.keyboard.press("ArrowDown");
+      await expect(number).toHaveValue("79");
+      await number.fill("60");
+      await expect(dial).toHaveValue("600");
       const main = page.getByRole("main");
       expect(await main.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0);
       await page.screenshot({ path: `test-results/shots/${width}-sfx.png` });
@@ -261,6 +275,10 @@ for (const [width, height] of [
       await page.keyboard.press("Delete");
       await expect(clips).toHaveCount(8);
 
+      // Bar numbers sit over the bars they name.
+      const lane = await page.getByTestId("lane-Drums").boundingBox();
+      expect((await page.getByTestId("ruler").boundingBox())?.x).toBe(lane?.x);
+
       // Drag the ruler to set a loop region of one bar.
       const ruler = await page.getByTestId("ruler").boundingBox();
       if (!ruler) throw new Error("no ruler");
@@ -309,6 +327,25 @@ for (const [width, height] of [
       await page.getByRole("button", { name: "Generate loop" }).click();
       await expect(page.getByRole("dialog", { name: "Generate loop" })).toBeVisible();
       await page.screenshot({ path: `test-results/shots/${width}-compose.png` });
+    });
+
+    test("nothing spills out at the largest interface scale", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "24px";
+      });
+      for (const name of ["Sound FX Studio", "Music Studio", "Asset Library"]) {
+        await page.getByRole("button", { name }).click();
+        const spill = await page.evaluate(
+          () =>
+            [...document.querySelectorAll("header, footer, header button, footer button")].filter(
+              (e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth,
+            ).length,
+        );
+        expect(spill, name).toBe(0);
+      }
+      await page.screenshot({ path: `test-results/shots/${width}-scaled.png` });
     });
 
     test("layer editor", async ({ page }) => {

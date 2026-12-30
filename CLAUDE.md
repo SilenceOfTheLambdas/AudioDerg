@@ -119,25 +119,25 @@ Confirm platform support, maintenance, security, licensing and interoperability 
 
 AudioDerg should look like a professional desktop creative workstation, not a generic SaaS dashboard. Build an original, coherent design rather than copying a proprietary application.
 
-### Initial design tokens
+### Design tokens
 
-| Token | Proposed value |
+The approved look is **Signal** (2026-12-30): neutral graphite, with colour used only for sound. `src/design-system/tokens.css` is the source; [ui-ux.md](docs/design/ui-ux.md) explains it.
+
+| Token | Value |
 | --- | --- |
-| Background | `#101318` |
-| Panel | `#191E26` |
-| Elevated surface | `#242B35` |
-| Border | `#343E4C` |
-| Primary text | `#E8EDF4` |
-| Sound FX accent | `#2DD4BF` |
-| Music accent | `#A78BFA` |
-| Warning | `#FBBF24` |
+| Background | `#101113` |
+| Panel | `#1A1B1F` |
+| Elevated surface | `#26282D` |
+| Primary text | `#F1F1EF` |
+| Sound FX accent | `#5FD4FF` |
+| Music accent | `#B6A2FF` |
+| Warning | `#FFD84D` |
 
-Use Inter, JetBrains Mono for technical values and Lucide icons where suitable. Use a 4 px spacing base and restrained 6–8 px radii. Centralise tokens in the design system; validate accessible contrast and focus states.
+Use Instrument Sans with tabular figures, and Lucide icons where suitable. Use a 4 px spacing base, pill-shaped buttons and 10–16 px radii on fields and panels. Centralise tokens in the design system; validate accessible contrast and focus states.
 
 ### Workspace design
 
-- Persistent toolbar: project selection, global actions, export and settings.
-- Left sidebar: Overview, Sound FX Studio, Music Studio, Audio Editor, Asset Library, Exports, Settings; project collections.
+- Top bar: project actions, workspace tabs (Overview, Sound, Music, Editor, Library, Exports, Settings), undo/redo and export.
 - Central workspace: prioritise generation, waveforms or arrangement timeline.
 - Contextual right inspector: properties of the selected sound, clip or track.
 - Shared transport: play/pause, stop, position, loop and output controls.

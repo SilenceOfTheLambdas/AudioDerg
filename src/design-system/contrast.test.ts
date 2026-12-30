@@ -19,17 +19,20 @@ function contrast(a: string, b: string): number {
 }
 
 describe("WCAG AA", () => {
-  const surfaces = ["bg", "panel", "elevated"];
+  const surfaces = ["canvas", "bg", "panel", "elevated"];
 
-  it.each(["text", "text-muted", "accent-sfx", "accent-music", "warning", "danger"])("%s as text", (fg) => {
-    for (const surface of surfaces) expect(contrast(fg, surface), surface).toBeGreaterThanOrEqual(4.5);
-  });
+  it.each(["text", "text-muted", "accent-sfx", "accent-music", "warning", "danger", "voice-2", "voice-5"])(
+    "%s as text",
+    (fg) => {
+      for (const surface of surfaces) expect(contrast(fg, surface), surface).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 
   it("control outlines are visible against the surfaces inputs sit on", () => {
-    for (const surface of ["bg", "panel"]) {
+    for (const surface of ["bg", "panel", "canvas"]) {
       expect(contrast("control-border", surface), surface).toBeGreaterThanOrEqual(3);
     }
   });
 
-  it("primary button label", () => expect(contrast("bg", "accent-sfx")).toBeGreaterThanOrEqual(4.5));
+  it("primary button label", () => expect(contrast("bg", "text")).toBeGreaterThanOrEqual(4.5));
 });

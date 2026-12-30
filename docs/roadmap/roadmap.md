@@ -67,6 +67,16 @@ Choices and limits: the arrangement is mixed ahead of playback and mixed again a
 
 Ideas for later, not planned: piano and other sampled instruments (needs CC0 or licensed recordings), electric piano, organ and plucked strings by synthesis, MIDI controllers, effects, per-step chance, stem export and calm/intense loop variants.
 
+## Redesign
+
+Approved on 2026-12-30, before M6. Each stage gives something to try.
+
+1. **Look, logo and icons** — built on 2026-12-30 ([design](../design/ui-ux.md)). Checked in Chromium at 1280 × 720 and 1920 × 1080, at 150% interface scale, and in the real app at 1440 × 900.
+2. **Sound engine 2 and graph editor** — a node graph plus volume, pitch and cutoff curves drawn on the waveform; a richer synth voice (unison, wave morphing, drift, glide, chorus, echo, reverb). Engine 1 stays so saved sounds do not change.
+3. **Synth generator** — sound pad, layered soundscapes, smooth chords and an intensity curve; then risers, sweeps and drones.
+4. **Beat systems** — even-spacing rhythms per lane, per-step loudness, chance, rolls and timing, a beat map with variations, chord and arpeggio tools, fills and live pads.
+5. **Fedora package** — RPM with menu entry; check the icon in the menu, taskbar and window on KDE.
+
 ## M6 — Production readiness
 
 Full acceptance run, performance report, RPM packaging, user and contributor docs, security policy, licence audit, name check.

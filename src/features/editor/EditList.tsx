@@ -1,6 +1,5 @@
 import { X } from "lucide-react";
 import { Button } from "../../design-system/Button.tsx";
-import { inputClass } from "../../design-system/Field.tsx";
 import type { Asset } from "../../generated/Asset.ts";
 import type { EditOp } from "../../generated/EditOp.ts";
 import { RATE, seconds } from "../../lib/format.ts";
@@ -47,7 +46,7 @@ export function EditList({ asset }: { asset: Asset }) {
               <span className="flex-1">
                 {NAMES[op.op]}
                 {op.op === "trim" && (
-                  <span className="font-mono text-text-muted">
+                  <span className="text-text-muted">
                     {" "}
                     {seconds(op.start)} to {seconds(op.end)}
                   </span>
@@ -63,7 +62,7 @@ export function EditList({ asset }: { asset: Asset }) {
                       Number(e.target.value) !== field.value && replace(field.with(Number(e.target.value)))
                     }
                     onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                    className={`h-7 w-18! font-mono ${inputClass}`}
+                    className="control w-18"
                   />
                   <span className="w-8 text-text-muted">{field.label}</span>
                 </>

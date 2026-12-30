@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { Dialog } from "../../design-system/Dialog.tsx";
 import { Field } from "../../design-system/Field.tsx";
+import { Range } from "../../design-system/Range.tsx";
 import type { ExportRecord } from "../../generated/ExportRecord.ts";
 import type { ExportSettings } from "../../generated/ExportSettings.ts";
 import { seconds } from "../../lib/format.ts";
@@ -10,8 +11,6 @@ import { guard, useStore } from "../../lib/store.ts";
 import { useLibrary } from "../library/store.ts";
 import { FolderField } from "../projects/FolderField.tsx";
 import { EXPORT_PRESETS, isMusic, useExport } from "./store.ts";
-
-const selectClass = "h-7 rounded-md border border-control-border bg-bg px-2";
 
 function Choice<T extends string | number>(props: {
   label: string;
@@ -23,7 +22,7 @@ function Choice<T extends string | number>(props: {
     <label className="flex flex-col gap-1 text-text-muted">
       {props.label}
       <select
-        className={`text-text ${selectClass}`}
+        className="control"
         value={props.value}
         onChange={(e) => {
           const picked = props.options.find(([v]) => String(v) === e.target.value);
@@ -81,12 +80,7 @@ export function ExportDialog() {
       <form onSubmit={(e) => void submit(e)} className="space-y-3">
         <div className="flex flex-wrap gap-2">
           {Object.entries(EXPORT_PRESETS).map(([name, preset]) => (
-            <Button
-              key={name}
-              aria-pressed={same(settings, preset)}
-              className={same(settings, preset) ? "border-accent-sfx" : ""}
-              onClick={() => change(preset)}
-            >
+            <Button key={name} aria-pressed={same(settings, preset)} onClick={() => change(preset)}>
               {name}
             </Button>
           ))}
@@ -129,13 +123,12 @@ export function ExportDialog() {
           {ogg && (
             <label className="flex flex-col gap-1 text-text-muted">
               Quality {settings.quality}
-              <input
-                type="range"
+              <Range
                 min={0}
                 max={10}
                 value={settings.quality}
                 onChange={(e) => change({ quality: Number(e.target.value) })}
-                className="h-7 accent-accent-sfx"
+                className="h-8"
               />
             </label>
           )}

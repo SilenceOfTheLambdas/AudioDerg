@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
-import { inputClass } from "../../design-system/Field.tsx";
 import type { Asset } from "../../generated/Asset.ts";
 import type { AssetKind } from "../../generated/AssetKind.ts";
 import { seconds } from "../../lib/format.ts";
@@ -22,7 +21,7 @@ function Saved({ label, value, onSave }: { label: string; value: string; onSave:
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => draft !== value && onSave(draft)}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className={`mt-0.5 h-7 ${inputClass}`}
+        className="control mt-0.5 w-full"
       />
     </label>
   );
@@ -67,7 +66,7 @@ export function AssetDetails({ asset }: { asset: Asset }) {
         <select
           value={asset.kind}
           onChange={(e) => save({ kind: e.target.value as AssetKind })}
-          className="mt-0.5 h-7 w-full rounded-md border border-control-border bg-bg px-2 text-text"
+          className="control mt-0.5 w-full"
         >
           <option value="sfx">Sound effect</option>
           <option value="music">Music</option>

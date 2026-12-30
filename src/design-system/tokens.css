@@ -1,22 +1,38 @@
 @import "tailwindcss";
 
 /* The only place colours and fonts are defined. */
-@theme {
+@theme static {
   --color-*: initial;
-  --color-bg: #101318;
-  --color-panel: #191e26;
-  --color-elevated: #242b35;
-  --color-border: #343e4c;
-  --color-control-border: #66758c;
-  --color-text: #e8edf4;
-  --color-text-muted: #9aa6b8;
-  --color-accent-sfx: #2dd4bf;
-  --color-accent-music: #a78bfa;
-  --color-warning: #fbbf24;
-  --color-danger: #f87171;
+  --color-canvas: #0b0c0e;
+  --color-bg: #101113;
+  --color-panel: #1a1b1f;
+  --color-elevated: #26282d;
+  --color-border: #2b2d32;
+  --color-control-border: #6f737c;
+  --color-text: #f1f1ef;
+  --color-text-muted: #a3a6ad;
+  --color-accent-sfx: #5fd4ff;
+  --color-accent-music: #b6a2ff;
+  --color-warning: #ffd84d;
+  --color-danger: #ff8478;
 
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Parts, lanes and tracks: colour belongs to sound. */
+  --color-voice-1: #5fd4ff;
+  --color-voice-2: #ff8a5c;
+  --color-voice-3: #ffd84d;
+  --color-voice-4: #b6a2ff;
+  --color-voice-5: #7be495;
+
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+}
+
+/* The studio in front sets --accent. */
+@theme inline {
+  --color-accent: var(--accent);
+}
+
+:root {
+  --accent: var(--color-accent-sfx);
 }
 
 /* The root size is the UI scale; everything in rem follows it. */
@@ -32,6 +48,9 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: 0.8125rem;
+  font-weight: 500;
+  /* Also keeps this font from closing up around decimal points. */
+  font-variant-numeric: tabular-nums;
   user-select: none;
 }
 
@@ -41,10 +60,116 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent-sfx);
-  outline-offset: 1px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 dialog::backdrop {
-  background: rgb(0 0 0 / 60%);
+  background: rgb(0 0 0 / 65%);
+}
+
+* {
+  scrollbar-color: #45484f transparent;
+  scrollbar-width: thin;
+}
+
+@layer components {
+  /* What sound is drawn on. */
+  .dots {
+    background: radial-gradient(#26282d 1px, transparent 1.2px) 0 0 / 22px 22px var(--color-canvas);
+  }
+
+  input[type="color"].swatch {
+    appearance: none;
+    overflow: hidden;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  input[type="color"].swatch::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+
+  input[type="color"].swatch::-webkit-color-swatch {
+    border: 0;
+  }
+
+  .control {
+    height: 2rem;
+    border-radius: 0.625rem;
+    background-color: var(--color-elevated);
+    padding-inline: 0.625rem;
+    color: var(--color-text);
+  }
+
+  .control:disabled {
+    opacity: 0.45;
+  }
+
+  .control:hover:enabled {
+    background-color: #303238;
+  }
+
+  .control::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  /* Replaces the platform's bevelled drop-down. */
+  select.control {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23a3a6ad' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+    background-position: right 0.5rem center;
+    background-repeat: no-repeat;
+    background-size: 0.75rem;
+    padding-right: 1.625rem;
+    text-overflow: ellipsis;
+  }
+
+  input[type="number"].control {
+    appearance: textfield;
+  }
+
+  input[type="number"].control::-webkit-inner-spin-button {
+    display: none;
+  }
+
+  input[type="checkbox"] {
+    display: inline-grid;
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    appearance: none;
+    place-content: center;
+    border: 1.5px solid var(--color-control-border);
+    border-radius: 0.375rem;
+  }
+
+  input[type="checkbox"]:checked {
+    border-color: var(--color-text);
+    background:
+      var(--color-text)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23101113' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5'/%3E%3C/svg%3E")
+      center / 0.75rem no-repeat;
+  }
+
+  /* --from and --to are the filled stretch, set by Range. */
+  .range {
+    height: 1.25rem;
+    appearance: none;
+    background:
+      linear-gradient(to right, #45484f var(--from), var(--accent) var(--from) var(--to), #45484f var(--to))
+      center / 100% 0.25rem no-repeat;
+    border-radius: 0.125rem;
+    cursor: pointer;
+  }
+
+  .range::-webkit-slider-thumb {
+    width: 0.875rem;
+    height: 0.875rem;
+    appearance: none;
+    border-radius: 50%;
+    background: var(--color-text);
+    box-shadow: 0 0 0 3px var(--color-bg);
+  }
 }

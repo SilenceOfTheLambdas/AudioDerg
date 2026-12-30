@@ -4,8 +4,6 @@ import type { AudioDevice } from "../../generated/AudioDevice.ts";
 import { ipc, toAppError } from "../../lib/ipc.ts";
 import { useStore } from "../../lib/store.ts";
 
-const selectClass = "h-7 min-w-0 rounded-md border border-control-border bg-bg px-2";
-
 export function AudioSettings() {
   const { app, changeSettings } = useStore();
   const [devices, setDevices] = useState<AudioDevice[]>([]);
@@ -24,7 +22,7 @@ export function AudioSettings() {
         <select
           value={audioDevice}
           onChange={(e) => void changeSettings({ audioDevice: e.target.value })}
-          className={`flex-1 ${selectClass}`}
+          className="control min-w-0 flex-1"
         >
           <option value="">System default</option>
           {missing && <option value={audioDevice}>Saved device (not connected)</option>}
@@ -40,7 +38,7 @@ export function AudioSettings() {
         <select
           value={bufferSize}
           onChange={(e) => void changeSettings({ bufferSize: Number(e.target.value) })}
-          className={selectClass}
+          className="control"
         >
           {[256, 512, 1024, 2048].map((frames) => (
             <option key={frames} value={frames}>

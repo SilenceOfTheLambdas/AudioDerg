@@ -160,11 +160,11 @@ fn settings_round_trip_clamp_and_survive_corruption() -> Result {
     assert_eq!(store.settings(), AppSettings::default());
     store.save_settings(AppSettings {
         ui_scale: 9.0,
-        sidebar_collapsed: true,
+        inspector_collapsed: true,
         ..Default::default()
     })?;
     assert_eq!(store.settings().ui_scale, 1.5);
-    assert!(store.settings().sidebar_collapsed);
+    assert!(store.settings().inspector_collapsed);
 
     fs::write(tmp.path().join("settings.json"), "{ nonsense")?;
     assert_eq!(store.settings(), AppSettings::default());

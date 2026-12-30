@@ -2,7 +2,9 @@ import { Plus, Wand2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { Dialog } from "../../design-system/Dialog.tsx";
-import { Field, inputClass } from "../../design-system/Field.tsx";
+import { Field } from "../../design-system/Field.tsx";
+import { Range } from "../../design-system/Range.tsx";
+import { Segmented } from "../../design-system/Segmented.tsx";
 import type { Mood } from "../../generated/Mood.ts";
 import type { Scale } from "../../generated/Scale.ts";
 import type { Song } from "../../generated/Song.ts";
@@ -29,7 +31,6 @@ import { PatternEditor } from "./PatternEditor.tsx";
 import { useMusic } from "./store.ts";
 import { Timeline } from "./Timeline.tsx";
 
-const selectClass = "h-7 rounded-md border border-control-border bg-bg px-2 text-text";
 const MOODS: Mood[] = ["calm", "tense", "heroic", "mysterious", "upbeat", "melancholy"];
 const title = (word: string) => word[0]?.toUpperCase() + word.slice(1);
 
@@ -59,7 +60,7 @@ function Tempo({
           else e.target.value = String(value);
         }}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className={`h-7 w-16! font-mono ${inputClass}`}
+        className="control w-16"
       />
     </label>
   );
@@ -71,7 +72,7 @@ function KeyChoice({ song, change }: { song: Song; change: (changes: Partial<Son
       <label className="flex items-center gap-1 text-text-muted">
         Key
         <select
-          className={selectClass}
+          className="control"
           value={song.key}
           onChange={(e) => change({ key: Number(e.target.value) })}
         >
@@ -84,7 +85,7 @@ function KeyChoice({ song, change }: { song: Song; change: (changes: Partial<Son
       </label>
       <select
         aria-label="Scale"
-        className={selectClass}
+        className="control"
         value={song.scale}
         onChange={(e) => change({ scale: e.target.value as Scale })}
       >
@@ -97,7 +98,7 @@ function KeyChoice({ song, change }: { song: Song; change: (changes: Partial<Son
       <label className="flex items-center gap-1 text-text-muted">
         Time
         <select
-          className={selectClass}
+          className="control"
           value={song.beatsPerBar}
           onChange={(e) => change({ beatsPerBar: Number(e.target.value) })}
         >
@@ -131,7 +132,7 @@ function ComposeDialog({ song, onClose }: { song: Song; onClose: () => void }) {
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-1 text-text-muted">
             Mood
-            <select className={selectClass} value={mood} onChange={(e) => setMood(e.target.value as Mood)}>
+            <select className="control" value={mood} onChange={(e) => setMood(e.target.value as Mood)}>
               {MOODS.map((m) => (
                 <option key={m} value={m}>
                   {title(m)}
@@ -141,7 +142,7 @@ function ComposeDialog({ song, onClose }: { song: Song; onClose: () => void }) {
           </label>
           <label className="flex items-center gap-1 text-text-muted">
             Length
-            <select className={selectClass} value={bars} onChange={(e) => setBars(Number(e.target.value))}>
+            <select className="control" value={bars} onChange={(e) => setBars(Number(e.target.value))}>
               {[2, 4, 8, 12, 16].map((n) => (
                 <option key={n} value={n}>
                   {n} bars
@@ -194,8 +195,7 @@ function Master({ song }: { song: Song }) {
     <div className="ml-auto flex items-center gap-2">
       <label className="flex items-center gap-1 text-text-muted">
         Master
-        <input
-          type="range"
+        <Range
           aria-label="Master volume"
           min={-60}
           max={6}
@@ -203,9 +203,9 @@ function Master({ song }: { song: Song }) {
           value={song.masterDb}
           onChange={(e) => void edit((s) => ({ ...s, masterDb: Number(e.target.value) }), "master")}
           onDoubleClick={() => void edit((s) => ({ ...s, masterDb: 0 }))}
-          className="w-24 accent-accent-music"
+          className="w-24"
         />
-        <span className="w-10 text-right font-mono">{song.masterDb.toFixed(1)}</span>
+        <span className="w-10 text-right">{song.masterDb.toFixed(1)}</span>
       </label>
       {/* biome-ignore lint/a11y/useSemanticElements: a native meter cannot be styled to match */}
       <div
@@ -215,16 +215,16 @@ function Master({ song }: { song: Song }) {
         aria-valuemax={1}
         aria-valuenow={shown}
         tabIndex={-1}
-        className="h-2.5 w-40 overflow-hidden rounded-sm border border-control-border bg-bg"
+        className="h-1.5 w-40 overflow-hidden rounded-full bg-elevated"
       >
         <div
-          className={`h-full ${shown >= 1 ? "bg-danger" : "bg-accent-music"}`}
+          className={`h-full ${shown >= 1 ? "bg-danger" : "bg-accent"}`}
           style={{ width: `${shown * 100}%` }}
         />
       </div>
       <span
         role="status"
-        className={`w-24 font-mono ${clipping ? "text-danger" : "text-text-muted"}`}
+        className={`w-24 ${clipping ? "text-danger" : "text-text-muted"}`}
         title="Highest sample of the whole mix"
       >
         {info && info.frames > 0 ? `${clipping ? "Clips " : "Peak "}${info.peakDb.toFixed(1)}` : ""}
@@ -261,7 +261,7 @@ function AddClip({ song }: { song: Song }) {
   return (
     <select
       aria-label="Add clip"
-      className={selectClass}
+      className="control"
       value=""
       disabled={!track || (song.patterns.length === 0 && assets.length === 0)}
       title={track ? `Adds to ${track.name} at the playhead` : "Add a track first"}
@@ -309,26 +309,26 @@ export function MusicStudio() {
   const empty = songFrames(song) === 0;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
-        {(["arrange", "patterns"] as const).map((v) => (
-          <Button
-            key={v}
-            aria-pressed={view === v}
-            className={view === v ? "border-accent-music" : ""}
-            onClick={() => set({ view: v })}
-          >
-            {title(v)}
-          </Button>
-        ))}
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-2">
+        <Segmented
+          label="View"
+          value={view}
+          options={[
+            ["arrange", "Arrange"],
+            ["patterns", "Patterns"],
+          ]}
+          onChange={(v) => set({ view: v })}
+        />
         <Tempo value={song.tempo} onCommit={(tempo) => void edit((s) => setTempo(s, tempo))} />
         <KeyChoice song={song} change={change} />
+        <div className="flex-1" />
         <Button onClick={() => setComposing(true)}>
           <Wand2 size={14} /> Generate loop
         </Button>
       </div>
       {view === "arrange" ? (
         <>
-          <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
+          <div className="flex flex-wrap items-center gap-2 px-4 pb-2">
             <Button disabled={song.tracks.length >= MAX_TRACKS} onClick={() => void edit((s) => addTrack(s))}>
               <Plus size={14} /> Add track
             </Button>
@@ -336,7 +336,7 @@ export function MusicStudio() {
             <label className="flex items-center gap-1 text-text-muted">
               Snap
               <select
-                className={selectClass}
+                className="control"
                 value={snap}
                 onChange={(e) => set({ snap: e.target.value as Snap })}
               >
@@ -348,13 +348,12 @@ export function MusicStudio() {
             </label>
             <label className="flex items-center gap-1 text-text-muted">
               Zoom
-              <input
-                type="range"
+              <Range
                 min={10}
                 max={200}
                 value={zoom}
                 onChange={(e) => set({ zoom: Number(e.target.value) })}
-                className="w-20 accent-accent-music"
+                className="w-20"
               />
             </label>
             {song.loopRegion && (
@@ -374,7 +373,7 @@ export function MusicStudio() {
           ) : (
             <Timeline song={song} />
           )}
-          <div className="flex shrink-0 items-center border-t border-border bg-panel px-3 py-1">
+          <div className="flex shrink-0 items-center px-4 pt-2">
             <Master song={song} />
           </div>
         </>

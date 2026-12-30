@@ -1,12 +1,11 @@
 import { Dices, Lock, LockOpen, Save } from "lucide-react";
 import { Button } from "../../design-system/Button.tsx";
-import { inputClass } from "../../design-system/Field.tsx";
 import { Waveform } from "../../design-system/Waveform.tsx";
 import { RATE } from "../../lib/format.ts";
 import { useStore } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
 import { LayerEditor } from "./LayerEditor.tsx";
-import { Slider } from "./Slider.tsx";
+import { Knob } from "./Slider.tsx";
 import { newSeed, presetDefaults, useSfx } from "./store.ts";
 
 const CATEGORIES: Record<string, string> = {
@@ -18,8 +17,6 @@ const CATEGORIES: Record<string, string> = {
   explosions: "Explosions",
 };
 
-const selectClass = "h-7 rounded-md border border-control-border bg-bg px-2";
-
 function Results() {
   const { generation, selected, pinned, saved, select, pin, swap, save } = useSfx();
   const project = useStore((s) => s.app?.project);
@@ -27,12 +24,12 @@ function Results() {
   if (!generation) return null;
   const target = (index: number) => ({ kind: "variation" as const, generation: generation.id, index });
   return (
-    <section aria-label="Variations" className="space-y-3 border-t border-border pt-3">
+    <section aria-label="Variations" className="space-y-3">
       <Waveform
         target={target(selected)}
         label={`Waveform of variation ${selected + 1}`}
         playhead={playhead}
-        className="h-28 w-full rounded-md bg-panel"
+        className="dots h-36 w-full rounded-2xl"
       />
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -67,7 +64,7 @@ function Results() {
               aria-label={`Variation ${index + 1}`}
               aria-pressed={index === selected}
               onClick={() => void select(index)}
-              className="w-full rounded-md border border-control-border bg-elevated px-2 py-1 aria-pressed:border-accent-sfx aria-pressed:text-accent-sfx"
+              className="w-full rounded-xl bg-panel px-3 py-2 hover:bg-elevated aria-pressed:bg-elevated aria-pressed:outline-2 aria-pressed:outline-accent"
             >
               <span className="flex items-baseline justify-between gap-2">
                 <span className="font-semibold">
@@ -75,9 +72,14 @@ function Results() {
                   {pinned === index && " (A)"}
                   {saved.includes(index) && " ✓"}
                 </span>
-                <span className="font-mono text-text-muted">{variation.durationSecs.toFixed(2)} s</span>
+                <span className="text-text-muted">{variation.durationSecs.toFixed(2)} s</span>
               </span>
-              <Waveform target={target(index)} label="" className="pointer-events-none h-8 w-full" />
+              <Waveform
+                target={target(index)}
+                label=""
+                color={index === selected ? undefined : "#7d8189"}
+                className="pointer-events-none h-8 w-full"
+              />
             </button>
           </li>
         ))}
@@ -92,8 +94,9 @@ export function SoundStudio() {
   if (!preset) return <p className="p-6 text-text-muted">Loading presets…</p>;
   const defaults = presetDefaults(preset);
   const custom = form.layers !== null;
-  const macro = (label: string, key: "intensity" | "texture" | "randomness") => (
-    <Slider
+  const macro = (label: string, key: "intensity" | "texture" | "randomness", color: string) => (
+    <Knob
+      color={color}
       label={label}
       value={form[key]}
       min={0}
@@ -104,12 +107,12 @@ export function SoundStudio() {
     />
   );
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="flex flex-col gap-4 px-4 pt-1 pb-4">
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2">
           Category
           <select
-            className={selectClass}
+            className="control"
             value={preset.category}
             onChange={(e) => choosePreset(presets.find((p) => p.category === e.target.value)?.id ?? "")}
           >
@@ -122,7 +125,7 @@ export function SoundStudio() {
         </label>
         <label className="flex items-center gap-2">
           Preset
-          <select className={selectClass} value={preset.id} onChange={(e) => choosePreset(e.target.value)}>
+          <select className="control" value={preset.id} onChange={(e) => choosePreset(e.target.value)}>
             {presets
               .filter((p) => p.category === preset.category)
               .map((p) => (
@@ -132,49 +135,11 @@ export function SoundStudio() {
               ))}
           </select>
         </label>
-      </div>
-
-      <div className="grid max-w-4xl gap-x-8 gap-y-2 lg:grid-cols-2">
-        <Slider
-          label="Duration"
-          unit="s"
-          log
-          value={form.durationSecs}
-          min={0.05}
-          max={30}
-          step={0.01}
-          defaultValue={defaults.durationSecs}
-          onChange={(durationSecs) => change({ durationSecs })}
-        />
-        <Slider
-          label="Pitch"
-          unit="st"
-          value={form.pitch}
-          min={-24}
-          max={24}
-          step={1}
-          defaultValue={0}
-          onChange={(pitch) => change({ pitch })}
-        />
-        {!custom && macro("Intensity", "intensity")}
-        {!custom && macro("Texture", "texture")}
-        {macro("Randomness", "randomness")}
-        <Slider
-          label="Variations"
-          value={form.variations}
-          min={1}
-          max={16}
-          step={1}
-          defaultValue={8}
-          onChange={(variations) => change({ variations })}
-        />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex-1" />
         <label className="flex items-center gap-2">
           Seed
           <input
-            className={`h-7 w-32! font-mono ${inputClass}`}
+            className="control w-32"
             inputMode="numeric"
             value={form.seed}
             // A typed seed is meant to be used, so it locks.
@@ -206,26 +171,63 @@ export function SoundStudio() {
         </Button>
       </div>
 
-      <div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-panel px-4 py-3">
+        <Knob
+          label="Duration"
+          unit="s"
+          log
+          value={form.durationSecs}
+          min={0.05}
+          max={30}
+          step={0.01}
+          defaultValue={defaults.durationSecs}
+          onChange={(durationSecs) => change({ durationSecs })}
+        />
+        <Knob
+          label="Pitch"
+          centred
+          color="var(--color-voice-4)"
+          unit="st"
+          value={form.pitch}
+          min={-24}
+          max={24}
+          step={1}
+          defaultValue={0}
+          onChange={(pitch) => change({ pitch })}
+        />
+        {!custom && macro("Intensity", "intensity", "var(--color-voice-2)")}
+        {!custom && macro("Texture", "texture", "var(--color-voice-3)")}
+        {macro("Randomness", "randomness", "var(--color-voice-5)")}
+        <Knob
+          label="Variations"
+          color="var(--color-text-muted)"
+          value={form.variations}
+          min={1}
+          max={16}
+          step={1}
+          defaultValue={8}
+          onChange={(variations) => change({ variations })}
+        />
+        <div className="flex-1" />
         <Button
-          variant="ghost"
           aria-expanded={custom}
-          title="Edit each layer. Intensity and Texture then no longer apply."
+          aria-pressed={custom}
+          title={
+            custom
+              ? "Turn off to go back to the preset"
+              : "Edit each layer. Intensity and Texture then no longer apply."
+          }
           onClick={() => void editLayers(!custom)}
         >
-          {custom ? "▾ Advanced (turn off to restore the preset)" : "▸ Advanced"}
+          Advanced
         </Button>
-        {form.layers && (
-          <div className="mt-2">
-            <LayerEditor layers={form.layers} onChange={(layers) => change({ layers })} />
-          </div>
-        )}
       </div>
+      {form.layers && <LayerEditor layers={form.layers} onChange={(layers) => change({ layers })} />}
 
       {generation ? (
         <Results />
       ) : (
-        <p className="border-t border-border pt-3 text-text-muted">
+        <p className="dots grid h-56 place-items-center rounded-2xl text-text-muted">
           Choose a preset and press Generate to hear variations.
         </p>
       )}

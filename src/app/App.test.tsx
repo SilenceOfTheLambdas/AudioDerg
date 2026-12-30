@@ -61,7 +61,6 @@ beforeEach(() => {
     recents: [{ name: "Old", path: "/gone/Old.adproj", missing: true }],
     settings: {
       uiScale: 1,
-      sidebarCollapsed: false,
       inspectorCollapsed: false,
       reopenLastProject: true,
       projectFolder: "/home/dev/AudioDerg",

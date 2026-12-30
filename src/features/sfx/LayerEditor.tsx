@@ -1,12 +1,10 @@
 import { Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
-import { inputClass } from "../../design-system/Field.tsx";
 import type { Layer } from "../../generated/Layer.ts";
 
 const MAX_LAYERS = 8;
 const SOURCES = ["sine", "triangle", "square", "saw", "white", "pink", "brown"] as const;
-const selectClass = "h-7 rounded-md border border-control-border bg-bg px-1";
 
 function Num(props: {
   label: string;
@@ -28,7 +26,7 @@ function Num(props: {
           if (e.target.value.trim() !== "" && typed >= props.min && typed <= props.max) props.onChange(typed);
         }}
         onBlur={() => setDraft(null)}
-        className={`h-7 w-20! font-mono text-text ${inputClass}`}
+        className="control w-20 text-text"
       />
     </label>
   );
@@ -64,7 +62,7 @@ function Points(props: {
           if (points) props.onChange(points);
         }}
         onBlur={() => setDraft(null)}
-        className={`h-7 w-48! font-mono text-text ${inputClass}`}
+        className="control w-48 text-text"
       />
     </label>
   );
@@ -73,7 +71,7 @@ function Points(props: {
 function Optional(props: { label: string; on: boolean; toggle: (on: boolean) => void; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end gap-2">
-      <label className="flex h-7 w-24 items-center gap-1.5">
+      <label className="flex h-8 w-28 items-center gap-1.5">
         <input type="checkbox" checked={props.on} onChange={(e) => props.toggle(e.target.checked)} />
         {props.label}
       </label>
@@ -87,12 +85,12 @@ function LayerFields({ layer, set }: { layer: Layer; set: (changes: Partial<Laye
   const envelope = (index: number, value: number) =>
     set({ env: layer.env.map((v, i) => (i === index ? value : v)) as Layer["env"] });
   return (
-    <div className="space-y-2">
+    <div className="clear-both space-y-3">
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-0.5 text-text-muted">
           Source
           <select
-            className={`text-text ${selectClass}`}
+            className="control"
             value={layer.source}
             onChange={(e) => set({ source: e.target.value as Layer["source"] })}
           >
@@ -138,7 +136,7 @@ function LayerFields({ layer, set }: { layer: Layer; set: (changes: Partial<Laye
           <>
             <select
               aria-label="Filter type"
-              className={selectClass}
+              className="control"
               value={filter.kind}
               onChange={(e) => set({ filter: { ...filter, kind: e.target.value as typeof filter.kind } })}
             >
@@ -177,7 +175,7 @@ function LayerFields({ layer, set }: { layer: Layer; set: (changes: Partial<Laye
           <>
             <select
               aria-label="Distortion type"
-              className={selectClass}
+              className="control"
               value={drive.kind}
               onChange={(e) => set({ drive: { ...drive, kind: e.target.value as typeof drive.kind } })}
             >
@@ -237,9 +235,9 @@ export function LayerEditor({ layers, onChange }: { layers: Layer[]; onChange: (
         <fieldset
           // biome-ignore lint/suspicious/noArrayIndexKey: layers are identified by position
           key={`${index}-${layers.length}`}
-          className="rounded-lg border border-border p-3"
+          className="rounded-2xl bg-panel p-4"
         >
-          <legend className="px-1 font-semibold">Layer {index + 1}</legend>
+          <legend className="float-left mb-2 w-full text-sm font-semibold">Layer {index + 1}</legend>
           <LayerFields
             layer={layer}
             set={(changes) => onChange(layers.map((l, i) => (i === index ? { ...l, ...changes } : l)))}

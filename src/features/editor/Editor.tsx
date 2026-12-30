@@ -1,7 +1,7 @@
 import { ArrowLeftRight, Maximize, Play, Scissors, ZoomIn, ZoomOut } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
-import { inputClass } from "../../design-system/Field.tsx";
+import { Range } from "../../design-system/Range.tsx";
 import { Waveform } from "../../design-system/Waveform.tsx";
 import type { FadeCurve } from "../../generated/FadeCurve.ts";
 import { RATE, seconds } from "../../lib/format.ts";
@@ -18,7 +18,7 @@ function Amount(props: { label: string; value: number; onChange: (v: number) => 
       title={props.label}
       value={props.value}
       onChange={(e) => props.onChange(Number(e.target.value))}
-      className={`h-7 w-18! font-mono ${inputClass}`}
+      className="control w-18"
     />
   );
 }
@@ -60,7 +60,7 @@ export function Editor() {
   };
 
   return (
-    <div className="flex h-full flex-col gap-2 p-3">
+    <div className="flex h-full flex-col gap-2 px-4 pt-1">
       <div role="toolbar" aria-label="Edit" className="flex flex-wrap items-center gap-2">
         <Button
           aria-label="Play selection or from cursor"
@@ -88,7 +88,7 @@ export function Editor() {
             aria-label="Fade curve"
             value={curve}
             onChange={(e) => setCurve(e.target.value as FadeCurve)}
-            className="h-7 rounded-md border border-control-border bg-bg px-1"
+            className="control"
           >
             <option value="equalPower">Equal power</option>
             <option value="linear">Linear</option>
@@ -140,7 +140,7 @@ export function Editor() {
           <Maximize size={15} />
         </Button>
       </div>
-      <div className="flex justify-between font-mono text-text-muted">
+      <div className="flex justify-between text-text-muted">
         <span>{seconds(shown.start)}</span>
         <span>{seconds(shown.end)}</span>
       </div>
@@ -149,7 +149,7 @@ export function Editor() {
         tabIndex={0}
         role="application"
         aria-label="Waveform. Arrows move the cursor, with Shift they select."
-        className="min-h-40 flex-1 rounded-md border border-border bg-panel"
+        className="dots min-h-40 flex-1 overflow-hidden rounded-2xl"
         onKeyDown={(e) => {
           const nudge = Math.max(1, Math.round((shown.end - shown.start) / 100));
           if (e.key === "ArrowLeft") move(cursor - nudge, e.shiftKey);
@@ -170,6 +170,7 @@ export function Editor() {
         }}
       >
         <Waveform
+          exact
           target={{ kind: "asset", id: asset.id }}
           revision={JSON.stringify(asset.edits)}
           view={shown}
@@ -183,14 +184,12 @@ export function Editor() {
         />
       </div>
       {view && (
-        <input
-          type="range"
+        <Range
           aria-label="Scroll"
           min={0}
           max={asset.frames - (view.end - view.start)}
           value={view.start}
           onChange={(e) => scroll(Number(e.target.value))}
-          className="accent-accent-sfx"
         />
       )}
       <p aria-live="polite" className="text-text-muted">

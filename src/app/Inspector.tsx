@@ -23,7 +23,7 @@ function SoundDetails() {
     ["Peak guard", variation.limitedDb > 0 ? `−${variation.limitedDb.toFixed(1)} dB` : "Not needed"],
   ];
   return (
-    <dl className="space-y-2 overflow-auto p-3 break-words">
+    <dl className="space-y-2 overflow-auto px-4 pt-1 pb-4 break-words">
       {rows.map(([term, value]) => (
         <div key={term}>
           <dt className="text-text-muted">{term}</dt>
@@ -60,11 +60,14 @@ export function Inspector() {
     </Button>
   );
   if (collapsed) {
-    return <aside className="shrink-0 border-l border-border bg-panel p-1.5">{toggle}</aside>;
+    return <aside className="mr-2 shrink-0">{toggle}</aside>;
   }
   return (
-    <aside aria-label="Inspector" className="flex w-70 shrink-0 flex-col border-l border-border bg-panel">
-      <div className="flex items-center justify-between border-b border-border py-1.5 pr-1.5 pl-3">
+    <aside
+      aria-label="Inspector"
+      className="mr-3 flex w-72 shrink-0 flex-col overflow-hidden rounded-2xl bg-panel"
+    >
+      <div className="flex items-center justify-between pt-2 pr-2 pl-4">
         <h2 className="font-semibold">Inspector</h2>
         {toggle}
       </div>
@@ -75,23 +78,23 @@ export function Inspector() {
           <ClipDetails />
         )
       ) : asset ? (
-        <div key={asset.id} className="space-y-3 overflow-auto p-3">
+        <div key={asset.id} className="space-y-3 overflow-auto px-4 pt-1 pb-4">
           {workspace === "Audio Editor" && <EditList asset={asset} />}
           <AssetDetails asset={asset} />
         </div>
       ) : hasSound ? (
         <SoundDetails />
       ) : project ? (
-        <dl className="space-y-2 overflow-auto p-3 break-words">
+        <dl className="space-y-2 overflow-auto px-4 pt-1 pb-4 break-words">
           <dt className="text-text-muted">Project</dt>
           <dd className="select-text">{project.name}</dd>
           <dt className="text-text-muted">Folder</dt>
           <dd className="select-text">{project.path}</dd>
           <dt className="text-text-muted">Created</dt>
-          <dd className="font-mono">{project.createdAt.slice(0, 10)}</dd>
+          <dd>{project.createdAt.slice(0, 10)}</dd>
         </dl>
       ) : (
-        <p className="p-3 text-text-muted">Nothing selected.</p>
+        <p className="px-4 pt-1 pb-4 text-text-muted">Nothing selected.</p>
       )}
     </aside>
   );

@@ -1,6 +1,7 @@
 import { Pause, Play, Repeat, Square, Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../design-system/Button.tsx";
+import { Range } from "../design-system/Range.tsx";
 import { useEditor } from "../features/editor/store.ts";
 import { useLibrary } from "../features/library/store.ts";
 import { songFrames } from "../features/music/edit.ts";
@@ -21,10 +22,9 @@ function Volume() {
     if (level !== saved) void changeSettings({ volume: level / 100 });
   };
   return (
-    <div className="ml-auto flex items-center gap-2">
+    <div className="flex items-center justify-end gap-2">
       <Volume2 size={15} className="text-text-muted" aria-hidden />
-      <input
-        type="range"
+      <Range
         aria-label="Output volume"
         min={0}
         max={100}
@@ -33,9 +33,9 @@ function Volume() {
         onPointerUp={commit}
         onKeyUp={commit}
         onBlur={commit}
-        className="w-28 accent-accent-sfx"
+        className="w-28"
       />
-      <span className="w-10 text-right font-mono text-text-muted">{level}%</span>
+      <span className="w-10 text-right text-text-muted">{level}%</span>
     </div>
   );
 }
@@ -50,54 +50,54 @@ export function Transport() {
   useEditor((s) => s.assetId);
   useMusic((s) => `${s.view} ${s.patternId} ${s.song?.patterns.length} ${s.song && songFrames(s.song) > 0}`);
   const empty = current() === null;
+  const playing = status === "playing";
   const why = empty ? "Nothing to play yet" : undefined;
   return (
-    <footer className="flex h-12 shrink-0 items-center gap-1 border-t border-border bg-panel px-3">
-      <Button
-        variant="ghost"
-        aria-label="Play"
-        title={why ?? "Play (Space)"}
-        disabled={status !== "paused" && (empty || status === "playing")}
-        onClick={() => void togglePlay()}
-      >
-        <Play size={15} />
-      </Button>
-      <Button
-        variant="ghost"
-        aria-label="Pause"
-        title={why ?? "Pause (Space)"}
-        disabled={status !== "playing"}
-        onClick={() => void pause()}
-      >
-        <Pause size={15} />
-      </Button>
-      <Button
-        variant="ghost"
-        aria-label="Stop"
-        title={why ?? "Stop (Shift+Space)"}
-        disabled={status === "stopped"}
-        onClick={() => void stop()}
-      >
-        <Square size={15} />
-      </Button>
-      <Button
-        variant="ghost"
-        aria-label="Loop"
-        aria-pressed={looping}
-        title="Loop (L)"
-        className={looping ? "bg-elevated text-accent-sfx" : ""}
-        onClick={() => void toggleLoop()}
-      >
-        <Repeat size={15} />
-      </Button>
-      <span data-testid="position" className="ml-3 font-mono text-text-muted">
-        {timecode(positionSecs)}
-      </span>
-      {error && (
-        <span role="alert" className="ml-3 min-w-0 truncate text-danger" title={error}>
-          {error}
+    <footer className="grid h-18 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-4">
+      <div className="min-w-0">
+        {error && (
+          <p role="alert" className="truncate text-danger" title={error}>
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="flex items-center gap-2 rounded-2xl bg-elevated p-2 pr-4 shadow-xl shadow-black/50">
+        <Button
+          variant="primary"
+          aria-label={playing ? "Pause" : "Play"}
+          title={why ?? `${playing ? "Pause" : "Play"} (Space)`}
+          disabled={status === "stopped" && empty}
+          className="size-10 px-0"
+          onClick={() => void (playing ? pause() : togglePlay())}
+        >
+          {playing ? (
+            <Pause size={16} className="fill-current" />
+          ) : (
+            <Play size={16} className="translate-x-px fill-current" />
+          )}
+        </Button>
+        <Button
+          variant="ghost"
+          aria-label="Stop"
+          title={why ?? "Stop (Shift+Space)"}
+          disabled={status === "stopped"}
+          onClick={() => void stop()}
+        >
+          <Square size={14} className="fill-current" />
+        </Button>
+        <Button
+          variant="ghost"
+          aria-label="Loop"
+          aria-pressed={looping}
+          title="Loop (L)"
+          onClick={() => void toggleLoop()}
+        >
+          <Repeat size={15} />
+        </Button>
+        <span data-testid="position" className="ml-1 text-base">
+          {timecode(positionSecs)}
         </span>
-      )}
+      </div>
       <Volume />
     </footer>
   );

@@ -15,7 +15,7 @@ export function Exports() {
   }, [project?.id, ids === null]);
   if (!project) return <p className="p-6 text-text-muted">Open a project to see its exports.</p>;
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="flex flex-col gap-3 px-4 pt-1 pb-4">
       <div>
         <Button
           disabled={assets.length === 0}
@@ -39,15 +39,15 @@ export function Exports() {
           <tbody>
             {history.map((record) => (
               <tr key={record.id} className="border-t border-border align-top">
-                <td className="py-1 pr-3">{record.assetName}</td>
-                <td className="py-1 pr-3 whitespace-nowrap text-text-muted">
+                <td className="py-2 pr-3">{record.assetName}</td>
+                <td className="py-2 pr-3 whitespace-nowrap text-text-muted">
                   {record.settings.format.toUpperCase()} {record.settings.sampleRate / 1000} kHz{" "}
                   {record.settings.channels === 2 ? "stereo" : "mono"}
                 </td>
-                <td className={`py-1 pr-3 break-all select-text ${record.error ? "text-danger" : ""}`}>
+                <td className={`py-2 pr-3 break-all select-text ${record.error ? "text-danger" : ""}`}>
                   {record.error ? `Failed: ${record.error}` : record.path}
                 </td>
-                <td className="py-1 whitespace-nowrap">
+                <td className="py-1.5 whitespace-nowrap">
                   {!record.error && (
                     <Button onClick={() => void guard(() => ipc.revealExport(record.id))}>
                       Show in folder

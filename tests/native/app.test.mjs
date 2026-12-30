@@ -110,11 +110,12 @@ test("create, save, reopen and lock a project", { timeout: 120_000 }, async () =
 
 test("settings persist across launches", { timeout: 60_000 }, async () => {
   const first = await launch();
-  await label(first.browser, "Collapse sidebar").click();
-  await label(first.browser, "Expand sidebar").waitForExist();
+  await label(first.browser, "Hide inspector").click();
+  await label(first.browser, "Show inspector").waitForExist();
   await first.quit();
   const again = await launch();
-  await label(again.browser, "Expand sidebar").waitForExist();
+  await label(again.browser, "Show inspector").click();
+  await label(again.browser, "Hide inspector").waitForExist();
   await again.quit();
 });
 

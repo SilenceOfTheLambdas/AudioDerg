@@ -16,7 +16,7 @@
         "height": 900,
         "minWidth": 1280,
         "minHeight": 720,
-        "backgroundColor": "#101318"
+        "backgroundColor": "#101113"
       }
     ],
     "security": {
@@ -24,5 +24,19 @@
       "devCsp": null
     }
   },
-  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+  "bundle": {
+    "active": false,
+    "icon": [
+      "icons/256x256.png",
+      "icons/16x16.png",
+      "icons/24x24.png",
+      "icons/32x32.png",
+      "icons/48x48.png",
+      "icons/64x64.png",
+      "icons/128x128.png",
+      "icons/512x512.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
 }

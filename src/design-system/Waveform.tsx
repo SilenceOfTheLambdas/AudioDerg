@@ -12,6 +12,10 @@ type Props = {
   revision?: string;
   /** Frames shown; the whole sound if left out. */
   view?: Range;
+  /** Every pixel, for editing; otherwise rounded-off bars. */
+  exact?: boolean;
+  /** Defaults to the studio's accent. */
+  color?: string;
   className: string;
   label: string;
   selection?: Range | null;
@@ -23,10 +27,12 @@ type Props = {
 };
 
 const colour = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name);
+/** Device pixels from one bar to the next. */
+const BAR = 4;
 
 /** Draws min/max peaks computed by the Rust side. */
 export function Waveform(props: Props) {
-  const { target, revision, view, selection, loop, cursor, playhead, onSelect } = props;
+  const { target, revision, view, selection, loop, cursor, playhead, onSelect, exact, color } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [peaks, setPeaks] = useState<Peaks | null>(null);
@@ -57,9 +63,10 @@ export function Waveform(props: Props) {
   const end = view?.end ?? null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `target`
   useEffect(() => {
-    if (!visible || size.width === 0) return;
+    const buckets = exact ? size.width : Math.floor(size.width / BAR);
+    if (!visible || buckets === 0) return;
     let stale = false;
-    ipc.waveform(target, start, end, size.width).then(
+    ipc.waveform(target, start, end, buckets).then(
       (result) => !stale && setPeaks(result),
       // A missing file is already flagged on the asset itself.
       () => !stale && setPeaks(null),
@@ -67,14 +74,15 @@ export function Waveform(props: Props) {
     return () => {
       stale = true;
     };
-  }, [key, revision, start, end, size.width, visible]);
+  }, [key, revision, start, end, size.width, visible, exact]);
 
   const from = start;
   const to = end ?? peaks?.frames ?? 0;
 
   useEffect(() => {
-    const context = canvas.current?.getContext("2d");
-    if (!context) return;
+    const element = canvas.current;
+    const context = element?.getContext("2d");
+    if (!element || !context) return;
     const { width, height } = size;
     context.clearRect(0, 0, width, height);
     const x = (frame: number) => ((frame - from) / Math.max(1, to - from)) * width;
@@ -88,7 +96,7 @@ export function Waveform(props: Props) {
     if (selection) band(selection, colour("--color-text"), 0.18);
     const channels = peaks?.channels ?? [];
     const lane = height / Math.max(1, channels.length);
-    context.fillStyle = colour("--color-accent-sfx");
+    context.fillStyle = color ?? getComputedStyle(element).getPropertyValue("--accent");
     channels.forEach((pairs, channel) => {
       const middle = lane * (channel + 0.5);
       const step = width / (pairs.length / 2);
@@ -96,7 +104,12 @@ export function Waveform(props: Props) {
         const low = pairs[i * 2] ?? 0;
         const high = pairs[i * 2 + 1] ?? 0;
         const top = middle - high * lane * 0.48;
-        context.fillRect(i * step, top, Math.max(1, step), Math.max(1, (high - low) * lane * 0.48));
+        context.fillRect(
+          Math.round(i * step),
+          top,
+          exact ? Math.ceil(step) : BAR - 1.5,
+          Math.max(1, (high - low) * lane * 0.48),
+        );
       }
     });
     const line = (frame: number, style: string) => {
@@ -105,7 +118,7 @@ export function Waveform(props: Props) {
     };
     if (cursor != null) line(cursor, colour("--color-text-muted"));
     if (playhead != null) line(playhead, colour("--color-text"));
-  }, [peaks, size, from, to, selection, loop, cursor, playhead]);
+  }, [peaks, size, from, to, selection, loop, cursor, playhead, exact, color]);
 
   const frameAt = (event: PointerEvent) => {
     const box = canvas.current?.getBoundingClientRect();

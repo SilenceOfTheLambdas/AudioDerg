@@ -1,7 +1,9 @@
 import { Trash2 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
-import { inputClass } from "../../design-system/Field.tsx";
+import { Range } from "../../design-system/Range.tsx";
+import { Waveform } from "../../design-system/Waveform.tsx";
+import type { Pattern } from "../../generated/Pattern.ts";
 import type { Song } from "../../generated/Song.ts";
 import type { SongClip } from "../../generated/SongClip.ts";
 import type { Track } from "../../generated/Track.ts";
@@ -12,6 +14,8 @@ import {
   changeTrack,
   findClip,
   framesPerStep,
+  patternFrames,
+  patternSteps,
   placeClip,
   snapFrames,
   snapTo,
@@ -20,7 +24,7 @@ import {
 } from "./edit.ts";
 import { useMusic } from "./store.ts";
 
-const HEADER = "w-56 shrink-0 border-r border-border bg-panel";
+const HEADER = "w-56 shrink-0 bg-bg";
 const ROW = 72;
 
 /** Follow the pointer until it is released. */
@@ -84,7 +88,7 @@ function Ruler({ song, width, toPx }: { song: Song; width: number; toPx: (frames
   return (
     <div
       data-testid="ruler"
-      className="relative h-7 cursor-text border-b border-border bg-panel"
+      className="relative h-7 cursor-text bg-bg"
       style={{ width }}
       onPointerDown={pointerDown}
     >
@@ -92,7 +96,7 @@ function Ruler({ song, width, toPx }: { song: Song; width: number; toPx: (frames
         i % every === 0 ? (
           <span
             key={i}
-            className="absolute top-0 h-full border-l border-border pl-1 font-mono text-text-muted"
+            className="absolute top-0 h-full pl-1.5 text-text-muted"
             style={{ left: toPx(i * bar) }}
           >
             {i + 1}
@@ -102,7 +106,7 @@ function Ruler({ song, width, toPx }: { song: Song; width: number; toPx: (frames
       {shown && (
         <span
           data-testid="loop-region"
-          className="absolute bottom-0 h-1.5 bg-accent-music"
+          className="absolute bottom-0.5 h-1.5 rounded-full bg-accent"
           style={{ left: toPx(shown[0]), width: toPx(shown[1] - shown[0]) }}
         />
       )}
@@ -110,7 +114,7 @@ function Ruler({ song, width, toPx }: { song: Song; width: number; toPx: (frames
         type="button"
         aria-label="Playhead"
         title="Drag to scrub. Arrow keys move by the snap size."
-        className="absolute top-0 -ml-1.5 h-full w-3 cursor-ew-resize rounded-sm bg-text/80"
+        className="absolute top-0 -ml-1.5 h-full w-3 cursor-ew-resize rounded-full bg-text"
         style={{ left: toPx(playhead ?? cursor) }}
         onPointerDown={scrub}
         onKeyDown={(e) => {
@@ -132,7 +136,7 @@ function TrackHeader({ track, selected }: { track: Track; selected: boolean }) {
     <Button
       aria-label={`${label} ${track.name}`}
       aria-pressed={track[name]}
-      className={`h-5! w-6 px-0! ${track[name] ? "border-warning bg-warning text-bg" : ""}`}
+      className={"h-5! min-w-6! px-0! text-xs aria-pressed:bg-warning! aria-pressed:text-bg!"}
       onClick={() => change({ [name]: !track[name] })}
     >
       {letter}
@@ -142,7 +146,7 @@ function TrackHeader({ track, selected }: { track: Track; selected: boolean }) {
     // biome-ignore lint/a11y/useKeyWithClickEvents: selecting also happens on focus of any control
     <fieldset
       aria-label={`Track ${track.name}`}
-      className={`${HEADER} flex flex-col justify-center gap-1 border-b px-2 ${selected ? "bg-elevated" : ""}`}
+      className={`${HEADER} flex flex-col justify-center min-w-0 gap-0.5 rounded-xl px-2.5 ${selected ? "bg-panel" : ""}`}
       style={{ height: ROW }}
       onClick={() => set({ trackId: track.id, clipId: null })}
       onFocus={() => set({ trackId: track.id })}
@@ -153,7 +157,7 @@ function TrackHeader({ track, selected }: { track: Track; selected: boolean }) {
           aria-label={`${track.name} colour`}
           value={track.color}
           onChange={(e) => change({ color: e.target.value }, "color")}
-          className="h-5 w-4 shrink-0 border-0 bg-transparent p-0"
+          className="swatch size-3.5 shrink-0 rounded-full"
         />
         <input
           aria-label="Track name"
@@ -164,14 +168,14 @@ function TrackHeader({ track, selected }: { track: Track; selected: boolean }) {
             if (name && name !== track.name) change({ name });
           }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          className={`h-5 min-w-0 flex-1 ${inputClass}`}
+          className="h-5 w-0 min-w-0 flex-1 rounded-md bg-transparent px-1 font-semibold hover:bg-elevated"
         />
         {toggle("mute", "M", "Mute")}
         {toggle("solo", "S", "Solo")}
         <Button
           variant="ghost"
           aria-label={`Delete ${track.name}`}
-          className="h-5! px-1!"
+          className="h-5! min-w-5! px-1!"
           onClick={() => void edit((s) => ({ ...s, tracks: s.tracks.filter((t) => t.id !== track.id) }))}
         >
           <Trash2 size={12} />
@@ -179,8 +183,7 @@ function TrackHeader({ track, selected }: { track: Track; selected: boolean }) {
       </div>
       <label className="flex items-center gap-1 text-text-muted">
         <span className="w-7">Vol</span>
-        <input
-          type="range"
+        <Range
           aria-label={`${track.name} volume`}
           min={-60}
           max={6}
@@ -188,29 +191,68 @@ function TrackHeader({ track, selected }: { track: Track; selected: boolean }) {
           value={track.gainDb}
           onChange={(e) => change({ gainDb: Number(e.target.value) }, "gain")}
           onDoubleClick={() => change({ gainDb: 0 })}
-          className="min-w-0 flex-1 accent-accent-music"
+          className="min-w-0 flex-1"
         />
-        <span className="w-12 text-right font-mono">
-          {track.gainDb <= -60 ? "off" : `${track.gainDb.toFixed(1)}`}
-        </span>
+        <span className="w-12 text-right">{track.gainDb <= -60 ? "off" : `${track.gainDb.toFixed(1)}`}</span>
       </label>
       <label className="flex items-center gap-1 text-text-muted">
         <span className="w-7">Pan</span>
-        <input
-          type="range"
+        <Range
           aria-label={`${track.name} pan`}
           min={-100}
           max={100}
+          centred
           value={Math.round(track.pan * 100)}
           onChange={(e) => change({ pan: Number(e.target.value) / 100 }, "pan")}
           onDoubleClick={() => change({ pan: 0 })}
-          className="min-w-0 flex-1 accent-accent-music"
+          className="min-w-0 flex-1"
         />
-        <span className="w-12 text-right font-mono">
+        <span className="w-12 text-right">
           {track.pan === 0 ? "C" : `${track.pan < 0 ? "L" : "R"}${Math.abs(Math.round(track.pan * 100))}`}
         </span>
       </label>
     </fieldset>
+  );
+}
+
+/** The notes of a pattern, small: pitch upwards, time across. */
+function Notes(props: { pattern: Pattern; song: Song; color: string; left: number; width: number }) {
+  const { pattern, song } = props;
+  const steps = patternSteps(pattern, song.beatsPerBar);
+  const pitched = pattern.parts.flatMap((p) => (p.instrument.type === "synth" ? p.notes : []));
+  const low = Math.min(...pitched.map((n) => n.pitch));
+  const span = Math.max(1, Math.max(...pitched.map((n) => n.pitch)) - low);
+  const beats = pattern.parts.filter((p) => p.instrument.type !== "synth");
+  return (
+    <svg
+      aria-hidden
+      viewBox={`0 0 ${steps} 30`}
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute bottom-1 h-9"
+      style={{ left: props.left, width: props.width, fill: props.color }}
+    >
+      {pitched.map((n) => (
+        <rect
+          key={`${n.step}:${n.pitch}:${n.length}`}
+          x={n.step}
+          y={26 - ((n.pitch - low) / span) * 24}
+          width={n.length - 0.15}
+          height={3}
+        />
+      ))}
+      {beats.map((part, row) =>
+        part.notes.map((n) => (
+          <rect
+            // biome-ignore lint/suspicious/noArrayIndexKey: parts are identified by position
+            key={`${row}:${n.step}`}
+            x={n.step}
+            y={(row / beats.length) * 28 + 1}
+            width={0.6}
+            height={Math.min(4, 24 / beats.length)}
+          />
+        )),
+      )}
+    </svg>
   );
 }
 
@@ -228,9 +270,12 @@ function Clip({
   const { clipId, snap, zoom, set, edit, duplicate, remove } = useMusic();
   const assets = useLibrary((s) => s.library.assets);
   const [preview, setPreview] = useState<{ song: Song; trackId: string } | null>(null);
+  const pattern =
+    clip.source.kind === "pattern" ? song.patterns.find((p) => p.id === clip.source.id) : undefined;
+  const asset = clip.source.kind === "asset" && assets.find((a) => a.id === clip.source.id && !a.missing);
   const name =
     clip.source.kind === "pattern"
-      ? (song.patterns.find((p) => p.id === clip.source.id)?.name ?? "Missing pattern")
+      ? (pattern?.name ?? "Missing pattern")
       : (assets.find((a) => a.id === clip.source.id)?.name ?? "Missing sound");
   const selected = clipId === clip.id;
   const moved = preview && findClip(preview.song, clip.id);
@@ -287,12 +332,12 @@ function Clip({
       tabIndex={0}
       aria-label={`Clip ${name} on ${track.name}`}
       aria-pressed={selected}
-      className={`absolute top-1 cursor-grab overflow-hidden rounded-md border px-2 py-1 ${selected ? "border-text bg-elevated" : "border-transparent bg-panel"}`}
+      className={`absolute top-1 cursor-grab overflow-hidden rounded-lg px-2 py-1 ${selected ? "outline-2 outline-text" : ""}`}
       style={{
         left: toPx(shown.start),
         width: Math.max(6, toPx(shown.length)),
         height: ROW - 8,
-        borderTop: `3px solid ${track.color}`,
+        background: `color-mix(in srgb, ${track.color} 24%, var(--color-bg))`,
         transform: dy ? `translateY(${dy}px)` : undefined,
         zIndex: preview ? 2 : undefined,
       }}
@@ -308,7 +353,26 @@ function Clip({
         e.stopPropagation();
       }}
     >
-      <span className="block truncate">{name}</span>
+      {pattern && (
+        <Notes
+          pattern={pattern}
+          song={song}
+          color={track.color}
+          left={-toPx(shown.sourceIn)}
+          width={toPx(patternFrames(pattern, song))}
+        />
+      )}
+      {asset && (
+        <Waveform
+          target={{ kind: "asset", id: asset.id }}
+          revision={JSON.stringify(asset.edits)}
+          view={{ start: shown.sourceIn, end: Math.min(asset.frames, shown.sourceIn + shown.length) }}
+          label=""
+          color={track.color}
+          className="pointer-events-none absolute inset-x-0 bottom-1 h-9 w-full"
+        />
+      )}
+      <span className="relative block truncate">{name}</span>
       {(["start", "end"] as const).map((edge) => (
         <span
           key={edge}
@@ -333,10 +397,10 @@ export function Timeline({ song }: { song: Song }) {
   const length = Math.max(width, 1200);
   const grid = `repeating-linear-gradient(90deg, var(--color-border) 0 1px, transparent 1px ${toPx(bar)}px)`;
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
+    <div className="min-h-0 flex-1 overflow-auto pl-2">
       <div className="w-max min-w-full">
         <div className="sticky top-0 z-10 flex">
-          <div className={`${HEADER} sticky left-0 z-10 h-7 border-b`} />
+          <div className={`${HEADER} sticky left-0 z-10 h-7`} />
           <Ruler song={song} width={length} toPx={toPx} />
         </div>
         {song.tracks.map((track) => (
@@ -348,7 +412,7 @@ export function Timeline({ song }: { song: Song }) {
             {/* biome-ignore lint/a11y/useKeyWithClickEvents: the track header does the same */}
             <div
               data-testid={`lane-${track.name}`}
-              className="relative border-b border-border"
+              className="relative border-b border-border bg-canvas"
               style={{ width: length, height: ROW, backgroundImage: grid }}
               onClick={(e) => e.target === e.currentTarget && set({ trackId: track.id, clipId: null })}
             >

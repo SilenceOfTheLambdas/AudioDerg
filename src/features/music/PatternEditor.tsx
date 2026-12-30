@@ -1,10 +1,9 @@
 import { Copy, Plus, Repeat, Square, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
-import { inputClass } from "../../design-system/Field.tsx";
+import { Range } from "../../design-system/Range.tsx";
 import type { DrumVoice } from "../../generated/DrumVoice.ts";
 import type { Instrument } from "../../generated/Instrument.ts";
-import type { Note } from "../../generated/Note.ts";
 import type { Part } from "../../generated/Part.ts";
 import type { Pattern } from "../../generated/Pattern.ts";
 import type { Song } from "../../generated/Song.ts";
@@ -37,8 +36,6 @@ export const DRUMS: [DrumVoice, string][] = [
   ["cymbal", "Cymbal"],
 ];
 
-const selectClass = "h-7 rounded-md border border-control-border bg-bg px-2 text-text";
-
 /** Arrows move between cells; only one cell is in the tab order. */
 function useGrid(rows: number, columns: number) {
   const [at, setAt] = useState<[number, number]>([0, 0]);
@@ -65,18 +62,12 @@ function useGrid(rows: number, columns: number) {
   };
 }
 
-function cellClass(step: number, note: Note | undefined, held: boolean, playing: boolean) {
-  const beat = step % 4 === 0 ? "border-l-text-muted" : "border-l-border";
-  const fill = note
-    ? "bg-accent-music"
-    : held
-      ? "bg-accent-music/40"
-      : step % 8 < 4
-        ? "bg-elevated"
-        : "bg-panel";
-  // The column being heard.
-  const now = playing ? "brightness-150 outline outline-1 -outline-offset-2 outline-text" : "";
-  return `h-6 w-6 shrink-0 border border-border ${beat} ${fill} ${now}`;
+/** The colour of a part, the same everywhere it is drawn. */
+export const voice = (index: number) => `var(--color-voice-${(index % 5) + 1})`;
+
+function cellClass(step: number, playing: boolean) {
+  const back = playing ? "bg-[#45484f]" : step % 4 === 0 ? "bg-elevated" : "bg-panel";
+  return `relative min-w-6 max-w-12 flex-1 overflow-hidden rounded-[5px] hover:brightness-130 ${back}`;
 }
 
 type GridProps = {
@@ -92,13 +83,19 @@ function StepRows({ song, pattern, playing, velocity, rows }: GridProps & { rows
   const grid = useGrid(rows.length, steps);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a grid of toggle buttons, not a data table
-    <div role="group" aria-label="Drum steps" onKeyDown={grid.onKeyDown} className="w-max">
+    <div
+      role="group"
+      aria-label="Drum steps"
+      onKeyDown={grid.onKeyDown}
+      className="w-full min-w-max space-y-1"
+    >
       {rows.map(([part, index], r) => (
-        <div key={index} className="flex items-center">
+        <div key={index} className="flex items-center gap-1">
           <button
             type="button"
             aria-pressed={chosen === index}
-            className={`sticky left-0 h-6 w-28 shrink-0 truncate pr-2 text-left ${chosen === index ? "bg-elevated" : "bg-bg"}`}
+            className={`sticky left-0 z-[1] h-9 w-28 shrink-0 truncate bg-bg pr-2 text-left ${chosen === index ? "" : "text-text-muted"}`}
+            style={chosen === index ? { color: voice(index) } : undefined}
             onClick={() => set({ part: index })}
           >
             {part.name}
@@ -111,15 +108,21 @@ function StepRows({ song, pattern, playing, velocity, rows }: GridProps & { rows
                 type="button"
                 aria-label={`${part.name} step ${step + 1}`}
                 aria-pressed={note !== undefined}
-                className={cellClass(step, note, false, playing === step)}
-                style={note && { opacity: 0.35 + 0.65 * note.velocity }}
+                className={`h-9 ${cellClass(step, playing === step)}`}
                 {...grid.cell(r, step)}
                 onClick={() => {
                   set({ part: index });
                   const notes = toggleNote(part.notes, { step, length: 1, pitch: 60, velocity }, false);
                   void edit((s) => changePart(s, pattern.id, index, { notes }));
                 }}
-              />
+              >
+                {note && (
+                  <span
+                    className="absolute inset-x-0 bottom-0 rounded-[5px]"
+                    style={{ height: `${note.velocity * 100}%`, background: voice(index) }}
+                  />
+                )}
+              </button>
             );
           })}
         </div>
@@ -151,11 +154,16 @@ function NoteGrid({
   return (
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: a grid of toggle buttons, not a data table */}
-      <div role="group" aria-label={`${part.name} notes`} onKeyDown={grid.onKeyDown} className="w-max">
+      <div
+        role="group"
+        aria-label={`${part.name} notes`}
+        onKeyDown={grid.onKeyDown}
+        className="w-full min-w-max space-y-0.5"
+      >
         {pitches.map((pitch, r) => (
-          <div key={pitch} className="flex items-center">
+          <div key={pitch} className="flex items-center gap-1">
             <span
-              className={`sticky left-0 w-28 shrink-0 bg-bg pr-2 text-right font-mono ${pitch % 12 === song.key ? "text-text" : "text-text-muted"}`}
+              className={`sticky left-0 z-[1] w-28 shrink-0 bg-bg pr-2 text-right ${pitch % 12 === song.key ? "text-text" : "text-text-muted"}`}
             >
               {noteName(pitch)}
             </span>
@@ -170,14 +178,21 @@ function NoteGrid({
                   type="button"
                   aria-label={`${noteName(pitch)} step ${step + 1}`}
                   aria-pressed={note !== undefined}
-                  className={cellClass(step, note, held, playing === step)}
+                  className={`h-5 ${cellClass(step, playing === step)}`}
                   {...grid.cell(r, step)}
                   onClick={() => {
                     set({ part: index });
                     const notes = toggleNote(part.notes, { step, length, pitch, velocity }, true);
                     void edit((s) => changePart(s, pattern.id, index, { notes }));
                   }}
-                />
+                >
+                  {(note || held) && (
+                    <span
+                      className="absolute inset-0"
+                      style={{ background: voice(index), opacity: note ? 0.4 + 0.6 * note.velocity : 0.4 }}
+                    />
+                  )}
+                </button>
               );
             })}
           </div>
@@ -202,7 +217,7 @@ function AddPart({ pattern }: { pattern: Pattern }) {
   return (
     <select
       aria-label="Add instrument"
-      className={selectClass}
+      className="control"
       value=""
       onChange={(e) => {
         const [kind, id = ""] = e.target.value.split(/:(.*)/);
@@ -273,10 +288,9 @@ export function PatternEditor({ song }: { song: Song }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
         <Button
           variant="primary"
-          className="border-accent-music! bg-accent-music!"
           disabled={!pattern}
           aria-pressed={looping}
           title="Repeats the pattern while you edit it (Space)"
@@ -287,7 +301,7 @@ export function PatternEditor({ song }: { song: Song }) {
         </Button>
         <select
           aria-label="Pattern"
-          className={selectClass}
+          className="control"
           value={pattern?.id ?? ""}
           disabled={song.patterns.length === 0}
           onChange={(e) => {
@@ -315,7 +329,7 @@ export function PatternEditor({ song }: { song: Song }) {
                 if (name && name !== pattern.name) change({ name });
               }}
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-              className={`h-7 w-28! ${inputClass}`}
+              className="control w-28"
             />
             <Button
               variant="ghost"
@@ -343,7 +357,7 @@ export function PatternEditor({ song }: { song: Song }) {
             <label className="flex items-center gap-1 text-text-muted">
               Bars
               <select
-                className={selectClass}
+                className="control"
                 value={pattern.bars}
                 onChange={(e) => change({ bars: Number(e.target.value) })}
               >
@@ -354,19 +368,18 @@ export function PatternEditor({ song }: { song: Song }) {
             </label>
             <label className="flex items-center gap-1 text-text-muted">
               Swing
-              <input
-                type="range"
+              <Range
                 min={0}
                 max={100}
                 value={Math.round(pattern.swing * 100)}
                 onChange={(e) => change({ swing: Number(e.target.value) / 100 }, "swing")}
-                className="w-20 accent-accent-music"
+                className="w-20"
               />
             </label>
             <label className="flex items-center gap-1 text-text-muted">
               Volume
               <select
-                className={selectClass}
+                className="control"
                 value={velocity}
                 onChange={(e) => setVelocity(Number(e.target.value))}
               >
@@ -397,7 +410,7 @@ export function PatternEditor({ song }: { song: Song }) {
           No patterns yet. Make one, or use Generate loop to have four written for you.
         </p>
       ) : (
-        <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3">
+        <div className="min-h-0 flex-1 space-y-4 overflow-auto px-4 pt-1 pb-4">
           <StepRows
             key={pattern.id}
             song={song}
@@ -415,7 +428,6 @@ export function PatternEditor({ song }: { song: Song }) {
                   // biome-ignore lint/suspicious/noArrayIndexKey: parts are identified by position
                   key={i}
                   aria-pressed={i === synthIndex}
-                  className={i === synthIndex ? "border-accent-music" : ""}
                   onClick={() => {
                     set({ part: i });
                     setOctave(null);
@@ -430,7 +442,7 @@ export function PatternEditor({ song }: { song: Song }) {
                 <label className="flex items-center gap-1 text-text-muted">
                   Note length
                   <select
-                    className={selectClass}
+                    className="control"
                     value={length}
                     onChange={(e) => setLength(Number(e.target.value))}
                   >
@@ -444,7 +456,7 @@ export function PatternEditor({ song }: { song: Song }) {
                 <label className="flex items-center gap-1 text-text-muted">
                   Octave
                   <select
-                    className={selectClass}
+                    className="control"
                     value={shownOctave}
                     onChange={(e) => setOctave(Number(e.target.value))}
                   >

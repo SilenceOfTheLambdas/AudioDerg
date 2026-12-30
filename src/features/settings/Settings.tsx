@@ -23,9 +23,9 @@ const SHORTCUTS = [
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-b border-border pb-4">
-      <h2 className="mb-2 font-semibold">{title}</h2>
-      <div className="space-y-2">{children}</div>
+    <section className="rounded-2xl bg-panel p-5">
+      <h2 className="mb-3 text-sm font-semibold">{title}</h2>
+      <div className="space-y-3">{children}</div>
     </section>
   );
 }
@@ -38,14 +38,14 @@ export function Settings() {
   if (!app) return null;
   const { settings } = app;
   return (
-    <div className="flex max-w-2xl flex-col gap-4 p-6">
+    <div className="mx-auto flex max-w-2xl flex-col gap-3 px-4 pt-2 pb-6">
       <Section title="Appearance">
         <label className="flex items-center gap-3">
           Interface scale
           <select
             value={Math.round(settings.uiScale * 100)}
             onChange={(e) => void changeSettings({ uiScale: Number(e.target.value) / 100 })}
-            className="h-7 rounded-md border border-control-border bg-bg px-2"
+            className="control"
           >
             {[80, 90, 100, 110, 125, 150].map((percent) => (
               <option key={percent} value={percent}>
@@ -77,7 +77,7 @@ export function Settings() {
           {SHORTCUTS.map(([action, keys]) => (
             <div key={action} className="contents">
               <dt className="text-text-muted">{action}</dt>
-              <dd className="font-mono">{keys}</dd>
+              <dd>{keys}</dd>
             </div>
           ))}
         </dl>
@@ -87,7 +87,7 @@ export function Settings() {
       </Section>
       <Section title="About">
         <p>
-          AudioDerg <span className="font-mono">{app.version}</span>, MIT licence.
+          AudioDerg <span>{app.version}</span>, MIT licence.
         </p>
       </Section>
     </div>

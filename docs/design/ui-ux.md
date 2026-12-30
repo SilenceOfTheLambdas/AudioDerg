@@ -1,49 +1,54 @@
 # UI/UX specification
 
-Status: proposed. Wireframes are structural; visual validation happens on the built app.
+Status: the **Signal** look was approved and built on 2026-12-30. The Sound and Music screens change again with the graph editor, synth generator and beat systems ([roadmap](../roadmap/roadmap.md#redesign)). Wireframes are structural.
+
+## Look
+
+Neutral graphite, no outlines, one typeface. Colour is reserved for sound: waveforms, notes, curves, dials and what is switched on. The main action on a screen is a white pill.
 
 ## Tokens
 
-| Token            | Value     | Use                               |
-| ---------------- | --------- | --------------------------------- |
-| `bg`             | `#101318` | window                            |
-| `panel`          | `#191E26` | sidebars, inspector               |
-| `elevated`       | `#242B35` | menus, clips, inputs              |
-| `border`         | `#343E4C` | decorative dividers               |
-| `text`           | `#E8EDF4` | primary                           |
-| `text-muted`     | `#9AA6B8` | secondary (added)                 |
-| `control-border` | `#66758C` | input and slider outlines (added) |
-| `accent-sfx`     | `#2DD4BF` | Sound FX                          |
-| `accent-music`   | `#A78BFA` | Music                             |
-| `warning`        | `#FBBF24` | warnings                          |
-| `danger`         | `#F87171` | errors, clipping (added)          |
+| Token               | Value                                             | Use                                       |
+| ------------------- | ------------------------------------------------- | ----------------------------------------- |
+| `canvas`            | `#0B0C0E`                                         | what sound is drawn on                    |
+| `bg`                | `#101113`                                         | window                                    |
+| `panel`             | `#1A1B1F`                                         | inspector, cards, tab strips              |
+| `elevated`          | `#26282D`                                         | buttons, fields, transport, selected rows |
+| `border`            | `#2B2D32`                                         | decorative dividers                       |
+| `control-border`    | `#6F737C`                                         | checkbox outlines                         |
+| `text`              | `#F1F1EF`                                         | primary; fill of the main button          |
+| `text-muted`        | `#A3A6AD`                                         | secondary                                 |
+| `accent-sfx`        | `#5FD4FF`                                         | accent everywhere but Music               |
+| `accent-music`      | `#B6A2FF`                                         | accent in the Music Studio                |
+| `voice-1`–`voice-5` | `#5FD4FF` `#FF8A5C` `#FFD84D` `#B6A2FF` `#7BE495` | parts, lanes, tracks and dials            |
+| `warning`           | `#FFD84D`                                         | warnings, mute and solo                   |
+| `danger`            | `#FF8478`                                         | errors, clipping                          |
 
-`border` is too faint to be the only outline of an interactive control (below 3:1), hence `control-border`. All contrast values get an automated check in Milestone 1.
+Components use `accent`; the app shell points it at the right studio. Contrast is checked in `contrast.test.ts`: text at 4.5:1 on every surface, checkbox outlines at 3:1. Fields and buttons are filled shapes with a label or value rather than outlines.
 
-Type: Inter 13 px base, 11 px minimum; JetBrains Mono for numbers. Spacing: 4 px grid. Radius: 6 px controls, 8 px panels. Controls 28 px high.
+Type: Instrument Sans 13 px medium, tabular figures. Spacing: 4 px grid. Controls 32 px high; buttons are pills, fields 10 px radius, panels 16 px.
+
+Shared controls live in `src/design-system/` (`Button`, `Segmented`, `Range`, `Field`, `Dialog`, `Waveform`); `Knob` and `Slider` are two faces of the same control in `src/features/sfx/Slider.tsx`.
+
+## Logo
+
+A dragon head whose frill is made of level bars. `src-tauri/icons/logo.svg` is the master; `logo-small.svg` has three thicker bars and is used at 48 px and below. The PNG, ICO and ICNS files beside them are rendered from these two.
 
 ## Shell
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│ ▣ My Game ▾   ↶ ↷                              Jobs(1)  Export  ⚙    │ 40
-├───────────┬──────────────────────────────────────────┬───────────────┤
-│ Overview  │                                          │ INSPECTOR     │
-│ Sound FX  │                                          │ (selection)   │
-│ Music     │             workspace                    │               │
-│ Editor    │                                          │               │
-│ Library   │                                          │               │
-│ Exports   │                                          │               │
-│ Settings  │                                          │               │
-│ ───────── │                                          │               │
-│ Collections                                          │               │
-├───────────┴──────────────────────────────────────────┴───────────────┤
-│ ▶ ■ ⟳   00:00:01.250   ───●─────────────   Out ▂▃▅  Vol ──●  Device │ 48
+│ ◆ My Game  + ▢ ⭳   (Overview Sound Music Editor Library Exports ⚙)  ↶ ↷ [Export] │ 56
+│                                                      ╭─────────────╮ │
+│                                                      │ Inspector   │ │
+│                     workspace                        │ (selection) │ │
+│                                                      ╰─────────────╯ │
+│                        ( ▶  ■  ⟳  00:00:01.250 )           🔊 ──●── │ 72
 └──────────────────────────────────────────────────────────────────────┘
-  200 (collapses to 48)                                   280 (collapsible)
+                                                        288 (collapsible)
 ```
 
-At 1280 × 720 the sidebar collapses to icons, leaving 952 px of workspace with the inspector open and 1232 px with it hidden.
+The tabs drop their labels when the window or the interface scale leaves no room. Collections are chosen from the library's filter bar.
 
 ## Overview
 
@@ -117,7 +122,7 @@ Inspector: edit list (reorder not supported; toggle/remove), file info
 | Workspaces                    | Ctrl+1…7                 |
 
 - Single-key shortcuts are ignored while a text field has focus; Space on a focused button activates that button.
-- Every slider has an editable number, arrow-key steps (Shift = ×10) and double-click reset.
+- Every slider and dial has an editable number, arrow-key steps (Shift = ×10) and double-click reset. Dials turn by dragging up or down; Shift makes the drag finer.
 - The timeline and waveform are keyboard operable: arrows move the playhead or clip, and canvas content has a parallel accessible description.
 - Job progress is a percentage only when the source reports one; otherwise an indeterminate bar with elapsed time.
 - Errors say what happened and offer the next action. No modal dialogs for recoverable errors.

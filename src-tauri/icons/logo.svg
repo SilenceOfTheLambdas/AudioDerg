@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>AudioDerg</title>
+  <rect width="128" height="128" rx="29" fill="#1a1b1f"/>
+  <path d="M10 77C10 68 16 64 25 64L47 52C53 42 62 37 74 37C84 47 88 66 84 85C80 100 69 109 54 109L23 105C29 98 37 94 48 91L52 86L18 88C13 86 10 83 10 77Z" fill="#f1f1ef"/>
+  <path d="M57 63L76 55C75 64 68 68 57 63Z" fill="#1a1b1f"/>
+  <circle cx="22" cy="74" r="3.4" fill="#1a1b1f"/>
+  <g stroke-width="11" stroke-linecap="round">
+    <path d="M86 33L108 15" stroke="#ff8a5c"/>
+    <path d="M95 48L118 38" stroke="#ffd84d"/>
+    <path d="M98 64L110 63" stroke="#7be495"/>
+    <path d="M96 80L116 87" stroke="#5fd4ff"/>
+  </g>
+</svg>

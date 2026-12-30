@@ -21,9 +21,9 @@ export function Dialog({
       ref={ref}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="m-auto w-[32rem] rounded-lg border border-border bg-panel p-4 text-text"
+      className="m-auto w-[34rem] rounded-2xl bg-panel p-5 text-text shadow-2xl shadow-black"
     >
-      <h2 id={titleId} className="mb-3 text-sm font-semibold">
+      <h2 id={titleId} className="mb-4 text-base font-semibold">
         {title}
       </h2>
       {children}

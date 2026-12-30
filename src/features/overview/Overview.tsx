@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
-import { inputClass } from "../../design-system/Field.tsx";
+import { Logo } from "../../design-system/Logo.tsx";
 import { ipc } from "../../lib/ipc.ts";
 import { useStore } from "../../lib/store.ts";
 import { AssetRow } from "../library/Library.tsx";
@@ -18,7 +18,9 @@ export function Overview() {
 
   if (!project) {
     return (
-      <div className="mx-auto flex max-w-xl flex-col gap-4 p-6">
+      <div className="mx-auto flex max-w-xl flex-col items-center gap-5 p-6 pt-14">
+        <Logo size={104} />
+        <h1 className="text-2xl font-semibold">AudioDerg</h1>
         <p className="text-text-muted">Create a project or open one to start.</p>
         <div className="flex gap-2">
           <Button variant="primary" onClick={() => openDialog("new")}>
@@ -31,7 +33,7 @@ export function Overview() {
     );
   }
   return (
-    <div className="flex max-w-4xl flex-col gap-4 p-6">
+    <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 pt-4 pb-6">
       <div>
         <label htmlFor="description" className="mb-1 block text-text-muted">
           Description
@@ -45,11 +47,13 @@ export function Overview() {
           onBlur={() => {
             if (description !== saved) void run(() => ipc.setDescription(description));
           }}
-          className={`py-1.5 ${inputClass}`}
+          className="control h-auto! w-full resize-none py-2"
         />
       </div>
       <div className="flex gap-2">
-        <Button onClick={() => show("Sound FX Studio")}>New sound</Button>
+        <Button variant="primary" onClick={() => show("Sound FX Studio")}>
+          New sound
+        </Button>
         <Button onClick={() => show("Music Studio")}>New loop</Button>
         <Button onClick={() => void pickAndImport()}>Import audio</Button>
         <div className="flex-1" />
@@ -57,7 +61,7 @@ export function Overview() {
       </div>
       {recent.length > 0 && (
         <section>
-          <h2 className="mb-2 font-semibold">Recent sounds</h2>
+          <h2 className="mb-2 text-sm font-semibold">Recent sounds</h2>
           <ul className="space-y-1">
             {recent.map((asset) => (
               <AssetRow key={asset.id} asset={asset} />

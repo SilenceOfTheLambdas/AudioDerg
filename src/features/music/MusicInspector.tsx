@@ -5,12 +5,10 @@ import type { Source } from "../../generated/Source.ts";
 import type { SynthPatch } from "../../generated/SynthPatch.ts";
 import { RATE } from "../../lib/format.ts";
 import { useLibrary } from "../library/store.ts";
-import { Slider } from "../sfx/Slider.tsx";
+import { Knob, Slider } from "../sfx/Slider.tsx";
 import { changePart, changePattern, findClip, placeClip, trimClip } from "./edit.ts";
 import { DRUMS } from "./PatternEditor.tsx";
 import { useMusic } from "./store.ts";
-
-const selectClass = "h-7 w-full rounded-md border border-control-border bg-bg px-2";
 
 // label, key, min, max, step, unit, logarithmic
 const CONTROLS: [string, Exclude<keyof SynthPatch, "wave">, number, number, number, string, boolean][] = [
@@ -32,7 +30,7 @@ export function PartDetails() {
   const pattern = song?.patterns.find((p) => p.id === patternId);
   const index = pattern ? Math.min(chosen, pattern.parts.length - 1) : -1;
   const part = pattern?.parts[index];
-  if (!pattern || !part) return <p className="p-3 text-text-muted">No instrument selected.</p>;
+  if (!pattern || !part) return <p className="px-4 pt-1 text-text-muted">No instrument selected.</p>;
   const { instrument } = part;
   const change = (next: Instrument, tag?: string, name?: string) =>
     void edit(
@@ -40,14 +38,14 @@ export function PartDetails() {
       tag && `${tag}:${pattern.id}:${index}`,
     );
   return (
-    <div className="space-y-2 overflow-auto p-3">
+    <div className="space-y-3 overflow-auto px-4 pt-1 pb-4">
       <h3 className="font-semibold">{part.name}</h3>
       {instrument.type === "synth" && (
         <>
           <label className="block text-text-muted">
             Sound
             <select
-              className={`${selectClass} text-text`}
+              className="control w-full"
               value=""
               onChange={(e) => {
                 const preset = presets.find((p) => p.name === e.target.value);
@@ -63,7 +61,7 @@ export function PartDetails() {
           <label className="block text-text-muted">
             Oscillator
             <select
-              className={`${selectClass} text-text`}
+              className="control w-full"
               value={instrument.patch.wave}
               onChange={(e) =>
                 change({ type: "synth", patch: { ...instrument.patch, wave: e.target.value as Source } })
@@ -75,30 +73,31 @@ export function PartDetails() {
               <option value="saw">Saw</option>
             </select>
           </label>
-          {CONTROLS.map(([label, key, min, max, step, unit, log]) => (
-            <Slider
-              compact
-              key={key}
-              label={label}
-              value={instrument.patch[key]}
-              min={min}
-              max={max}
-              step={step}
-              unit={unit}
-              log={log}
-              defaultValue={presets.find((p) => p.name === part.name)?.patch[key] ?? instrument.patch[key]}
-              onChange={(value) =>
-                change({ type: "synth", patch: { ...instrument.patch, [key]: value } }, key)
-              }
-            />
-          ))}
+          <div className="grid grid-cols-3 justify-items-center gap-y-3 pt-1">
+            {CONTROLS.map(([label, key, min, max, step, unit, log]) => (
+              <Knob
+                key={key}
+                label={label}
+                value={instrument.patch[key]}
+                min={min}
+                max={max}
+                step={step}
+                unit={unit}
+                log={log}
+                defaultValue={presets.find((p) => p.name === part.name)?.patch[key] ?? instrument.patch[key]}
+                onChange={(value) =>
+                  change({ type: "synth", patch: { ...instrument.patch, [key]: value } }, key)
+                }
+              />
+            ))}
+          </div>
         </>
       )}
       {instrument.type === "drum" && (
         <label className="block text-text-muted">
           Drum
           <select
-            className={`${selectClass} text-text`}
+            className="control w-full"
             value={instrument.voice}
             onChange={(e) => {
               const drum = DRUMS.find(([v]) => v === e.target.value);
@@ -153,7 +152,7 @@ function Seconds({
             }
           }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          className="h-7 w-24 rounded-md border border-control-border bg-bg px-2 text-right font-mono text-text"
+          className="control w-24 text-right"
         />
         s
       </span>
@@ -166,7 +165,7 @@ export function ClipDetails() {
   const assets = useLibrary((s) => s.library.assets);
   const found = song && findClip(song, clipId);
   if (!song || !found) {
-    return <p className="p-3 text-text-muted">Select a clip to change it.</p>;
+    return <p className="px-4 pt-1 text-text-muted">Select a clip to change it.</p>;
   }
   const { clip, track } = found;
   const name =
@@ -176,7 +175,7 @@ export function ClipDetails() {
   const change = (changes: Partial<SongClip>, tag?: string) =>
     void edit((s) => placeClip(s, track.id, { ...clip, ...changes }), tag && `${tag}:${clip.id}`);
   return (
-    <div className="space-y-2 overflow-auto p-3">
+    <div className="space-y-3 overflow-auto px-4 pt-1 pb-4">
       <h3 className="font-semibold">{name ?? "Missing source"}</h3>
       <p className="text-text-muted">On {track.name}</p>
       <Seconds label="Start" frames={clip.start} onChange={(start) => change({ start })} />
@@ -196,7 +195,6 @@ export function ClipDetails() {
         onChange={(f) => change({ fadeOut: Math.min(f, clip.length - clip.fadeIn) })}
       />
       <Slider
-        compact
         label="Clip gain"
         value={clip.gainDb}
         min={-60}

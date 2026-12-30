@@ -57,7 +57,6 @@ pub struct RecentProject {
 pub struct AppSettings {
     /// Interface zoom, 0.8 to 1.5.
     pub ui_scale: f32,
-    pub sidebar_collapsed: bool,
     pub inspector_collapsed: bool,
     pub reopen_last_project: bool,
     /// Where "New project" starts. Empty means the platform default.
@@ -74,7 +73,6 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             ui_scale: 1.0,
-            sidebar_collapsed: false,
             inspector_collapsed: false,
             reopen_last_project: true,
             project_folder: String::new(),

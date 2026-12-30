@@ -1,7 +1,6 @@
 import { Play, Star, Upload } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
-import { inputClass } from "../../design-system/Field.tsx";
 import { Waveform } from "../../design-system/Waveform.tsx";
 import type { Asset } from "../../generated/Asset.ts";
 import { seconds } from "../../lib/format.ts";
@@ -9,8 +8,6 @@ import { ipc } from "../../lib/ipc.ts";
 import { guard, useStore } from "../../lib/store.ts";
 import { playAsset, useEditor } from "../editor/store.ts";
 import { matches, useLibrary } from "./store.ts";
-
-const selectClass = "h-7 rounded-md border border-control-border bg-bg px-2";
 
 export function openInEditor(id: string) {
   useEditor.getState().open(id);
@@ -22,7 +19,7 @@ export function AssetRow({ asset }: { asset: Asset }) {
   const selected = selectedId === asset.id;
   return (
     <li
-      className={`flex items-center gap-2 rounded-md border px-2 py-1 ${selected ? "border-accent-sfx bg-elevated" : "border-border"}`}
+      className={`flex items-center gap-1 rounded-xl py-1.5 pr-3 pl-1.5 ${selected ? "bg-elevated" : "hover:bg-panel"}`}
     >
       <Button
         variant="ghost"
@@ -61,11 +58,12 @@ export function AssetRow({ asset }: { asset: Asset }) {
               target={{ kind: "asset", id: asset.id }}
               revision={JSON.stringify(asset.edits)}
               label=""
+              color={selected ? undefined : "#7d8189"}
               className="pointer-events-none h-8 w-full"
             />
           </span>
         )}
-        <span className="w-18 text-right font-mono text-text-muted">{seconds(asset.frames)}</span>
+        <span className="w-18 text-right whitespace-nowrap text-text-muted">{seconds(asset.frames)}</span>
         <span className="w-14 text-text-muted">{asset.channels === 2 ? "Stereo" : "Mono"}</span>
         <span className="w-20 truncate text-text-muted">{asset.origin}</span>
         <span className="hidden w-32 truncate text-text-muted xl:inline">{asset.tags.join(", ")}</span>
@@ -78,7 +76,7 @@ function ImportSummary() {
   const report = useLibrary((s) => s.lastImport);
   if (!report?.rejected.length) return null;
   return (
-    <div role="alert" className="rounded-md border border-warning px-3 py-2">
+    <div role="alert" className="rounded-xl bg-warning/10 px-4 py-2">
       <p className="text-warning">
         Imported {report.imported.length}; {report.rejected.length} could not be imported:
       </p>
@@ -104,7 +102,7 @@ export function Library() {
   const categories = [...new Set(library.assets.map((a) => a.category).filter(Boolean))].sort();
   const collection = library.collections.find((c) => c.id === filters.collection);
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="flex flex-col gap-3 px-4 pt-1 pb-4">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="primary"
@@ -118,11 +116,11 @@ export function Library() {
           placeholder="Search name or tag"
           value={filters.search}
           onChange={(e) => filter({ search: e.target.value })}
-          className={`h-7 w-56! ${inputClass}`}
+          className="control w-56"
         />
         <select
           aria-label="Type filter"
-          className={selectClass}
+          className="control"
           value={filters.kind}
           onChange={(e) => filter({ kind: e.target.value })}
         >
@@ -133,7 +131,7 @@ export function Library() {
         </select>
         <select
           aria-label="Origin filter"
-          className={selectClass}
+          className="control"
           value={filters.origin}
           onChange={(e) => filter({ origin: e.target.value })}
         >
@@ -143,7 +141,7 @@ export function Library() {
         </select>
         <select
           aria-label="Category filter"
-          className={selectClass}
+          className="control"
           value={filters.category}
           onChange={(e) => filter({ category: e.target.value })}
         >
@@ -157,7 +155,7 @@ export function Library() {
         </Button>
         <select
           aria-label="Collection filter"
-          className={selectClass}
+          className="control"
           value={filters.collection}
           onChange={(e) => filter({ collection: e.target.value })}
         >
@@ -185,7 +183,7 @@ export function Library() {
             placeholder="New collection"
             value={collectionName}
             onChange={(e) => setCollectionName(e.target.value)}
-            className={`h-7 w-40! ${inputClass}`}
+            className="control w-40"
           />
           <Button type="submit" disabled={!collectionName.trim()}>
             Add
@@ -214,7 +212,7 @@ export function Library() {
             placeholder="Or paste a file path"
             value={path}
             onChange={(e) => setPath(e.target.value)}
-            className={`h-7 w-64! ${inputClass}`}
+            className="control w-64"
           />
           <Button type="submit" disabled={!path.trim()}>
             Import path
@@ -223,7 +221,7 @@ export function Library() {
       </div>
       <ImportSummary />
       {library.orphans > 0 && (
-        <div className="flex items-center gap-3 rounded-md border border-warning px-3 py-2">
+        <div className="flex items-center gap-3 rounded-xl bg-warning/10 px-4 py-2">
           <span>{library.orphans} audio file(s) in the project are not listed.</span>
           <Button onClick={() => void guard(ipc.recoverOrphans).then(refresh)}>Recover</Button>
         </div>
@@ -235,7 +233,7 @@ export function Library() {
             : "Nothing matches these filters."}
         </p>
       ) : (
-        <ul aria-label="Assets" className="space-y-1">
+        <ul aria-label="Assets" className="space-y-0.5">
           {shown.map((asset) => (
             <AssetRow key={asset.id} asset={asset} />
           ))}

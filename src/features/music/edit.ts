@@ -12,7 +12,7 @@ import { RATE } from "../../lib/format.ts";
 
 export const MAX_TRACKS = 16;
 export const MAX_SONG_FRAMES = 10 * 60 * RATE;
-export const TRACK_COLOURS = ["#f59e0b", "#38bdf8", "#a78bfa", "#f472b6", "#34d399", "#fb7185"];
+export const TRACK_COLOURS = ["#ff8a5c", "#5fd4ff", "#b6a2ff", "#ffd84d", "#7be495", "#ff8fc7"];
 export const PITCH_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 export const SCALES: Record<Scale, { name: string; steps: number[] }> = {
   major: { name: "Major", steps: [0, 2, 4, 5, 7, 9, 11] },

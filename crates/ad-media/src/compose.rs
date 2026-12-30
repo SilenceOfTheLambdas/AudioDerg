@@ -340,7 +340,7 @@ pub fn compose(request: ComposeRequest, key: u8, scale: Scale, beats_per_bar: u8
 }
 
 /// Track colours, in order.
-const COLOURS: [&str; 4] = ["#f59e0b", "#38bdf8", "#a78bfa", "#f472b6"];
+const COLOURS: [&str; 4] = ["#ff8a5c", "#5fd4ff", "#b6a2ff", "#ffd84d"];
 
 /// Put a generated loop into the song, after whatever is there, on tracks named
 /// for each part. Nothing already in the song is changed, except that the loop

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>AudioDerg</title>
+  <!-- For 48 px and below: fewer, thicker frill bars and no nostril. -->
+  <rect width="128" height="128" rx="24" fill="#1a1b1f"/>
+  <path d="M5 78C5 67 12 62 22 62L43 49C49 39 58 33 71 33C81 45 84 66 80 87C76 103 64 113 48 113L16 108C22 100 31 95 43 92L47 87L14 90C8 88 5 85 5 78Z" fill="#f1f1ef"/>
+  <path d="M50 64L73 53C72 66 63 71 50 64Z" fill="#1a1b1f"/>
+  <g stroke-width="17" stroke-linecap="round">
+    <path d="M89 31L107 17" stroke="#ff8a5c"/>
+    <path d="M99 59L115 56" stroke="#ffd84d"/>
+    <path d="M98 87L112 94" stroke="#5fd4ff"/>
+  </g>
+</svg>

@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { type CSSProperties, useEffect } from "react";
 import { Button } from "../design-system/Button.tsx";
 import { Editor } from "../features/editor/Editor.tsx";
 import { useEditor } from "../features/editor/store.ts";
@@ -19,7 +19,6 @@ import { ipc } from "../lib/ipc.ts";
 import { guard, useStore, type Workspace } from "../lib/store.ts";
 import { useTransport } from "../lib/transport.ts";
 import { Inspector } from "./Inspector.tsx";
-import { Sidebar } from "./Sidebar.tsx";
 import { useShortcuts } from "./shortcuts.ts";
 import { Toolbar } from "./Toolbar.tsx";
 import { Transport } from "./Transport.tsx";
@@ -47,7 +46,7 @@ function Banner() {
   return (
     <div
       role={error ? "alert" : "status"}
-      className={`absolute bottom-14 left-1/2 z-10 flex w-[32rem] -translate-x-1/2 items-center gap-3 rounded-lg border border-control-border bg-elevated px-3 py-1.5 ${error ? "text-danger" : "text-text"}`}
+      className={`absolute bottom-20 left-1/2 z-20 flex w-[32rem] -translate-x-1/2 items-center gap-3 rounded-full bg-elevated py-1.5 pr-1.5 pl-5 shadow-xl shadow-black/60 ${error ? "text-danger" : "text-text"}`}
     >
       <span className="min-w-0 flex-1 truncate" title={error?.detail ?? undefined}>
         {error?.message ?? notice}
@@ -96,12 +95,12 @@ export function App() {
       </div>
     );
   }
+  const accent = `var(--color-accent-${workspace === "Music Studio" ? "music" : "sfx"})`;
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-screen flex-col" style={{ "--accent": accent } as CSSProperties}>
       <Toolbar />
       <Banner />
       <div className="flex min-h-0 flex-1">
-        <Sidebar />
         <main aria-label={workspace} className="min-w-0 flex-1 overflow-auto">
           <WorkspaceView workspace={workspace} />
         </main>
