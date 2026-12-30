@@ -127,6 +127,14 @@ On 12 cores a one-minute piece takes about 0.5 to 0.8 s in a release build, and 
 
 **Into the arrangement:** each layer becomes a track of patterns up to four bars long, with loudness and brightness set per section. If the arrangement's tempo is about two or four times the soundscape's, the notes are spread out to match; otherwise it plays at the arrangement's speed and the app says so. The continuous filter, the shared reverb and the warm-up have no equivalent there, so it does not sound identical: save to the library for that.
 
+## Synth sound design
+
+The three starters in `src/features/synth/design.ts` build engine 2 graphs. Tone and noise have independent gains. A curve drives pitch in semitones and cutoff in octaves. Risers accelerate towards the end, sweeps use a resonant band-pass, and drones add a fifth and a slow cutoff LFO. A separate gain envelope feeds the room and output fades.
+
+Breeding interpolates the seven numeric controls at 20%, 40%, 60% and 80% towards B. Each child inherits the nearer parent's graph structure. A repeatable random stream seeded by both parents and the breed seed perturbs each control within its range. Mutation is scaled down for duration. Children receive consecutive sound seeds and the next batch advances by four.
+
+The native renderer keeps one Synth preview alongside the Sound FX batch. Both use the same generation ID sequence. Preview, playback, saving and graph transfer use the same graph and sound seed. Saving records the usual engine 2 recipe. The breeding session has no separate project schema.
+
 ## Edit rendering
 
 Non-destructive operations apply in list order to the decoded source:

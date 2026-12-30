@@ -6,6 +6,7 @@ import { useLibrary } from "../features/library/store.ts";
 import { songFrames } from "../features/music/edit.ts";
 import { useMusic } from "../features/music/store.ts";
 import { useSfx } from "../features/sfx/store.ts";
+import { useFamily } from "../features/synth/family.ts";
 import { useSynth } from "../features/synth/store.ts";
 import { useStore } from "../lib/store.ts";
 import { Navigation } from "./Navigation.tsx";
@@ -21,11 +22,14 @@ export function Toolbar() {
   const composing = workspace === "Music Studio";
   const sfx = useSfx();
   const synth = useSynth();
+  const family = useFamily();
   // Whose history the two buttons walk through.
   const studio = composing
     ? music
     : workspace === "Synth Studio"
-      ? synth
+      ? family.designing
+        ? family
+        : synth
       : workspace === "Sound FX Studio" && sfx.mode === "graph"
         ? sfx
         : null;

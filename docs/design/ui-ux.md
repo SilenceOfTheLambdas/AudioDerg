@@ -82,6 +82,8 @@ Two views. **Graph** builds a sound; **Quick** turns a preset's dials and makes 
 
 ## Synth
 
+Switch between **Soundscape** and **Sound design** without losing either workspace. Sound design shows the waveform, peak level and playback controls above two parent slots and four selectable variations. The inspector edits duration, pitch, filter travel, noise, spread, reverb and seed. Select a parent to recall it or use Set A/B to replace it. Mutation controls how far children can stray. The breed seed advances after each batch. Ctrl+Enter breeds, and undo restores the previous batch and seed.
+
 ```text
 ┌ Mood  Key  Length  Seed  [New soundscape] ───────────────────────────┐
 │ ┌ sound pad ┐  (On) Drone    ──────●───                              │

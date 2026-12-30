@@ -2,6 +2,7 @@ import { playAsset, useEditor } from "../features/editor/store.ts";
 import { selectedAsset, useLibrary } from "../features/library/store.ts";
 import { musicTarget, useMusic } from "../features/music/store.ts";
 import { useSfx } from "../features/sfx/store.ts";
+import { useFamily } from "../features/synth/family.ts";
 import { useSynth } from "../features/synth/store.ts";
 import { useStore } from "../lib/store.ts";
 import { useTransport } from "../lib/transport.ts";
@@ -14,6 +15,8 @@ export function current(): (() => Promise<void>) | null {
     return musicTarget() ? () => useMusic.getState().play() : null;
   }
   if (workspace === "Synth Studio") {
+    const family = useFamily.getState();
+    if (family.designing) return family.preview ? family.play : null;
     return useSynth.getState().scene ? () => useSynth.getState().play() : null;
   }
   if (workspace === "Audio Editor") {

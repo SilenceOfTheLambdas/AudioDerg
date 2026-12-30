@@ -15,6 +15,7 @@ import { NewProjectDialog, OpenProjectDialog } from "../features/projects/Projec
 import { Settings } from "../features/settings/Settings.tsx";
 import { SoundStudio } from "../features/sfx/SoundStudio.tsx";
 import { useSfx } from "../features/sfx/store.ts";
+import { useFamily } from "../features/synth/family.ts";
 import { SynthStudio } from "../features/synth/SynthStudio.tsx";
 import { useSynth } from "../features/synth/store.ts";
 import { ipc } from "../lib/ipc.ts";
@@ -80,6 +81,7 @@ export function App() {
     useEditor.getState().reset();
     useMusic.getState().reset();
     useSynth.getState().reset();
+    useFamily.setState(useFamily.getInitialState());
     useExport.setState({ ids: null, history: [] });
     void useTransport.getState().stop();
     void useLibrary.getState().reset(project !== undefined);

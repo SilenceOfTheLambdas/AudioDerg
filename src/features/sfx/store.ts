@@ -79,6 +79,7 @@ type Sfx = {
   varyAgain: (asset: Asset) => Promise<void>;
 
   /** Start the graph from a preset, or from a plain tone with an empty id. */
+  fromSynth: (sound: Sound) => void;
   startFrom: (presetId: string) => Promise<void>;
   /** Turn the variation in front, or the preset as set, into a graph. */
   openInGraph: () => Promise<void>;
@@ -112,7 +113,7 @@ let hearing: ReturnType<typeof setTimeout> | undefined;
 /** What the quick view last showed, made again when it returns. */
 let lastQuick: { request: GenerateRequest; selected: number } | null = null;
 
-const requestOf = (sound: Sound, variations: number): GenerateRequest => ({
+export const requestOf = (sound: Sound, variations: number): GenerateRequest => ({
   ...sound,
   intensity: 0,
   texture: 0,
@@ -335,6 +336,14 @@ export const useSfx = create<Sfx>((set, get) => {
       });
     },
 
+    fromSynth: (sound) => {
+      const { mode, generation, selected } = get();
+      if (mode === "quick" && generation) lastQuick = { request: generation.request, selected };
+      clearTimeout(hearing);
+      set({ generation: null });
+      load(sound, false);
+      useStore.getState().show("Sound FX Studio");
+    },
     startFrom: async (presetId) => {
       const preset = get().presets.find((p) => p.id === presetId);
       await guard(async () => {

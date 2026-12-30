@@ -7,6 +7,8 @@ import { useLibrary } from "../features/library/store.ts";
 import { songFrames } from "../features/music/edit.ts";
 import { useMusic } from "../features/music/store.ts";
 import { useSfx } from "../features/sfx/store.ts";
+import { useFamily } from "../features/synth/family.ts";
+import { useSynth } from "../features/synth/store.ts";
 import { timecode } from "../lib/format.ts";
 import { useStore } from "../lib/store.ts";
 import { useTransport } from "../lib/transport.ts";
@@ -49,6 +51,8 @@ export function Transport() {
   useLibrary((s) => `${s.selectedId} ${s.library.assets.length}`);
   useEditor((s) => s.assetId);
   useMusic((s) => `${s.view} ${s.patternId} ${s.song?.patterns.length} ${s.song && songFrames(s.song) > 0}`);
+  useFamily((s) => s.designing && s.preview);
+  useSynth((s) => s.scene !== null);
   const empty = current() === null;
   const playing = status === "playing";
   const why = empty ? "Nothing to play yet" : undefined;

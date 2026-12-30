@@ -50,6 +50,8 @@ Not included: free note timing outside the grid, MIDI files or controllers, live
 
 Added on 2026-12-30 with the redesign: layered soundscapes written from a mood, key and length, shaped with a sound pad and a journey curve, then kept as library music or sent to the Music Studio as tracks ([design](../design/ui-ux.md#synth)). Rule-based and seeded; no AI.
 
+In **Sound design**, start with a riser, sweep or drone. Adjust the sound, preview it, save it as a library sound or send its editable modules and curves to Sound FX. Capture two parents and breed four variations at a time. A child can become a parent. The same parent settings, mutation amount and breeding seed must reproduce the same batch. Undo and redo cover edits, parent choices and breeding.
+
 ## Audio Editor
 
 - Zoom from whole file to sample level; scroll; select.

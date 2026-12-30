@@ -75,8 +75,26 @@ struct Music {
 
 #[derive(Default)]
 struct Sounds {
+    next_id: u32,
     generation: u32,
     variations: Vec<Variation>,
+    // One Synth preview, independent of the current Sound FX batch.
+    synth: Option<(u32, Variation)>,
+}
+
+impl Sounds {
+    fn variation(&self, id: u32, index: u32) -> Result<&Variation> {
+        if let Some((preview, sound)) = &self.synth
+            && *preview == id
+            && index == 0
+        {
+            return Ok(sound);
+        }
+        self.variations
+            .get(index as usize)
+            .filter(|_| self.generation == id)
+            .ok_or_else(gone)
+    }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -201,15 +219,11 @@ impl Audio {
             PlayTarget::Variation { generation, index }
             | PlayTarget::Draft { generation, index } => {
                 let sounds = lock(&self.sounds);
-                sounds
-                    .variations
-                    .get(*index as usize)
-                    .filter(|_| sounds.generation == *generation)
-                    .map(|v| match target {
-                        PlayTarget::Draft { .. } => v.draft.clone(),
-                        _ => v.prepared.clone(),
-                    })
-                    .ok_or_else(gone)
+                let v = sounds.variation(*generation, *index)?;
+                Ok(match target {
+                    PlayTarget::Draft { .. } => v.draft.clone(),
+                    _ => v.prepared.clone(),
+                })
             }
         }
     }
@@ -440,7 +454,12 @@ pub fn generate(
     session: State<'_, Session>,
     request: GenerateRequest,
     live: Option<bool>,
+    synth: Option<bool>,
 ) -> Result<Generation> {
+    let preview = synth.unwrap_or(false);
+    if preview && (request.variations != 1 || request.graph.is_none()) {
+        return Err(invalid("A Synth preview needs one graph."));
+    }
     if !(1..=MAX_VARIATIONS).contains(&request.variations) {
         return Err(invalid("Choose between 1 and 16 variations."));
     }
@@ -453,11 +472,17 @@ pub fn generate(
     if !live.unwrap_or(false) {
         audio.engine.stop();
     }
-    let (info, variations) = made.into_iter().unzip();
-    sounds.generation += 1;
-    sounds.variations = variations;
+    let (info, mut variations): (Vec<_>, Vec<_>) = made.into_iter().unzip();
+    sounds.next_id += 1;
+    let id = sounds.next_id;
+    if preview {
+        sounds.synth = Some((id, variations.pop().ok_or_else(gone)?));
+    } else {
+        sounds.generation = id;
+        sounds.variations = variations;
+    }
     Ok(Generation {
-        id: sounds.generation,
+        id,
         request,
         variations: info,
     })
@@ -473,11 +498,7 @@ pub fn save_variation(
     name: String,
 ) -> Result<Asset> {
     let sounds = lock(&audio.sounds);
-    let variation = sounds
-        .variations
-        .get(index as usize)
-        .filter(|_| sounds.generation == generation)
-        .ok_or_else(gone)?;
+    let variation = sounds.variation(generation, index)?;
     let request = &variation.request;
     let category = if request.preset_id.is_empty() {
         String::new()

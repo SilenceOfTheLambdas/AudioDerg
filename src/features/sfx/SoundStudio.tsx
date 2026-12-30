@@ -262,9 +262,12 @@ function GraphStudio() {
           aria-label="Start from"
           title="Start from a preset. Undo brings your graph back."
           className="control w-36"
-          value={sound.presetId}
+          value={sound.presetId || "custom"}
           onChange={(e) => void startFrom(e.target.value)}
         >
+          <option disabled value="custom">
+            Custom graph
+          </option>
           <option value="">Blank</option>
           {[...new Set(presets.map((p) => p.category))].map((category) => (
             <optgroup key={category} label={CATEGORIES[category] ?? category}>

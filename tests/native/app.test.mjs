@@ -542,3 +542,51 @@ test("shape a soundscape, keep it and send it to the arrangement", { timeout: 18
 
   if (process.env.GODOT) console.log(checkInGodot(process.env.GODOT, out).join("\n"));
 });
+
+test("render synth designs, breed, save and open the editable graph", { timeout: 120_000 }, async () => {
+  const app = await launch();
+  const { browser } = app;
+  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  await workspace("Synth Studio");
+  await button(browser, "Sound design").click();
+  const ready = async (kind) => {
+    await button(browser, "Play sound").waitForEnabled({ timeout: 30_000 });
+    const text = await browser.$('main [role="status"]').getText();
+    assert.ok(text.startsWith(kind), text);
+    const peak = Number(text.split("Peak ")[1].split(" ")[0]);
+    assert.ok(peak > -50 && peak <= 0, text);
+    console.log(text);
+    await assertNoAlerts(browser);
+  };
+  await ready("Riser");
+  await button(browser, "Sweep").click();
+  await ready("Sweep");
+  await button(browser, "Drone").click();
+  await ready("Drone");
+  await button(browser, "Set A").click();
+  await button(browser, "Breed variations").click();
+  await ready("Drone");
+  if (!process.env.AUDIODERG_NO_AUDIO) {
+    await button(browser, "Play sound").click();
+    await label(browser, "Pause").waitForEnabled({ timeout: 5000 });
+    await label(browser, "Stop").click();
+  }
+  await browser.saveScreenshot(join(shots, "designer.png"));
+  await label(browser, "Sound name").setValue("Bred drone");
+  await button(browser, "Save to library").click();
+  await browser.$('//*[@role="status" and contains(., "Bred drone")]').waitForExist({ timeout: 15000 });
+  await button(browser, "Send to graph editor").click();
+  await label(browser, "LFO").waitForExist();
+  await label(browser, "Waveform of the sound").waitForExist({ timeout: 30000 });
+  await assertNoAlerts(browser);
+  await browser.saveScreenshot(join(shots, "bred-graph.png"));
+  await workspace("Synth Studio");
+  await ready("Drone");
+  // A different graph must not evict the Synth preview.
+  await label(browser, "Sound name").setValue("Second copy");
+  await button(browser, "Save to library").click();
+  await browser.$('//*[@role="status" and contains(., "Second copy")]').waitForExist({ timeout: 15000 });
+  await workspace("Asset Library");
+  await browser.$('//ul[@aria-label="Assets"]//button[contains(., "Bred drone")]').waitForExist();
+  await app.quit();
+});

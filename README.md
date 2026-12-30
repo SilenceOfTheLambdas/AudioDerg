@@ -21,6 +21,12 @@ npm run tauri dev                      # run with live reload
 npm run tauri build -- --no-bundle     # release binary: target/release/audioderg
 ```
 
+## Design a sound
+
+Open **Synth → Sound design** and choose **Riser**, **Sweep** or **Drone**. Adjust the inspector and use **Play sound** to audition the result. **Set A** and **Set B** capture two parents. Use **Breed variations** (Ctrl+Enter) to make four children. Select a child, then use **Set A** or **Set B** to breed another generation.
+
+**Send to graph editor** opens the selected sound in Sound FX. **Save to library** keeps the rendered audio and editable graph in the open project. Save individual sounds you want to keep before closing the project. The parents and variation list are temporary.
+
 ## Check your changes
 
 ```bash

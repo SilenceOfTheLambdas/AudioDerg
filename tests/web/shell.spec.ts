@@ -481,6 +481,37 @@ for (const [width, height] of [
       await page.screenshot({ path: `test-results/shots/${width}-synth.png` });
     });
 
+    test("breed a sound and continue editing its graph", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      await button("Synth Studio").click();
+      await button("Sound design").click();
+      await button("Drone").click();
+      await button("Set A").click();
+      await button("Breed variations").click();
+      await expect(page.getByRole("button", { name: /^Variation [1-4]/ })).toHaveCount(4);
+      await page.getByRole("button", { name: /^Variation 2/ }).click();
+      await button("Set B").click();
+      await expect(button("Select parent B")).toHaveAttribute("aria-pressed", "true");
+      await button("Undo").click();
+      await expect(button("Select parent B")).toHaveText(/Sweep/);
+      await button("Redo").click();
+      await expect(button("Play sound")).toBeEnabled();
+      const main = page.getByRole("main");
+      expect(
+        await main.evaluate((m) => [m.scrollWidth - m.clientWidth, m.scrollHeight - m.clientHeight]),
+      ).toEqual([0, 0]);
+      await page.screenshot({ path: `test-results/shots/${width}-design.png` });
+      await button("Send to graph editor").click();
+      await expect(page.locator("[data-node]")).toHaveCount(12);
+      await expect(page.locator("[data-wire]")).toHaveCount(13);
+      await button("Synth Studio").click();
+      await expect(button("Select parent B")).toHaveAttribute("aria-pressed", "true");
+      await button("Soundscape").click();
+      await expect(button("New soundscape")).toBeVisible();
+    });
+
     test("graph editor", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");

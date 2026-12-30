@@ -1,4 +1,6 @@
 import { Range } from "../../design-system/Range.tsx";
+import { DesignerControls } from "./Designer.tsx";
+import { useFamily } from "./family.ts";
 import { ROLE_NAMES } from "./SynthStudio.tsx";
 import { useSynth } from "./store.ts";
 
@@ -7,6 +9,8 @@ const CORNERS = ["Dark and still", "Bright and still", "Dark and moving", "Brigh
 /** The picked layer: the sounds on its pad and how it behaves. */
 export function SynthInspector() {
   const { scene, role, presets, layer } = useSynth();
+  const designing = useFamily((s) => s.designing);
+  if (designing) return <DesignerControls />;
   const picked = scene?.layers.find((l) => l.role === role);
   if (!picked) return <p className="px-4 pt-1 pb-4 text-text-muted">Nothing selected.</p>;
   const amounts = [

@@ -65,6 +65,8 @@ export const ipc = {
   pickFolder: () => call<string | null>("pick_folder"),
   listPresets: () => call<PresetInfo[]>("list_presets"),
   /** `live` leaves what is playing alone. */
+  previewSynth: (request: GenerateRequest) =>
+    call<Generation>("generate", { request, live: true, synth: true }),
   generate: (request: GenerateRequest, live = false) => call<Generation>("generate", { request, live }),
   play: (target: PlayTarget, range: PlayRange = {}) => call<null>("play", { target, ...range }),
   waveform: (target: PlayTarget, start: number, end: number | null, buckets: number) =>
