@@ -4,12 +4,17 @@
 
 mod error;
 mod library;
+mod song;
 mod sound;
 
-pub use ad_dsp::Layer;
+pub use ad_dsp::{DrumVoice, Layer, SynthPatch};
 pub use library::{
     Asset, AssetDetails, AssetKind, Collection, EditOp, ExportFormat, ExportRecord, ExportSettings,
     FadeCurve, ImportReport, Library, Origin, Peaks, Rejected, SampleDepth,
+};
+pub use song::{
+    ClipSource, ComposeRequest, Instrument, MAX_SONG_FRAMES, Mood, Note, Part, Pattern,
+    STEPS_PER_BEAT, Scale, Song, SongClip, SongInfo, Track,
 };
 pub use sound::{
     AudioDevice, GenerateRequest, Generation, PlayTarget, PresetInfo, TransportState,

@@ -1,10 +1,11 @@
 import { Download, FolderOpen, Plus, Redo2, Save, Settings, Undo2 } from "lucide-react";
 import { Button } from "../design-system/Button.tsx";
 import { useEditor } from "../features/editor/store.ts";
-import { useExport } from "../features/export/store.ts";
 import { useLibrary } from "../features/library/store.ts";
+import { songFrames } from "../features/music/edit.ts";
+import { useMusic } from "../features/music/store.ts";
 import { useStore } from "../lib/store.ts";
-import { focusedAsset } from "./shortcuts.ts";
+import { exportFocused, focusedAsset } from "./shortcuts.ts";
 
 export function Toolbar() {
   const { app, openDialog, save, show, workspace } = useStore();
@@ -12,9 +13,12 @@ export function Toolbar() {
   const { assetId, past, future, undo, redo } = useEditor();
   useLibrary((s) => s.selectedId);
   const editing = workspace === "Audio Editor" && assetId !== null;
-  const canUndo = editing && (past[assetId]?.length ?? 0) > 0;
-  const canRedo = editing && (future[assetId]?.length ?? 0) > 0;
-  const exportable = focusedAsset();
+  const music = useMusic();
+  const composing = workspace === "Music Studio";
+  const canUndo = composing ? music.past.length > 0 : editing && (past[assetId]?.length ?? 0) > 0;
+  const canRedo = composing ? music.future.length > 0 : editing && (future[assetId]?.length ?? 0) > 0;
+  const mixable = composing && music.song !== null && songFrames(music.song) > 0;
+  const exportable = mixable ? "song" : focusedAsset();
   return (
     <header className="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-panel px-2">
       <span className="max-w-72 truncate px-1 font-semibold" title={project?.path}>
@@ -50,7 +54,7 @@ export function Toolbar() {
         aria-label="Undo"
         title="Undo (Ctrl+Z)"
         disabled={!canUndo}
-        onClick={() => void undo()}
+        onClick={() => void (composing ? music.undo() : undo())}
       >
         <Undo2 size={15} />
       </Button>
@@ -59,15 +63,15 @@ export function Toolbar() {
         aria-label="Redo"
         title="Redo (Ctrl+Shift+Z)"
         disabled={!canRedo}
-        onClick={() => void redo()}
+        onClick={() => void (composing ? music.redo() : redo())}
       >
         <Redo2 size={15} />
       </Button>
       <div className="flex-1" />
       <Button
         disabled={!exportable}
-        title={exportable ? "Export (Ctrl+E)" : "Select a sound in the library to export it"}
-        onClick={() => exportable && useExport.getState().open([exportable])}
+        title={exportable ? "Export (Ctrl+E)" : "Nothing selected to export"}
+        onClick={exportFocused}
       >
         <Download size={14} /> Export
       </Button>

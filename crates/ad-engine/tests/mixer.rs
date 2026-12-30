@@ -178,6 +178,8 @@ fn plays_and_loops_only_the_chosen_range() {
             from: 1000,
             until: 2000,
             cycle: None,
+            repeat: false,
+            keep: false,
         },
     ));
     let out = rig.run(1500);
@@ -192,9 +194,51 @@ fn plays_and_loops_only_the_chosen_range() {
             from: 0,
             until: 5000,
             cycle: Some((600, 900)),
+            repeat: false,
+            keep: false,
         },
     ));
     let out = rig.run(1500);
     assert_eq!(out[900..1200], clip.samples[600..900]);
     assert_eq!(out[1200..1500], clip.samples[600..900]);
+}
+
+/// A ramp, so a sample says where in the clip it came from.
+fn ramp(len: usize) -> Arc<Clip> {
+    mono((0..len).map(|i| i as f32 / 10_000.0).collect())
+}
+
+#[test]
+fn a_repeating_clip_loops_and_keeps_time_when_it_is_replaced() {
+    let again = Range {
+        repeat: true,
+        keep: true,
+        ..Range::all()
+    };
+    let mut rig = Rig::new();
+    // Nothing playing yet: `keep` starts at the beginning.
+    rig.send(Command::Play(ramp(1000), again));
+    rig.run(1300);
+    assert_eq!(rig.status.get().0, TransportStatus::Playing, "loop is off");
+    assert_eq!(rig.status.get().1, 300);
+
+    // A new version swaps in where the old one had got to, and still loops
+    // the whole of itself rather than from there on.
+    rig.send(Command::Play(ramp(1000), again));
+    rig.run(400);
+    let at = rig.status.get().1;
+    // One frame short of 700: the last of the fade out is silent.
+    assert_eq!(at, 699);
+    let after = rig.run(600);
+    assert!((after[350] - 0.005).abs() < 1e-3, "{}", after[350]);
+
+    // Shorter than where we were: the position wraps.
+    rig.send(Command::Play(ramp(200), again));
+    rig.run(600);
+    assert!(rig.status.get().1 < 200);
+
+    // Without `keep` it starts over.
+    rig.send(Command::Play(ramp(1000), Range::all()));
+    rig.run(340);
+    assert_eq!(rig.status.get().1, 99);
 }

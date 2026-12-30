@@ -29,7 +29,73 @@ async function mockBackend(page: Page, open: boolean) {
       },
     };
     const preset = { durationSecs: 0.5, intensity: 60, texture: 40, randomness: 25 };
-    const invoke = async (command: string, args?: { request: { variations: number } }) => {
+    // A small arrangement: four tracks of one-bar clips.
+    const patch = {
+      wave: "saw",
+      detune: 0,
+      sub: 0.5,
+      attack: 0.01,
+      decay: 0.2,
+      sustain: 0.5,
+      release: 0.1,
+      cutoff: 800,
+      resonance: 1,
+      sweep: 1,
+      drive: 0,
+      gain: 0.5,
+    };
+    const notes = (steps: number[], pitch: number) =>
+      steps.map((step) => ({ step, length: 2, pitch, velocity: 0.8 }));
+    const bar = 96_000;
+    const song = {
+      tempo: 120,
+      beatsPerBar: 4,
+      key: 0,
+      scale: "minor",
+      masterDb: 0,
+      loopRegion: [0, bar * 4],
+      patterns: [
+        {
+          id: "p",
+          name: "A",
+          bars: 1,
+          swing: 0,
+          parts: [
+            { name: "Kick", instrument: { type: "drum", voice: "kick" }, notes: notes([0, 4, 8, 12], 36) },
+            { name: "Snare", instrument: { type: "drum", voice: "snare" }, notes: notes([4, 12], 38) },
+            { name: "Bass", instrument: { type: "synth", patch }, notes: notes([0, 6, 10], 48) },
+          ],
+        },
+      ],
+      tracks: ["Drums", "Bass", "Harmony", "Melody"].map((name, t) => ({
+        id: name,
+        name,
+        color: ["#f59e0b", "#38bdf8", "#a78bfa", "#f472b6"][t],
+        gainDb: -t,
+        pan: 0,
+        mute: false,
+        solo: false,
+        clips: [0, 2].map((at) => ({
+          id: `${name}-${at}`,
+          source: { kind: "pattern", id: "p" },
+          start: (at + (t % 2)) * bar,
+          sourceIn: 0,
+          length: bar,
+          gainDb: 0,
+          fadeIn: 0,
+          fadeOut: 0,
+        })),
+      })),
+    };
+    let stored: unknown = song;
+    const invoke = async (command: string, args?: { request: { variations: number }; song?: unknown }) => {
+      if (command === "song") return structuredClone(stored);
+      if (command === "save_song") {
+        stored = args?.song;
+        return stored;
+      }
+      if (command === "song_info") return { frames: bar * 4, peakDb: -3.2, levels: [0.5] };
+      if (command === "instruments") return [{ name: "Bass", patch }];
       if (command === "preset_layers") {
         return [
           {
@@ -165,6 +231,84 @@ for (const [width, height] of [
       await page.keyboard.press("Control+e");
       await expect(page.getByRole("dialog", { name: "Export Door slam" })).toBeVisible();
       await page.screenshot({ path: `test-results/shots/${width}-export.png` });
+    });
+
+    test("music studio", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Music Studio" }).click();
+      const main = page.getByRole("main");
+      const overflow = () => main.evaluate((m) => m.scrollWidth - m.clientWidth);
+      const clips = page.getByRole("button", { name: /^Clip / });
+      await expect(clips).toHaveCount(8);
+      await expect(page.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
+
+      // Move a clip two bars later by dragging it (60 px per second).
+      const clip = page.getByRole("button", { name: "Clip A on Drums" }).last();
+      const before = await clip.boundingBox();
+      if (!before) throw new Error("no clip");
+      await page.mouse.move(before.x + 40, before.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(before.x + 40 + 240, before.y + 20);
+      await page.mouse.up();
+      await expect.poll(async () => (await clip.boundingBox())?.x).toBeCloseTo(before.x + 240, 0);
+      await page.keyboard.press("Control+z");
+      await expect.poll(async () => (await clip.boundingBox())?.x).toBeCloseTo(before.x, 0);
+
+      await clip.focus();
+      await page.keyboard.press("Control+d");
+      await expect(clips).toHaveCount(9);
+      await page.keyboard.press("Delete");
+      await expect(clips).toHaveCount(8);
+
+      // Drag the ruler to set a loop region of one bar.
+      const ruler = await page.getByTestId("ruler").boundingBox();
+      if (!ruler) throw new Error("no ruler");
+      // From beat 3, clear of the playhead at the start.
+      await page.mouse.move(ruler.x + 60, ruler.y + 8);
+      await page.mouse.down();
+      await page.mouse.move(ruler.x + 180, ruler.y + 8);
+      await page.mouse.up();
+      await expect
+        .poll(async () => (await page.getByTestId("loop-region").boundingBox())?.width)
+        .toBeCloseTo(120, 0);
+
+      await page.getByRole("button", { name: "Solo Bass" }).click();
+      await expect(page.getByRole("button", { name: "Solo Bass" })).toHaveAttribute("aria-pressed", "true");
+      await clips.first().click();
+      expect(await overflow()).toBe(0);
+      await expect(page.getByRole("button", { name: "Play", exact: true })).toBeInViewport();
+      await page.screenshot({ path: `test-results/shots/${width}-arrange.png` });
+
+      await page.getByRole("button", { name: "Patterns" }).click();
+      await expect(page.getByRole("button", { name: "Loop pattern" })).toBeEnabled();
+      const step = page.getByRole("button", { name: "Snare step 1", exact: true });
+      await step.click();
+      await expect(step).toHaveAttribute("aria-pressed", "true");
+      // Arrow keys walk the grid; Enter toggles.
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: "Snare step 2", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      // The note grid stays put while drums are being entered.
+      await expect(page.getByRole("group", { name: "Bass notes" })).toBeVisible();
+      await page.getByRole("button", { name: "Bass", exact: true }).last().click();
+      await page.getByRole("button", { name: "G3 step 3", exact: true }).click();
+      await expect(page.getByRole("button", { name: "G3 step 3", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(
+        page.getByRole("complementary", { name: "Inspector" }).getByText("Cutoff", { exact: true }),
+      ).toBeVisible();
+      expect(await overflow()).toBe(0);
+      await page.screenshot({ path: `test-results/shots/${width}-pattern.png` });
+
+      await page.getByRole("button", { name: "Generate loop" }).click();
+      await expect(page.getByRole("dialog", { name: "Generate loop" })).toBeVisible();
+      await page.screenshot({ path: `test-results/shots/${width}-compose.png` });
     });
 
     test("layer editor", async ({ page }) => {

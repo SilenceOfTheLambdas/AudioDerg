@@ -245,3 +245,132 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   if (process.env.GODOT) console.log(checkInGodot(process.env.GODOT, out).join("\n"));
   else console.log("GODOT not set: Godot import not checked");
 });
+
+test("compose, build patterns, arrange, mix down and reopen", { timeout: 180_000 }, async () => {
+  let app = await launch();
+  let { browser } = app;
+  const count = async (selector) => (await browser.$$(selector)).length;
+  const until = (check) => browser.waitUntil(check, { timeout: 20_000 });
+  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  // This driver does not raise change events when it picks an option.
+  const select = (name, value) =>
+    browser.execute(
+      (name, value) => {
+        const element = document.querySelector(`[aria-label="${name}"]`);
+        element.value = value;
+        element.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+      name,
+      value,
+    );
+  const clips = '[role="button"][aria-label^="Clip "]';
+  const tracks = 'fieldset[aria-label^="Track "]';
+  const pressed = (name) => label(browser, name).getAttribute("aria-pressed");
+
+  await workspace("Music Studio");
+  await button(browser, "Generate loop").click();
+  const seed = await field(browser, "Seed (the same seed and settings give the same loop)");
+  await seed.setValue("42");
+  let started = Date.now();
+  await button(browser, "Generate").click();
+  await until(async () => (await count(clips)) === 8);
+  console.log(`8-bar loop on screen after ${Date.now() - started} ms`);
+  assert.equal(await count(tracks), 4);
+  started = Date.now();
+  await browser.$('//*[@role="status" and contains(., "Peak")]').waitForExist({ timeout: 20_000 });
+  console.log(`peak of the mix shown after another ${Date.now() - started} ms`);
+
+  // A fifth track with a sound from the library.
+  await button(browser, "Add track").click();
+  await label(browser, "Track Track 5").waitForExist();
+  await label(browser, "Track Track 5").click();
+  const asset = await (await browser.$$('optgroup[label="Library"] option'))[0].getAttribute("value");
+  await select("Add clip", asset);
+  await until(async () => (await count(clips)) === 9);
+
+  // A pattern of our own: a kick and one synth note.
+  await button(browser, "Patterns").click();
+  await button(browser, "New pattern").click();
+  await label(browser, "Kick step 1").waitForExist();
+  await label(browser, "Kick step 1").click();
+  await select("Add instrument", "synth:Lead");
+  await label(browser, "Lead notes").waitForExist();
+  const cell = (await browser.$$('[aria-label="Lead notes"] button'))[0];
+  await cell.click();
+  await until(async () => (await cell.getAttribute("aria-pressed")) === "true");
+  assert.equal(await pressed("Kick step 1"), "true");
+  if (!process.env.AUDIODERG_NO_AUDIO) {
+    // The pattern goes round with the transport's loop off, through edits.
+    const position = async () => (await browser.$('[data-testid="position"]').getText()).trim();
+    assert.equal(await pressed("Loop"), "false");
+    await button(browser, "Loop pattern").click();
+    await button(browser, "Stop").waitForExist();
+    await new Promise((r) => setTimeout(r, 2600)); // longer than one bar at 120 BPM
+    await label(browser, "Kick step 5").click();
+    await new Promise((r) => setTimeout(r, 2600));
+    assert.ok((await position()) < "00:00:02.000", "still inside the one bar");
+    assert.ok(await button(browser, "Stop").isExisting(), "still playing");
+    await browser.saveScreenshot(join(shots, "looping.png"));
+    await button(browser, "Stop").click();
+    await button(browser, "Loop pattern").waitForExist();
+  }
+  await browser.saveScreenshot(join(shots, "pattern.png"));
+
+  await button(browser, "Arrange").click();
+  const own = await browser.$('//optgroup[@label="Patterns"]/option[last()]').getAttribute("value");
+  await label(browser, "Track Track 5").click();
+  await select("Add clip", own);
+  await until(async () => (await count(clips)) === 10);
+
+  await button(browser, "Duplicate").click();
+  await until(async () => (await count(clips)) === 11);
+  await button(browser, "Delete clip").click();
+  await until(async () => (await count(clips)) === 10);
+  await label(browser, "Undo").click();
+  await until(async () => (await count(clips)) === 11);
+  await label(browser, "Solo Bass").click();
+  assert.equal(await pressed("Solo Bass"), "true");
+  await label(browser, "Solo Bass").click();
+  await label(browser, "Mute Melody").click();
+  assert.equal(await pressed("Mute Melody"), "true");
+  await browser.saveScreenshot(join(shots, "arrange.png"));
+
+  if (!process.env.AUDIODERG_NO_AUDIO) {
+    // Still muted from the earlier tests.
+    const position = async () => (await browser.$('[data-testid="position"]').getText()).trim();
+    await label(browser, "Play").click();
+    await label(browser, "Pause").waitForEnabled({ timeout: 20_000 });
+    await until(async () => (await position()) > "00:00:00.500");
+    // A change while playing is picked up without going back to the start.
+    await label(browser, "Mute Melody").click();
+    await new Promise((r) => setTimeout(r, 800));
+    assert.ok((await position()) > "00:00:00.500", "kept its place");
+    assert.equal(await browser.$('footer [role="alert"]').isExisting(), false);
+    await label(browser, "Stop").click();
+  }
+
+  const out = join(work, "music");
+  for (const [what, preset] of [
+    ["Export mix", "Godot music loop"],
+    ["Export loop", "Godot SFX"],
+  ]) {
+    await button(browser, what).click();
+    const folder = await field(browser, "Folder (empty: the project's exports folder)");
+    await folder.setValue(out);
+    await button(browser, preset).click();
+    await browser.$('//dialog//button[@type="submit"]').click();
+    await browser.$('ul[aria-label="Results"]').waitForExist({ timeout: 30_000 });
+    await button(browser, "Close").click();
+  }
+  assert.equal(readdirSync(out).length, 2, readdirSync(out).join());
+  await app.quit();
+
+  app = await launch();
+  browser = app.browser;
+  await workspace("Music Studio");
+  await until(async () => (await count(clips)) === 11);
+  assert.equal(await count(tracks), 5);
+  await app.quit();
+
+  if (process.env.GODOT) console.log(checkInGodot(process.env.GODOT, out).join("\n"));
+});

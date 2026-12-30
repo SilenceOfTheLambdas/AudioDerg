@@ -1,16 +1,20 @@
 //! Audio files: decoding, non-destructive edits, waveform peaks and export.
 
+mod compose;
 mod decode;
 mod edit;
 mod encode;
 mod peaks;
 mod resample;
+mod song;
 
+pub use compose::{Line, add_loop, compose};
 pub use decode::{MAX_BYTES, MAX_SECONDS, decode};
 pub use edit::apply;
 pub use encode::{export, write_wav};
 pub use peaks::Pyramid;
 pub use resample::{convert_channels, resample};
+pub use song::{Sounds, levels, mix, mix_region, pattern_frames, render_pattern};
 
 /// The rate audio is edited and played at.
 pub const RATE: u32 = 48_000;

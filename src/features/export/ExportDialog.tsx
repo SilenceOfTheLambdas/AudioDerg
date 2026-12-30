@@ -9,7 +9,7 @@ import { ipc } from "../../lib/ipc.ts";
 import { guard, useStore } from "../../lib/store.ts";
 import { useLibrary } from "../library/store.ts";
 import { FolderField } from "../projects/FolderField.tsx";
-import { EXPORT_PRESETS, useExport } from "./store.ts";
+import { EXPORT_PRESETS, isMusic, useExport } from "./store.ts";
 
 const selectClass = "h-7 rounded-md border border-control-border bg-bg px-2";
 
@@ -50,7 +50,9 @@ export function ExportDialog() {
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const error = useStore((s) => s.error);
+  const [wrap, setWrap] = useState(true);
   if (!ids) return null;
+  const mix = isMusic(ids[0]) ? ids[0] : null;
   const chosen = assets.filter((a) => ids.includes(a.id));
   const looped = chosen.filter((a) => a.loopStart !== null);
   const ogg = settings.format === "ogg";
@@ -59,13 +61,21 @@ export function ExportDialog() {
     event.preventDefault();
     if (settings.replace && !confirmed) return setConfirmed(true);
     setBusy(true);
-    await guard(async () => setResults(await ipc.exportAssets(ids, settings)));
+    await guard(async () =>
+      setResults(mix ? [await ipc.exportSong(settings, mix, wrap)] : await ipc.exportAssets(ids, settings)),
+    );
     setBusy(false);
     setConfirmed(false);
   };
   return (
     <Dialog
-      title={chosen.length === 1 ? `Export ${chosen[0]?.name}` : `Export ${chosen.length} sounds`}
+      title={
+        mix
+          ? `Export ${mix === "song" ? "mixdown" : mix === "region" ? "loop region" : "pattern loop"}`
+          : chosen.length === 1
+            ? `Export ${chosen[0]?.name}`
+            : `Export ${chosen.length} sounds`
+      }
       onClose={close}
     >
       <form onSubmit={(e) => void submit(e)} className="space-y-3">
@@ -172,6 +182,17 @@ export function ExportDialog() {
               : "Loop points are written into the WAV file; Godot reads them."}
           </p>
         )}
+        {mix === "region" && (
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} />
+            Wrap sounds that ring past the end round to the start
+          </label>
+        )}
+        {mix && mix !== "song" && ogg && (
+          <p className="text-text-muted">
+            OGG files carry no loop points. In Godot's import settings, turn on Loop.
+          </p>
+        )}
         {error && (
           <p role="alert" className="text-danger" title={error.detail ?? undefined}>
             {error.message}
@@ -193,7 +214,7 @@ export function ExportDialog() {
         )}
         <div className="flex justify-end gap-2">
           <Button onClick={close}>{results ? "Close" : "Cancel"}</Button>
-          <Button type="submit" variant="primary" disabled={busy || chosen.length === 0}>
+          <Button type="submit" variant="primary" disabled={busy || (!mix && chosen.length === 0)}>
             {busy ? "Exporting…" : confirmed ? "Confirm replace" : "Export"}
           </Button>
         </div>

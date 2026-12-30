@@ -8,6 +8,8 @@ import { useExport } from "../features/export/store.ts";
 import { Exports } from "../features/exports/Exports.tsx";
 import { Library } from "../features/library/Library.tsx";
 import { useLibrary } from "../features/library/store.ts";
+import { MusicStudio } from "../features/music/MusicStudio.tsx";
+import { useMusic } from "../features/music/store.ts";
 import { Overview } from "../features/overview/Overview.tsx";
 import { NewProjectDialog, OpenProjectDialog } from "../features/projects/ProjectDialogs.tsx";
 import { Settings } from "../features/settings/Settings.tsx";
@@ -29,11 +31,7 @@ function WorkspaceView({ workspace }: { workspace: Workspace }) {
   if (workspace === "Audio Editor") return <Editor />;
   if (workspace === "Asset Library") return <Library />;
   if (workspace === "Exports") return <Exports />;
-  return (
-    <div className="flex h-full items-center justify-center p-6 text-center text-text-muted">
-      Loops and multitrack arrangement arrive in Milestone 5.
-    </div>
-  );
+  return <MusicStudio />;
 }
 
 function Banner() {
@@ -78,6 +76,7 @@ export function App() {
   const project = app?.project?.id;
   useEffect(() => {
     useEditor.getState().reset();
+    useMusic.getState().reset();
     useExport.setState({ ids: null, history: [] });
     void useTransport.getState().stop();
     void useLibrary.getState().reset(project !== undefined);

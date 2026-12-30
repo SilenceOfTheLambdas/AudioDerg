@@ -5,6 +5,7 @@ import type { AppState } from "../generated/AppState.ts";
 import type { Asset } from "../generated/Asset.ts";
 import type { AssetDetails } from "../generated/AssetDetails.ts";
 import type { AudioDevice } from "../generated/AudioDevice.ts";
+import type { ComposeRequest } from "../generated/ComposeRequest.ts";
 import type { EditOp } from "../generated/EditOp.ts";
 import type { ExportRecord } from "../generated/ExportRecord.ts";
 import type { ExportSettings } from "../generated/ExportSettings.ts";
@@ -16,10 +17,21 @@ import type { Library } from "../generated/Library.ts";
 import type { Peaks } from "../generated/Peaks.ts";
 import type { PlayTarget } from "../generated/PlayTarget.ts";
 import type { PresetInfo } from "../generated/PresetInfo.ts";
+import type { Song } from "../generated/Song.ts";
+import type { SongInfo } from "../generated/SongInfo.ts";
+import type { SynthPreset } from "../generated/SynthPreset.ts";
 import type { TransportState } from "../generated/TransportState.ts";
 
 /** Frames; anything left out means the whole sound. */
-export type PlayRange = { from?: number; until?: number; cycle?: [number, number] };
+export type PlayRange = {
+  from?: number;
+  until?: number;
+  cycle?: [number, number];
+  /** Loop even with the transport's loop off. */
+  repeat?: boolean;
+  /** Carry the position over from what is playing. */
+  keep?: boolean;
+};
 
 /** Anything thrown across the bridge, as the shared error shape. */
 export function toAppError(error: unknown): AppError {
@@ -74,6 +86,13 @@ export const ipc = {
     call<ExportRecord[]>("export_assets", { ids, settings }),
   exportHistory: () => call<ExportRecord[]>("export_history"),
   revealExport: (id: string) => call<null>("reveal_export", { id }),
+  song: () => call<Song>("song"),
+  saveSong: (song: Song) => call<Song>("save_song", { song }),
+  songInfo: (song: Song) => call<SongInfo>("song_info", { song }),
+  instruments: () => call<SynthPreset[]>("instruments"),
+  composeLoop: (song: Song, request: ComposeRequest) => call<Song>("compose_loop", { song, request }),
+  exportSong: (settings: ExportSettings, what: string, wrap: boolean) =>
+    call<ExportRecord>("export_song", { settings, what, wrap }),
   pause: () => call<null>("pause_playback"),
   resume: () => call<null>("resume_playback"),
   stop: () => call<null>("stop_playback"),

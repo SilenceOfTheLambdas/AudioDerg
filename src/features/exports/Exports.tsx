@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { ipc } from "../../lib/ipc.ts";
 import { guard, useStore } from "../../lib/store.ts";
-import { useExport } from "../export/store.ts";
+import { isMusic, useExport } from "../export/store.ts";
 import { useLibrary } from "../library/store.ts";
 
 export function Exports() {
@@ -54,7 +54,9 @@ export function Exports() {
                     </Button>
                   )}{" "}
                   <Button
-                    disabled={!assets.some((a) => a.id === record.assetId && !a.missing)}
+                    disabled={
+                      !isMusic(record.assetId) && !assets.some((a) => a.id === record.assetId && !a.missing)
+                    }
                     onClick={() => open([record.assetId], record.settings)}
                   >
                     Export again

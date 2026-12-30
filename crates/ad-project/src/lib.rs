@@ -4,7 +4,9 @@ mod app_store;
 mod fsutil;
 mod library;
 mod project;
+mod song;
 
 pub use app_store::AppStore;
 pub use library::Generated;
 pub use project::Project;
+pub use song::sound_ids;

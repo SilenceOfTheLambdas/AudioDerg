@@ -42,6 +42,7 @@ Added on 2026-12-30 (decision D7). Synth parts matter most; the drum machine sha
 - Any library sound can be assigned to a drum pad.
 - Patterns A to D. A pattern is placed on the arrangement as a clip and can be exported as a seamless loop.
 - Changing tempo re-times patterns; nothing is stretched.
+- A pattern being played repeats until stopped, and edits are heard in place without losing the beat.
 - Edits can be undone. The grid is keyboard operable.
 - The procedural loop generator writes its parts as patterns, so every generated note can be changed.
 

@@ -1,17 +1,17 @@
 //! Sound generation, waveforms and playback. Generated audio lives in memory
 //! until it is saved.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use ad_core::{
     AppError, Asset, AudioDevice, EditOp, ErrorCode, GenerateRequest, Generation, Layer, Peaks,
-    PlayTarget, PresetInfo, Result, TransportState, VariationInfo,
+    PlayTarget, PresetInfo, Result, Song, SongInfo, TransportState, VariationInfo,
 };
 use ad_dsp::{Macros, Preset, Recipe, Rendered};
 use ad_engine::{Clip, Engine, Range};
-use ad_media::{Audio as Buffer, Pyramid};
-use ad_project::Generated;
+use ad_media::{Audio as Buffer, Pyramid, Sounds as SongSounds};
+use ad_project::{Generated, sound_ids};
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -51,6 +51,16 @@ pub struct Audio {
     sounds: Mutex<Sounds>,
     /// Most recently used last.
     cache: Mutex<VecDeque<Cached>>,
+    music: Mutex<Music>,
+}
+
+/// What the arrangement is rendered from, kept between edits.
+#[derive(Default)]
+struct Music {
+    /// Library sounds used by the song, with the edits they were rendered with.
+    sounds: HashMap<String, (Vec<EditOp>, Arc<Buffer>)>,
+    /// The last mix: what it was made from, and the result.
+    mix: Option<(String, Arc<Prepared>)>,
 }
 
 #[derive(Default)]
@@ -70,6 +80,7 @@ impl Audio {
             engine,
             sounds: Mutex::default(),
             cache: Mutex::default(),
+            music: Mutex::default(),
         }
     }
 
@@ -98,9 +109,69 @@ impl Audio {
         Ok(prepared)
     }
 
+    /// The arrangement, or one pass of a pattern, rendered. Only the last
+    /// result is kept.
+    fn music(&self, session: &Session, target: &PlayTarget) -> Result<Arc<Prepared>> {
+        let (song, one) = match target {
+            PlayTarget::Song { song } => ((**song).clone(), false),
+            PlayTarget::Pattern {
+                pattern,
+                tempo,
+                beats,
+            } => (
+                Song {
+                    tempo: *tempo,
+                    beats_per_bar: *beats,
+                    patterns: vec![(**pattern).clone()],
+                    ..Song::default()
+                },
+                true,
+            ),
+            _ => return Err(gone()),
+        };
+        let song = song.validated()?;
+        let mut music = lock(&self.music);
+        let ids = sound_ids(&song.patterns, Some(&song));
+        music.sounds.retain(|id, _| ids.contains(id.as_str()));
+        let mut sounds = SongSounds::new();
+        let mut versions = Vec::new();
+        for id in ids {
+            let edits = session.with_project(|p| p.asset(id))?.edits;
+            let buffer = match music.sounds.get(id) {
+                Some((made_with, buffer)) if *made_with == edits => buffer.clone(),
+                _ => {
+                    let buffer = Arc::new(session.with_project(|p| p.render_asset(id))?);
+                    music
+                        .sounds
+                        .insert(id.into(), (edits.clone(), buffer.clone()));
+                    buffer
+                }
+            };
+            versions.push((id, edits));
+            sounds.insert(id.into(), buffer);
+        }
+        let key = serde_json::to_string(&(&song, one, &versions))
+            .map_err(|e| invalid("The arrangement could not be read.").detail(e))?;
+        if let Some((made_from, prepared)) = &music.mix
+            && *made_from == key
+        {
+            return Ok(prepared.clone());
+        }
+        let audio = match song.patterns.first() {
+            Some(pattern) if one => {
+                ad_media::render_pattern(pattern, song.tempo, song.beats_per_bar, &sounds)
+            }
+            _ => ad_media::mix(&song, &sounds),
+        };
+        let prepared = Prepared::new(audio);
+        music.mix = Some((key, prepared.clone()));
+        Ok(prepared)
+    }
+
     fn target(&self, session: &Session, target: &PlayTarget) -> Result<Arc<Prepared>> {
         match target {
             PlayTarget::Asset { id } => self.asset(session, id),
+            PlayTarget::Song { .. } | PlayTarget::Pattern { .. } => self.music(session, target),
             PlayTarget::Variation { generation, index } => {
                 let sounds = lock(&self.sounds);
                 sounds
@@ -301,8 +372,11 @@ pub fn waveform(
 }
 
 /// Play `from..until` (the whole sound by default). `cycle` is what looping
-/// repeats, when that is not the whole range.
+/// repeats, when that is not the whole range. `repeat` loops even with the
+/// transport's loop off; `keep` carries the position over from what is playing.
 #[tauri::command(async)]
+// The two states and the options of one call, flat as the webview sends them.
+#[allow(clippy::too_many_arguments)]
 pub fn play(
     audio: State<'_, Audio>,
     session: State<'_, Session>,
@@ -310,14 +384,42 @@ pub fn play(
     from: Option<u32>,
     until: Option<u32>,
     cycle: Option<(u32, u32)>,
+    repeat: Option<bool>,
+    keep: Option<bool>,
 ) -> Result<()> {
     let prepared = audio.target(&session, &target)?;
     let range = Range {
         from: from.map_or(0, |f| f as usize),
         until: until.map_or(usize::MAX, |u| u as usize),
         cycle: cycle.map(|(a, b)| (a as usize, b as usize)),
+        repeat: repeat.unwrap_or(false),
+        keep: keep.unwrap_or(false),
     };
+    if prepared.clip.samples.is_empty() {
+        return Err(invalid("There is nothing to play yet."));
+    }
     audio.engine.play(prepared.clip.clone(), range)
+}
+
+/// Mix the arrangement and measure it, for the meter and the clip warning.
+#[tauri::command(async)]
+pub fn song_info(
+    audio: State<'_, Audio>,
+    session: State<'_, Session>,
+    song: Song,
+) -> Result<SongInfo> {
+    let prepared = audio.music(
+        &session,
+        &PlayTarget::Song {
+            song: Box::new(song),
+        },
+    )?;
+    let (levels, peak) = ad_media::levels(&prepared.clip.samples, prepared.clip.channels);
+    Ok(SongInfo {
+        frames: prepared.clip.frames() as u32,
+        peak_db: 20.0 * f64::from(peak.max(1e-6)).log10(),
+        levels,
+    })
 }
 
 #[tauri::command(async)]

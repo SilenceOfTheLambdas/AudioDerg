@@ -16,7 +16,7 @@ Status: unit, persistence, golden, real-time safety, UI, layout and native tests
 | Jobs and providers | cancel, timeout, bad payload, auth and quota errors                                               | mock HTTP server                        |
 | UI                 | components, keyboard, text-input shortcut safety, contrast                                        | Vitest, Playwright with mocked IPC, axe |
 | Visual             | 1280 × 720 and 1920 × 1080 screenshots                                                            | Playwright, reviewed by a person        |
-| Native E2E         | create → generate → save → export → reopen                                                        | WebdriverIO                             |
+| Native E2E         | create → generate → save → export → reopen; compose → arrange → mix down → reopen                                                        | WebdriverIO                             |
 | Godot              | import WAV and OGG headless; assert stream type, length, loop                                     | GDScript run by CI                      |
 
 Playwright uses a browser engine, not the system WebKitGTK, so passing web tests do not prove native rendering.

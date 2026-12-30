@@ -4,8 +4,11 @@ import type { TransportState } from "../generated/TransportState.ts";
 import { ipc, type PlayRange } from "./ipc.ts";
 import { guard } from "./store.ts";
 
-export const targetKey = (target: PlayTarget) =>
-  target.kind === "asset" ? `asset:${target.id}` : `variation:${target.generation}:${target.index}`;
+export function targetKey(target: PlayTarget) {
+  if (target.kind === "asset") return `asset:${target.id}`;
+  if (target.kind === "variation") return `variation:${target.generation}:${target.index}`;
+  return target.kind === "song" ? "song" : `pattern:${target.pattern.id}`;
+}
 
 type Transport = {
   state: TransportState;

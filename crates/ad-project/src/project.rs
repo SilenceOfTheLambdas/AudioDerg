@@ -19,6 +19,7 @@ const DIRECTORIES: [&str; 6] = ["sources", "exports", "presets", "trash", "backu
 const MIGRATIONS: &[M<'static>] = &[
     M::up("CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);"),
     M::up(include_str!("../migrations/0002_library.sql")),
+    M::up(include_str!("../migrations/0003_song.sql")),
 ];
 
 #[derive(Debug, Serialize, Deserialize)]

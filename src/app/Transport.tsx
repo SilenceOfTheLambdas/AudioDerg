@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Button } from "../design-system/Button.tsx";
 import { useEditor } from "../features/editor/store.ts";
 import { useLibrary } from "../features/library/store.ts";
+import { songFrames } from "../features/music/edit.ts";
+import { useMusic } from "../features/music/store.ts";
 import { useSfx } from "../features/sfx/store.ts";
 import { timecode } from "../lib/format.ts";
 import { useStore } from "../lib/store.ts";
@@ -46,6 +48,7 @@ export function Transport() {
   useSfx((s) => s.generation);
   useLibrary((s) => `${s.selectedId} ${s.library.assets.length}`);
   useEditor((s) => s.assetId);
+  useMusic((s) => `${s.view} ${s.patternId} ${s.song?.patterns.length} ${s.song && songFrames(s.song) > 0}`);
   const empty = current() === null;
   const why = empty ? "Nothing to play yet" : undefined;
   return (

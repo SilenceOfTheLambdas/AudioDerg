@@ -7,10 +7,12 @@ pub mod dsp;
 mod preset;
 mod recipe;
 mod render;
+mod voice;
 
 pub use preset::{Category, MAX_LAYERS, Macros, Preset, PresetError, presets};
 pub use recipe::{Drive, DriveKind, Filter, FilterKind, Layer, Lfo, Master, Recipe, Source};
 pub use render::{Rendered, render};
+pub use voice::{DrumVoice, SynthPatch, SynthPreset, render_drum, render_note, synth_presets};
 
 /// Increase whenever a change alters rendered output.
 pub const ENGINE_VERSION: u32 = 1;

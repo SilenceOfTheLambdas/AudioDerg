@@ -1,5 +1,6 @@
 //! Generation and transport types.
 
+use crate::{Pattern, Song};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -89,6 +90,21 @@ pub struct AudioDevice {
 #[serde(tag = "kind", rename_all = "lowercase")]
 #[ts(export)]
 pub enum PlayTarget {
-    Variation { generation: u32, index: u32 },
-    Asset { id: String },
+    Variation {
+        generation: u32,
+        index: u32,
+    },
+    Asset {
+        id: String,
+    },
+    /// The arrangement, as sent.
+    Song {
+        song: Box<Song>,
+    },
+    /// One pass of a pattern at a tempo.
+    Pattern {
+        pattern: Box<Pattern>,
+        tempo: f64,
+        beats: u8,
+    },
 }

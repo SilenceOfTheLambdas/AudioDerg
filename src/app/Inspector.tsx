@@ -4,6 +4,8 @@ import { EditList } from "../features/editor/EditList.tsx";
 import { useEditor } from "../features/editor/store.ts";
 import { AssetDetails } from "../features/library/AssetDetails.tsx";
 import { useLibrary } from "../features/library/store.ts";
+import { ClipDetails, PartDetails } from "../features/music/MusicInspector.tsx";
+import { useMusic } from "../features/music/store.ts";
 import { useSfx } from "../features/sfx/store.ts";
 import { useStore } from "../lib/store.ts";
 
@@ -39,6 +41,7 @@ export function Inspector() {
   const collapsed = app?.settings.inspectorCollapsed ?? false;
   const project = app?.project;
   const editing = useEditor((s) => s.assetId);
+  const musicView = useMusic((s) => s.view);
   const picked = useLibrary((s) => s.selectedId);
   const shownId =
     workspace === "Audio Editor"
@@ -65,7 +68,13 @@ export function Inspector() {
         <h2 className="font-semibold">Inspector</h2>
         {toggle}
       </div>
-      {asset ? (
+      {workspace === "Music Studio" && project ? (
+        musicView === "patterns" ? (
+          <PartDetails />
+        ) : (
+          <ClipDetails />
+        )
+      ) : asset ? (
         <div key={asset.id} className="space-y-3 overflow-auto p-3">
           {workspace === "Audio Editor" && <EditList asset={asset} />}
           <AssetDetails asset={asset} />

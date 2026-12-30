@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { useEditor } from "../features/editor/store.ts";
 import { useExport } from "../features/export/store.ts";
 import { useLibrary } from "../features/library/store.ts";
+import { songFrames } from "../features/music/edit.ts";
+import { useMusic } from "../features/music/store.ts";
 import { useSfx } from "../features/sfx/store.ts";
 import { useStore, WORKSPACES } from "../lib/store.ts";
 import { useTransport } from "../lib/transport.ts";
@@ -18,6 +20,21 @@ export function focusedAsset() {
   return workspace === "Asset Library" || workspace === "Overview" ? useLibrary.getState().selectedId : null;
 }
 
+/** Export what is in front: the mixdown in the Music Studio, else a sound. */
+export function exportFocused() {
+  const { song, saved } = useMusic.getState();
+  if (useStore.getState().workspace === "Music Studio") {
+    if (!song || songFrames(song) === 0) return;
+    void saved().then(() => {
+      const { settings, open } = useExport.getState();
+      open(["song"], { ...settings, channels: 2 });
+    });
+    return;
+  }
+  const id = focusedAsset();
+  if (id) useExport.getState().open([id]);
+}
+
 function withCtrl(event: KeyboardEvent): boolean {
   const key = event.key.toLowerCase();
   const { show, openDialog, save, workspace } = useStore.getState();
@@ -27,6 +44,17 @@ function withCtrl(event: KeyboardEvent): boolean {
     void (event.shiftKey ? editor.redo() : editor.undo());
     return true;
   }
+  if (workspace === "Music Studio" && !typing) {
+    const music = useMusic.getState();
+    if (key === "z") {
+      void (event.shiftKey ? music.redo() : music.undo());
+      return true;
+    }
+    if (key === "d" && music.view === "arrange") {
+      void music.duplicate();
+      return true;
+    }
+  }
   if (event.shiftKey) return false;
   const target = WORKSPACES[Number(key) - 1];
   if (target) show(target);
@@ -34,10 +62,8 @@ function withCtrl(event: KeyboardEvent): boolean {
   else if (key === "o") openDialog("open");
   else if (key === "s") void save();
   else if (key === "i") void useLibrary.getState().pickAndImport();
-  else if (key === "e") {
-    const id = focusedAsset();
-    if (id) useExport.getState().open([id]);
-  } else if (key === "enter" && workspace === "Sound FX Studio") void useSfx.getState().generate();
+  else if (key === "e") exportFocused();
+  else if (key === "enter" && workspace === "Sound FX Studio") void useSfx.getState().generate();
   else return false;
   return true;
 }
@@ -60,6 +86,8 @@ function single(event: KeyboardEvent): boolean {
     void useSfx.getState().select(Number(key) - 1);
   } else if (key === "a" && workspace === "Sound FX Studio") {
     void useSfx.getState().swap();
+  } else if (key === "s" && workspace === "Music Studio" && useMusic.getState().view === "arrange") {
+    void useMusic.getState().split();
   } else if (key === "s" && workspace === "Audio Editor") {
     void useEditor.getState().split();
   } else {

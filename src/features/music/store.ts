@@ -1,0 +1,263 @@
+import { create } from "zustand";
+import type { ComposeRequest } from "../../generated/ComposeRequest.ts";
+import type { PlayTarget } from "../../generated/PlayTarget.ts";
+import type { Song } from "../../generated/Song.ts";
+import type { SongInfo } from "../../generated/SongInfo.ts";
+import type { SynthPreset } from "../../generated/SynthPreset.ts";
+import { RATE } from "../../lib/format.ts";
+import { ipc } from "../../lib/ipc.ts";
+import { guard, useStore } from "../../lib/store.ts";
+import { useTransport } from "../../lib/transport.ts";
+import { duplicateClip, newId, newPattern, removeClip, type Snap, songFrames, splitClip } from "./edit.ts";
+
+const HISTORY = 100;
+/** Edits with the same tag this close together are one step of undo. */
+const MERGE_MS = 800;
+
+type Music = {
+  song: Song | null;
+  past: Song[];
+  future: Song[];
+  presets: SynthPreset[];
+  info: SongInfo | null;
+  view: "arrange" | "patterns";
+  snap: Snap;
+  /** Pixels per second of the timeline. */
+  zoom: number;
+  /** The playhead when stopped, in frames. */
+  cursor: number;
+  trackId: string | null;
+  clipId: string | null;
+  patternId: string | null;
+  part: number;
+  load: () => Promise<void>;
+  reset: () => void;
+  set: (
+    changes: Partial<
+      Pick<Music, "view" | "snap" | "zoom" | "cursor" | "trackId" | "clipId" | "patternId" | "part">
+    >,
+  ) => void;
+  edit: (change: (song: Song) => Song, tag?: string) => Promise<void>;
+  undo: () => Promise<void>;
+  redo: () => Promise<void>;
+  compose: (request: ComposeRequest, base: (song: Song) => Song) => Promise<boolean>;
+  /** Start playing what is in front, from the playhead. */
+  play: () => Promise<void>;
+  seek: (frames: number) => Promise<void>;
+  addPattern: () => Promise<void>;
+  duplicate: () => Promise<void>;
+  split: () => Promise<void>;
+  remove: () => Promise<void>;
+  /** Wait until everything changed is on disk. */
+  saved: () => Promise<void>;
+};
+
+const clean = {
+  song: null,
+  past: [],
+  future: [],
+  info: null,
+  cursor: 0,
+  trackId: null,
+  clipId: null,
+  patternId: null,
+  part: 0,
+};
+
+/** Saves run one at a time, in order. */
+let queue: Promise<unknown> = Promise.resolve();
+/** Replays after edits run one at a time, so the newest is heard last. */
+let following: Promise<unknown> = Promise.resolve();
+let lastTag = "";
+let lastAt = 0;
+let measuring: ReturnType<typeof setTimeout> | undefined;
+
+/** What the transport is told to play, or null if there is nothing. */
+export function musicTarget(): PlayTarget | null {
+  const { song, view, patternId } = useMusic.getState();
+  if (!song) return null;
+  if (view === "arrange") return songFrames(song) > 0 ? { kind: "song", song } : null;
+  const pattern = song.patterns.find((p) => p.id === patternId);
+  return pattern ? { kind: "pattern", pattern, tempo: song.tempo, beats: song.beatsPerBar } : null;
+}
+
+/** Where the engine is, if it is playing the arrangement or this pattern. */
+function position(key: string) {
+  const { loaded, state } = useTransport.getState();
+  return loaded === key && state.status !== "stopped" ? Math.round(state.positionSecs * RATE) : null;
+}
+
+export const useMusic = create<Music>((set, get) => {
+  /** Play what is in front. `keep` swaps it in without losing the beat. */
+  async function start(from: number, keep = false) {
+    const target = musicTarget();
+    const { song } = get();
+    if (!target || !song) return;
+    const transport = useTransport.getState();
+    if (target.kind === "song") {
+      const inside = from < songFrames(song) ? from : 0;
+      const cycle = song.loopRegion ?? undefined;
+      await transport.play(target, { from: inside, ...(cycle && { cycle }), keep });
+    } else {
+      // A pattern always goes round, so it can be built up by ear.
+      await transport.play(target, { repeat: true, keep });
+    }
+  }
+
+  /** After a change: what is playing carries on, with the new sound. */
+  function follow() {
+    following = following.then(async () => {
+      const target = musicTarget();
+      const { state, loaded, stop } = useTransport.getState();
+      const pattern = loaded?.startsWith("pattern:") ?? false;
+      if (get().view === "patterns" ? !pattern : loaded !== "song") return;
+      // Resuming would play what it was before the change.
+      if (state.status === "paused") return stop();
+      if (state.status !== "playing") return;
+      // Everything that was playing has been removed.
+      if (!target) return stop();
+      // From the top of the range: `keep` supplies the position.
+      await start(0, true);
+    });
+    return following;
+  }
+
+  function measure() {
+    clearTimeout(measuring);
+    measuring = setTimeout(() => {
+      const { song } = get();
+      if (!song) return;
+      void guard(async () => {
+        const info = await ipc.songInfo(song);
+        if (get().song === song) set({ info });
+      });
+    }, 250);
+  }
+
+  /** Show `next` at once, then store it. If the app refuses it, go back. */
+  async function commit(next: Song) {
+    const before = get().song;
+    set({ song: next });
+    let stored: Song | null = null;
+    const save = queue.then(() =>
+      guard(async () => {
+        stored = await ipc.saveSong(next);
+      }),
+    );
+    queue = save;
+    if (!(await save)) {
+      if (get().song === next) set({ song: before });
+      return;
+    }
+    // The app's copy, with anything it forced into range.
+    if (stored && get().song === next) set({ song: stored });
+    measure();
+    await follow();
+  }
+
+  return {
+    ...clean,
+    presets: [],
+    view: "arrange",
+    snap: "beat",
+    zoom: 60,
+    set: (changes) => {
+      const before = get().patternId;
+      set(changes);
+      // The loop moves on to whichever pattern is being worked on.
+      if (get().patternId !== before) void follow();
+    },
+    load: async () => {
+      if (!useStore.getState().app?.project) return;
+      await queue;
+      await guard(async () => {
+        const [song, presets] = await Promise.all([ipc.song(), ipc.instruments()]);
+        // Something outside the studio, such as deleting a sound, changed it.
+        const changed = JSON.stringify(song) !== JSON.stringify(get().song);
+        set({ presets, ...(changed && { song, past: [], future: [] }) });
+        if (!song.patterns.some((p) => p.id === get().patternId)) {
+          set({ patternId: song.patterns[0]?.id ?? null, part: 0 });
+        }
+        measure();
+      });
+    },
+    reset: () => {
+      clearTimeout(measuring);
+      set(clean);
+    },
+    edit: async (change, tag = "") => {
+      const { song, past } = get();
+      if (!song) return;
+      const next = change(song);
+      if (next === song) return;
+      const now = Date.now();
+      const merge = tag !== "" && tag === lastTag && now - lastAt < MERGE_MS;
+      lastTag = tag;
+      lastAt = now;
+      set({ past: merge ? past : [...past, song].slice(-HISTORY), future: [] });
+      await commit(next);
+    },
+    undo: async () => {
+      const { song, past, future } = get();
+      const previous = past.at(-1);
+      if (!song || !previous) return;
+      lastTag = "";
+      set({ past: past.slice(0, -1), future: [song, ...future] });
+      await commit(previous);
+    },
+    redo: async () => {
+      const { song, past, future } = get();
+      const [next, ...rest] = future;
+      if (!song || !next) return;
+      lastTag = "";
+      set({ past: [...past, song], future: rest });
+      await commit(next);
+    },
+    compose: async (request, base) => {
+      const { song } = get();
+      if (!song) return false;
+      return guard(async () => {
+        const next = await ipc.composeLoop(base(song), request);
+        const added = next.patterns[song.patterns.length]?.id ?? null;
+        await get().edit(() => next);
+        set({ patternId: added ?? get().patternId, part: 0, cursor: next.loopRegion?.[0] ?? 0 });
+      });
+    },
+    play: () => start(get().cursor),
+    seek: async (frames) => {
+      set({ cursor: Math.max(0, Math.round(frames)) });
+      const target = musicTarget();
+      const { state, loaded } = useTransport.getState();
+      if (target?.kind === "song" && loaded === "song" && state.status !== "stopped") {
+        await start(get().cursor);
+      }
+    },
+    addPattern: async () => {
+      const { song } = get();
+      if (!song) return;
+      const pattern = newPattern(song);
+      set({ patternId: pattern.id, part: 0, view: "patterns" });
+      await get().edit((s) => ({ ...s, patterns: [...s.patterns, pattern] }));
+    },
+    duplicate: async () => {
+      const { clipId } = get();
+      if (!clipId) return;
+      const copy = newId();
+      await get().edit((s) => duplicateClip(s, clipId, copy));
+      set({ clipId: copy });
+    },
+    split: async () => {
+      const { clipId, cursor } = get();
+      if (!clipId) return;
+      const at = position("song") ?? cursor;
+      await get().edit((s) => splitClip(s, clipId, at));
+    },
+    remove: async () => {
+      const { clipId } = get();
+      if (!clipId) return;
+      set({ clipId: null });
+      await get().edit((s) => removeClip(s, clipId));
+    },
+    saved: async () => void (await queue),
+  };
+});

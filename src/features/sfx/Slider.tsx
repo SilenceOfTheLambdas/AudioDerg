@@ -11,20 +11,24 @@ type Props = {
   unit?: string;
   /** Spread the travel logarithmically, for ranges like 0.05 to 30. */
   log?: boolean;
+  /** Slider on its own line, for narrow panels. */
+  compact?: boolean;
   onChange: (value: number) => void;
 };
 
 const TRAVEL = 1000;
 
 /** A slider with an editable number. Arrows step, Shift+arrows step ×10, double-click resets. */
-export function Slider({ label, value, min, max, step, defaultValue, unit, log, onChange }: Props) {
+export function Slider({ label, value, min, max, step, defaultValue, unit, log, compact, onChange }: Props) {
   const id = useId();
   // What is being typed, until the field is left.
   const [draft, setDraft] = useState<string | null>(null);
   const clean = (v: number) => Number(Math.min(max, Math.max(min, Math.round(v / step) * step)).toFixed(4));
   const toTravel = (v: number) => (log ? (Math.log(v / min) / Math.log(max / min)) * TRAVEL : v);
   return (
-    <div className="grid grid-cols-[6rem_1fr_5rem_1.5rem] items-center gap-2">
+    <div
+      className={`grid items-center gap-x-2 ${compact ? "grid-cols-[1fr_5rem_1.5rem]" : "grid-cols-[6rem_1fr_5rem_1.5rem] gap-y-2"}`}
+    >
       <label htmlFor={id} className="text-text-muted">
         {label}
       </label>
@@ -46,7 +50,7 @@ export function Slider({ label, value, min, max, step, defaultValue, unit, log, 
           onChange(clean(value + direction * step * (e.shiftKey ? 10 : 1)));
         }}
         onDoubleClick={() => onChange(defaultValue)}
-        className="min-w-0 accent-accent-sfx"
+        className={compact ? "order-last col-span-3 w-full accent-accent-music" : "min-w-0 accent-accent-sfx"}
       />
       <input
         id={id}

@@ -120,7 +120,7 @@ export function AssetDetails({ asset }: { asset: Asset }) {
         }}
         onBlur={() => setConfirming(false)}
       >
-        {confirming ? "Confirm: move to project trash" : "Delete"}
+        {confirming ? "Confirm: move to project trash and remove from music" : "Delete"}
       </Button>
     </div>
   );

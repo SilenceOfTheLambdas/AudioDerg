@@ -2,7 +2,7 @@
 
 A local-first desktop workstation for making game audio: procedural sound effects and music, optional AI generation, non-destructive editing and game-ready export.
 
-**Status: early development.** Today you can generate procedural sound effects, import audio, edit it non-destructively, organise it in a project library and export WAV, OGG or FLAC. Music tools and AI generation are not built yet; see the [roadmap](docs/roadmap/roadmap.md).
+**Status: early development.** Today you can generate procedural sound effects, import audio, edit it non-destructively, organise it in a project library, write music with synth and drum patterns or a seeded loop generator, arrange it on up to 16 tracks and export WAV, OGG or FLAC. AI generation is not built yet; see the [roadmap](docs/roadmap/roadmap.md).
 
 ## Set up (Fedora)
 

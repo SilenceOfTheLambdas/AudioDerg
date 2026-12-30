@@ -29,6 +29,11 @@ pub struct Range {
     pub until: usize,
     /// Where looping jumps back from and to. `None` loops the whole range.
     pub cycle: Option<(usize, usize)>,
+    /// Loop this whatever the transport's loop setting says.
+    pub repeat: bool,
+    /// If something is playing, carry its position over instead of starting at
+    /// `from`: the same music, changed, keeps time.
+    pub keep: bool,
 }
 
 impl Range {
@@ -37,6 +42,8 @@ impl Range {
             from: 0,
             until: usize::MAX,
             cycle: None,
+            repeat: false,
+            keep: false,
         }
     }
 
@@ -48,7 +55,12 @@ impl Range {
             .cycle
             .map(|(a, b)| (a, b.min(until)))
             .filter(|(a, b)| a < b);
-        Self { from, until, cycle }
+        Self {
+            from,
+            until,
+            cycle,
+            ..self
+        }
     }
 }
 
@@ -140,7 +152,8 @@ impl Mixer {
         while let Ok(command) = self.commands.pop() {
             match command {
                 Command::Play(clip, range) => {
-                    let range = range.within(clip.frames());
+                    let mut range = range.within(clip.frames());
+                    range.keep &= self.state == TransportStatus::Playing;
                     let replaced = self.next.replace((clip, range)).map(|(clip, _)| clip);
                     self.retire(replaced);
                     self.state = TransportStatus::Playing;
@@ -174,7 +187,12 @@ impl Mixer {
                     let old = self.clip.replace(next);
                     self.retire(old);
                     self.range = range;
-                    self.position = range.from;
+                    let length = range.until - range.from;
+                    self.position = if range.keep && length > 0 {
+                        range.from + self.position.saturating_sub(range.from) % length
+                    } else {
+                        range.from
+                    };
                 } else if self.state == TransportStatus::Stopped {
                     self.position = self.range.from;
                 }
@@ -201,7 +219,8 @@ impl Mixer {
                     _ => [clip.samples[self.position] * gain; 2],
                 };
                 self.position += 1;
-                let looping = self.looping && self.state == TransportStatus::Playing;
+                let looping =
+                    (self.looping || self.range.repeat) && self.state == TransportStatus::Playing;
                 let (back, turn) = self
                     .range
                     .cycle

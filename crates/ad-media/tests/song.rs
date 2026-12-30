@@ -1,0 +1,339 @@
+use std::sync::Arc;
+
+use ad_core::{
+    ClipSource, ComposeRequest, Instrument, Mood, Note, Part, Pattern, Scale, Song, SongClip, Track,
+};
+use ad_dsp::{DrumVoice, render_drum, render_note, synth_presets};
+use ad_media::{Audio, Sounds, add_loop, compose, mix, mix_region, pattern_frames, render_pattern};
+
+type Result = std::result::Result<(), Box<dyn std::error::Error>>;
+
+fn pattern(instrument: Instrument, notes: Vec<Note>) -> Pattern {
+    Pattern {
+        id: "p".into(),
+        name: "A".into(),
+        bars: 1,
+        swing: 0.0,
+        parts: vec![Part {
+            name: "x".into(),
+            instrument,
+            notes,
+        }],
+    }
+}
+
+fn hit(step: u16) -> Note {
+    Note {
+        step,
+        length: 1,
+        pitch: 60,
+        velocity: 1.0,
+    }
+}
+
+fn clip(source: ClipSource, start: u32, length: u32) -> SongClip {
+    SongClip {
+        id: "c".into(),
+        source,
+        start,
+        source_in: 0,
+        length,
+        gain_db: 0.0,
+        fade_in: 0,
+        fade_out: 0,
+    }
+}
+
+fn track(clips: Vec<SongClip>) -> Track {
+    Track {
+        id: "t".into(),
+        name: "T".into(),
+        color: "#fff".into(),
+        gain_db: 0.0,
+        pan: 0.0,
+        mute: false,
+        solo: false,
+        clips,
+    }
+}
+
+fn constant(value: f32, frames: usize) -> Sounds {
+    Sounds::from([(
+        "a".to_string(),
+        Arc::new(Audio {
+            channels: 1,
+            rate: 48_000,
+            samples: vec![value; frames],
+        }),
+    )])
+}
+
+fn asset() -> ClipSource {
+    ClipSource::Asset { id: "a".into() }
+}
+
+fn first_sound(samples: &[f32]) -> Option<usize> {
+    samples.iter().position(|&s| s != 0.0)
+}
+
+#[test]
+fn every_voice_and_patch_makes_bounded_repeatable_sound() {
+    for voice in DrumVoice::ALL {
+        let a = render_drum(voice);
+        assert_eq!(a, render_drum(voice));
+        let peak = a.iter().fold(0.0_f32, |m, s| m.max(s.abs()));
+        assert!(peak > 0.1 && peak <= 0.967, "{voice:?} {peak}");
+    }
+    for preset in synth_presets() {
+        let a = render_note(&preset.patch, 57, 12_000, 1.0);
+        assert_eq!(a, render_note(&preset.patch, 57, 12_000, 1.0));
+        let peak = a.iter().fold(0.0_f32, |m, s| m.max(s.abs()));
+        assert!(peak > 0.03 && peak < 1.0, "{} {peak}", preset.name);
+        assert!(
+            a.last().is_some_and(|s| s.abs() < 0.001),
+            "{} ends silent",
+            preset.name
+        );
+    }
+}
+
+#[test]
+fn a_synth_plays_the_note_it_is_given() {
+    let mut patch = synth_presets()[1].patch.clone();
+    patch.wave = ad_dsp::Source::Sine;
+    patch.sub = 0.0;
+    patch.drive = 0.0;
+    let out = render_note(&patch, 69, 48_000, 1.0);
+    let crossings = out[..48_000]
+        .windows(2)
+        .filter(|w| w[0] <= 0.0 && w[1] > 0.0)
+        .count();
+    assert!((439..=441).contains(&crossings), "{crossings}");
+}
+
+#[test]
+fn steps_land_on_the_beat_swing_delays_and_tails_wrap() {
+    let kick = Instrument::Drum {
+        voice: DrumVoice::Kick,
+    };
+    let empty = Sounds::new();
+    let mut p = pattern(kick.clone(), vec![hit(4)]);
+    let out = render_pattern(&p, 120.0, 4, &empty);
+    assert_eq!(out.frames(), 96_000);
+    assert_eq!(pattern_frames(&p, 120.0, 3), 72_000);
+    let straight = first_sound(&out.samples).unwrap_or(0);
+    assert!((24_000..24_100).contains(&straight), "{straight}");
+
+    p.swing = 1.0;
+    p.parts[0].notes = vec![hit(1)];
+    let swung = first_sound(&render_pattern(&p, 120.0, 4, &empty).samples).unwrap_or(0);
+    assert!((7_980..8_100).contains(&swung), "{swung}");
+
+    // A hit on the last step rings on into the start of the next pass.
+    let wrapped = render_pattern(&pattern(kick, vec![hit(15)]), 120.0, 4, &empty);
+    assert!(wrapped.samples[..1000].iter().any(|&s| s != 0.0));
+}
+
+#[test]
+fn pattern_clips_repeat_and_follow_the_tempo() {
+    let mut song = Song {
+        patterns: vec![pattern(
+            Instrument::Sample {
+                asset_id: "a".into(),
+            },
+            vec![hit(0)],
+        )],
+        tracks: vec![track(vec![clip(
+            ClipSource::Pattern { id: "p".into() },
+            0,
+            192_000,
+        )])],
+        ..Song::default()
+    };
+    let out = mix(&song, &constant(0.5, 10));
+    assert!(out.samples[0] > 0.0 && out.samples[96_000 * 2] > 0.0);
+    assert_eq!(out.samples[50_000 * 2], 0.0);
+    song.tempo = 60.0;
+    assert_eq!(mix(&song, &constant(0.5, 10)).samples[96_000 * 2], 0.0);
+}
+
+#[test]
+fn gain_pan_mute_solo_fades_and_master() {
+    let base = Song {
+        tracks: vec![
+            track(vec![clip(asset(), 0, 100)]),
+            track(vec![clip(asset(), 0, 100)]),
+        ],
+        ..Song::default()
+    };
+    let at = |song: &Song| {
+        let out = mix(song, &constant(0.5, 100));
+        (out.samples[100], out.samples[101])
+    };
+    let centre = 0.5 * std::f32::consts::FRAC_1_SQRT_2;
+    let close = |a: f32, b: f32| (a - b).abs() < 1e-5;
+    let (l, r) = at(&base);
+    assert!(close(l, 2.0 * centre) && close(r, 2.0 * centre));
+
+    let mut song = base.clone();
+    song.tracks[0].mute = true;
+    song.tracks[1].pan = -1.0;
+    let (l, r) = at(&song);
+    assert!(close(l, 0.5) && close(r, 0.0), "{l} {r}");
+
+    let mut song = base.clone();
+    song.tracks[0].solo = true;
+    song.tracks[0].gain_db = -6.0206;
+    assert!(close(at(&song).0, centre / 2.0));
+    song.tracks[0].mute = true;
+    assert_eq!(at(&song), (0.0, 0.0), "mute wins over solo");
+
+    let mut song = base.clone();
+    song.master_db = -60.0;
+    assert_eq!(at(&song), (0.0, 0.0));
+
+    let mut song = base;
+    song.tracks.truncate(1);
+    song.tracks[0].clips[0].fade_in = 10;
+    song.tracks[0].clips[0].fade_out = 10;
+    let out = mix(&song, &constant(0.5, 100));
+    assert_eq!((out.samples[0], out.samples[99 * 2]), (0.0, 0.0));
+}
+
+#[test]
+fn invalid_songs_are_refused() {
+    let overlapping = Song {
+        tracks: vec![track(vec![clip(asset(), 0, 100), clip(asset(), 50, 100)])],
+        ..Song::default()
+    };
+    assert!(overlapping.validated().is_err());
+    let endless = Song {
+        tracks: vec![track(vec![clip(asset(), u32::MAX - 5, 100)])],
+        ..Song::default()
+    };
+    assert!(endless.validated().is_err());
+    let wild = Song {
+        tempo: f64::NAN,
+        key: 40,
+        ..Song::default()
+    };
+    assert!(
+        wild.validated()
+            .is_ok_and(|s| s.tempo == 120.0 && s.key == 4)
+    );
+}
+
+#[test]
+fn the_generator_is_seeded_stays_in_key_and_loops() -> Result {
+    for mood in [
+        Mood::Calm,
+        Mood::Tense,
+        Mood::Heroic,
+        Mood::Mysterious,
+        Mood::Upbeat,
+        Mood::Melancholy,
+    ] {
+        for (scale, beats) in [(Scale::Minor, 4), (Scale::MajorPentatonic, 3)] {
+            let request = ComposeRequest {
+                mood,
+                bars: 6,
+                seed: 42,
+            };
+            let lines = compose(request, 2, scale, beats);
+            assert_eq!(
+                lines.iter().map(|l| l.track).collect::<Vec<_>>(),
+                ["Drums", "Bass", "Harmony", "Melody"]
+            );
+            let again = compose(request, 2, scale, beats);
+            for (line, same) in lines.iter().zip(&again) {
+                assert_eq!(line.patterns, same.patterns);
+                assert_eq!(
+                    line.patterns.iter().map(|p| p.bars).collect::<Vec<_>>(),
+                    [4, 2]
+                );
+            }
+            let other = compose(
+                ComposeRequest {
+                    seed: 43,
+                    ..request
+                },
+                2,
+                scale,
+                beats,
+            );
+            assert!(
+                lines
+                    .iter()
+                    .zip(&other)
+                    .any(|(a, b)| a.patterns[0].parts != b.patterns[0].parts)
+            );
+            // The melody uses only notes of the chosen scale.
+            for note in lines[3].patterns.iter().flat_map(|p| &p.parts[0].notes) {
+                let above = (note.pitch + 12 - 2) % 12;
+                assert!(scale.steps().contains(&above), "{mood:?} {above}");
+                assert!(u32::from(note.step) < lines[3].patterns[0].steps(beats));
+            }
+            let empty = Song {
+                beats_per_bar: beats,
+                key: 2,
+                scale,
+                ..Song::default()
+            };
+            let song = add_loop(&empty, request)?;
+            let out = mix(&song, &Sounds::new());
+            let peak = out.samples.iter().fold(0.0_f32, |m, s| m.max(s.abs()));
+            assert!(peak > 0.05 && peak < 1.0, "{mood:?} {peak}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_second_loop_follows_the_first_on_the_same_tracks() -> Result {
+    let request = ComposeRequest {
+        mood: Mood::Upbeat,
+        bars: 4,
+        seed: 7,
+    };
+    let first = add_loop(&Song::default(), request)?;
+    let second = add_loop(&first, request)?;
+    assert_eq!(second.tracks.len(), 4);
+    assert_eq!(second.patterns.len(), 8);
+    assert_eq!(second.loop_region, Some((384_000, 768_000)));
+    assert!(second.tracks.iter().all(|t| t.clips.len() == 2));
+    Ok(())
+}
+
+/// Every edit re-mixes the arrangement, so this has to stay quick.
+#[test]
+fn a_sixteen_bar_loop_mixes_quickly() -> Result {
+    let request = ComposeRequest {
+        mood: Mood::Upbeat,
+        bars: 16,
+        seed: 1,
+    };
+    let song = add_loop(&Song::default(), request)?;
+    let started = std::time::Instant::now();
+    let out = mix(&song, &Sounds::new());
+    let took = started.elapsed();
+    println!(
+        "mixed {:.0} s of audio in {took:?}",
+        out.frames() as f64 / 48_000.0
+    );
+    assert!(took.as_secs() < 5, "{took:?}");
+    Ok(())
+}
+
+#[test]
+fn a_loop_region_can_wrap_what_rings_past_its_end() {
+    let song = Song {
+        tracks: vec![track(vec![clip(asset(), 80, 40)])],
+        ..Song::default()
+    };
+    let sounds = constant(0.5, 40);
+    let cut = mix_region(&song, &sounds, (0, 100), false);
+    assert_eq!(cut.frames(), 100);
+    assert!(cut.samples[0] == 0.0 && cut.samples[99 * 2] > 0.0);
+    let wrapped = mix_region(&song, &sounds, (0, 100), true);
+    assert!(wrapped.samples[19 * 2] > 0.0 && wrapped.samples[20 * 2] == 0.0);
+}

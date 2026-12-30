@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 ad-core = { version = "0.1.0", path = "../ad-core" }
+ad-dsp = { version = "0.1.0", path = "../ad-dsp" }
 flacenc = "0.5.1"
 rubato = "5.2.0"
 symphonia = { version = "0.6.1", features = ["mp3"] }

@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: M0 complete ([findings](../project/spike-findings.md)). M1 and M2 built and passing locally on 2026-12-30; M3 built and passing locally. CI has not yet run.
+Status: M0 complete ([findings](../project/spike-findings.md)). M1 and M2 built and passing locally on 2026-12-30; M3 and M5 built and passing locally. M4 is not started. CI has not yet run.
 
 ```mermaid
 flowchart LR
@@ -65,6 +65,12 @@ Stable Audio 3 trial (V9; V11 only if it fails), contract, jobs, credentials, on
 Arrangement, clip editing, mixer, loop region, mixdown, [pattern editor](../product/mvp-specification.md#pattern-editor) and loop generator.
 Suggested order: synth instruments and note grid; drum tracks and library pads; arrangement and mixer; loop generator writing patterns.
 **Exit:** AC-10 to AC-14 and AC-18.
+
+**Result:** built on 2026-12-30. Automated evidence: AC-10 determinism, in-key and level tests for all six moods (`ad-media/tests/song.rs`); AC-11 moving, duplicating, deleting and looping clips in the browser tests, split and trim in unit tests, and five tracks arranged, saved and reopened in the native test; AC-12 gain, pan, mute, solo and fade tests on mixed samples; AC-13 the loop region and its tail wrap tested on samples, playback on the real audio stack with the output muted; AC-14 mixdown and loop export decoded in Rust, and Godot 4.8 imports the exported OGG mix and looping WAV; AC-18 pattern determinism and timing tests, grid editing by pointer and keyboard in the browser tests. A 16-bar generated loop (32 s) mixes in about 0.3 s in a release build.
+
+**Not yet verified:** nobody has listened to the instruments, drums, generated loops or mixes, so the listening parts of AC-10, AC-13 and AC-18 are open. Dragging clips has only been exercised in Chromium, not in the app's WebKitGTK view.
+
+Choices and limits: the arrangement is mixed ahead of playback and mixed again after each edit; the new mix takes over at the same position. A pattern played from the pattern editor always repeats. It is stored as one JSON document ([storage](../architecture/storage.md)). Scrubbing moves the playhead without sound. Deleting a library sound also removes its clips and pads, and that is not undoable inside the Music Studio. A clip whose sound was shortened by editing plays silence past the new end. Audio clips keep their length when the tempo changes. Each pattern may have any name and there may be up to 64.
 
 Ideas for later, not planned: piano and other sampled instruments (needs CC0 or licensed recordings), electric piano, organ and plucked strings by synthesis, MIDI controllers, effects, per-step chance, stem export and calm/intense loop variants.
 

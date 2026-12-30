@@ -46,6 +46,13 @@ struct NewSource<'a> {
     original_filename: Option<&'a str>,
 }
 
+pub(crate) fn sound_name_template(settings: &ExportSettings) -> &str {
+    match settings.name_template.trim() {
+        "" => "{project}_{asset}_{variation}",
+        chosen => chosen,
+    }
+}
+
 fn new_id() -> String {
     uuid::Uuid::now_v7().to_string()
 }
@@ -58,7 +65,7 @@ fn no_asset() -> AppError {
     invalid("That asset is no longer in the project.")
 }
 
-fn media_error(error: MediaError) -> AppError {
+pub(crate) fn media_error(error: MediaError) -> AppError {
     match error {
         MediaError::Unsupported(reason) => invalid(reason),
         other => {
@@ -594,6 +601,7 @@ impl Project {
         let (source, _, path, _) = self.source_of(id)?;
         let sql = format!("UPDATE asset SET deleted_at={NOW} WHERE id=?1");
         self.db.execute(&sql, [id]).map_err(database_error)?;
+        self.remove_from_song(id)?;
         let in_use: u32 = self
             .db
             .query_row(
@@ -697,7 +705,7 @@ impl Project {
         Ok(())
     }
 
-    fn export_folder(&self, chosen: &str) -> Result<PathBuf> {
+    pub(crate) fn export_folder(&self, chosen: &str) -> Result<PathBuf> {
         if chosen.trim().is_empty() {
             return Ok(self.dir.join("exports"));
         }
@@ -723,11 +731,7 @@ impl Project {
     pub fn export_asset(&mut self, id: &str, settings: &ExportSettings) -> Result<ExportRecord> {
         let asset = self.asset(id)?;
         let folder = self.export_folder(&settings.folder)?;
-        let template = if settings.name_template.trim().is_empty() {
-            "{project}_{asset}_{variation}"
-        } else {
-            settings.name_template.trim()
-        };
+        let template = sound_name_template(settings);
         let variation = asset
             .variation
             .map(|v| (v + 1).to_string())
@@ -740,6 +744,17 @@ impl Project {
         let written = self.render_asset(id).and_then(|audio| {
             ad_media::export(&audio, loop_points, settings, &folder, &stem).map_err(media_error)
         });
+        self.record_export("asset", id, settings, &folder, written)
+    }
+
+    pub(crate) fn record_export(
+        &mut self,
+        subject_type: &str,
+        subject_id: &str,
+        settings: &ExportSettings,
+        folder: &Path,
+        written: Result<PathBuf>,
+    ) -> Result<ExportRecord> {
         let (path, error) = match written {
             Ok(path) => (path.to_string_lossy().into_owned(), None),
             Err(e) => (
@@ -755,10 +770,13 @@ impl Project {
         let status = if error.is_none() { "ok" } else { "failed" };
         let sql = format!(
             "INSERT INTO export_record (id, subject_type, subject_id, settings_json, path, status,
-             error, created_at) VALUES (?1,'asset',?2,?3,?4,?5,?6,{NOW})"
+             error, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,{NOW})"
         );
         self.db
-            .execute(&sql, params![record, id, json, path, status, error])
+            .execute(
+                &sql,
+                params![record, subject_type, subject_id, json, path, status, error],
+            )
             .map_err(database_error)?;
         self.exports()?
             .into_iter()
@@ -771,7 +789,8 @@ impl Project {
         let mut statement = self
             .db
             .prepare(
-                "SELECT e.id, e.subject_id, coalesce(a.name, ''), e.settings_json, e.path, e.error,
+                "SELECT e.id, e.subject_id, coalesce(a.name, CASE e.subject_id WHEN 'song' THEN 'Mixdown'
+                 WHEN 'region' THEN 'Loop region' ELSE 'Pattern' END), e.settings_json, e.path, e.error,
                  e.created_at FROM export_record e LEFT JOIN asset a ON a.id = e.subject_id
                  ORDER BY e.created_at DESC, e.id DESC LIMIT 200",
             )

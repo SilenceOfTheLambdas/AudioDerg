@@ -10,6 +10,10 @@ export const EXPORT_PRESETS: Record<string, Partial<ExportSettings>> = {
   "Archive (FLAC)": { format: "flac", sampleRate: 48_000, depth: "pcm24", channels: 2 },
 };
 
+/** "song", "region" and "pattern:<id>" stand for music rather than a sound. */
+export const isMusic = (id: string | undefined): id is string =>
+  id === "song" || id === "region" || (id?.startsWith("pattern:") ?? false);
+
 export const DEFAULTS: ExportSettings = {
   format: "wav",
   sampleRate: 48_000,

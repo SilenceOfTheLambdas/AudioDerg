@@ -1,6 +1,7 @@
 mod audio;
 mod commands;
 mod library;
+mod song;
 
 use std::sync::Mutex;
 
@@ -82,6 +83,12 @@ fn main() {
             audio::watch_transport,
             audio::audio_devices,
             audio::test_tone,
+            audio::song_info,
+            song::song,
+            song::save_song,
+            song::instruments,
+            song::compose_loop,
+            song::export_song,
         ])
         .run(tauri::generate_context!())
         .expect("AudioDerg could not start");

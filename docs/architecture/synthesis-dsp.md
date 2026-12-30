@@ -1,6 +1,6 @@
 # Synthesis and DSP architecture
 
-Status: sound effects, edit rendering and export are built; the music generator is still proposed.
+Status: sound effects, edit rendering and export are built; the music generator and pattern instruments are built.
 
 ## Recipe
 
@@ -76,11 +76,15 @@ Each preset declares how the four macros move its underlying parameters (target,
 - A non-finite sample is replaced with silence, not reported as an error. Tests check that no factory preset produces one.
 - Every render gets 2 ms fades at both ends.
 
+## Pattern instruments
+
+The synth voice (`ad-dsp/src/voice.rs`) is one or two oscillators plus a sub sine, a resonant low-pass filter with a falling sweep, an ADSR envelope and soft drive. Drum voices are fixed layer recipes rendered by the sound-effect engine. Both are deterministic.
+
 ## Music generator
 
 Rule-based and seeded, using the same primitives.
 
-1. Mood selects scale bias, tempo range, drum density and instrument patches.
+1. Mood selects drum patterns and density, melodic activity and instrument patches. Key, scale and tempo are the user's.
 2. A chord progression is chosen by weighted transitions over scale degrees.
 3. Bass follows chord roots on a rhythmic pattern; drums from generated step patterns; melody by constrained random walk on chord and scale tones with motif repetition.
 4. Each part is written as an editable [pattern](arrangement-model.md#patterns), which renders to its own buffer of exactly `bars` length; release tails wrap to the start so the loop is seamless.
