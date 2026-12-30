@@ -25,7 +25,14 @@ impl Session {
     }
 
     fn state(&self) -> Result<AppState> {
-        let project = self.project().as_ref().map(Project::info).transpose()?;
+        let (project, project_session) = {
+            let open = self.project();
+            let project = open.as_ref();
+            (
+                project.map(Project::info).transpose()?,
+                project.map(|p| p.session_id().to_owned()),
+            )
+        };
         let mut settings = self.store.settings();
         if settings.project_folder.is_empty() {
             settings.project_folder.clone_from(&self.default_folder);
@@ -33,6 +40,7 @@ impl Session {
         Ok(AppState {
             version: env!("CARGO_PKG_VERSION").into(),
             project,
+            project_session,
             recents: self.store.recents(),
             settings,
         })
@@ -41,12 +49,12 @@ impl Session {
     /// Make `project` the open one and put it at the top of the recent list.
     fn adopt(&self, project: Project) -> Result<AppState> {
         let info = project.info()?;
+        self.store.remember(&info.name, &info.path)?;
         {
             let mut open = self.project();
             self.access.revoke();
             *open = Some(project);
         }
-        self.store.remember(&info.name, &info.path)?;
         self.state()
     }
 
@@ -61,6 +69,24 @@ impl Session {
         {
             *self.project() = Some(project);
         }
+    }
+
+    /// Check the handle and write under the same lock. A persistent project ID
+    /// would also match edits left over from a previous opening of the project.
+    pub fn with_session<T>(
+        &self,
+        expected: &str,
+        action: impl FnOnce(&mut Project) -> Result<T>,
+    ) -> Result<T> {
+        self.with_project(|project| {
+            if project.session_id() != expected {
+                return Err(AppError::new(
+                    ErrorCode::NoProject,
+                    "The open project changed.",
+                ));
+            }
+            action(project)
+        })
     }
 
     pub fn with_project<T>(&self, action: impl FnOnce(&mut Project) -> Result<T>) -> Result<T> {
@@ -99,21 +125,29 @@ pub fn open_project(session: State<'_, Session>, path: String) -> Result<AppStat
 
 #[tauri::command(async)]
 pub fn close_project(session: State<'_, Session>) -> Result<AppState> {
-    if let Some(project) = session.project().take() {
-        session.access.revoke();
-        project.checkpoint()?;
+    {
+        let mut open = session.project();
+        if let Some(project) = open.as_ref() {
+            project.checkpoint()?;
+            session.access.revoke();
+            *open = None;
+        }
     }
     session.state()
 }
 
 #[tauri::command(async)]
-pub fn save_project(session: State<'_, Session>) -> Result<()> {
-    session.with_project(|p| p.checkpoint())
+pub fn save_project(session: State<'_, Session>, expected_session: String) -> Result<()> {
+    session.with_session(&expected_session, |p| p.checkpoint())
 }
 
 #[tauri::command(async)]
-pub fn set_description(session: State<'_, Session>, description: String) -> Result<AppState> {
-    session.with_project(|p| p.set_description(&description))?;
+pub fn set_description(
+    session: State<'_, Session>,
+    expected_session: String,
+    description: String,
+) -> Result<AppState> {
+    session.with_session(&expected_session, |p| p.set_description(&description))?;
     session.state()
 }
 
@@ -147,4 +181,41 @@ pub fn pick_folder(app: AppHandle) -> Option<String> {
         .blocking_pick_folder()
         .and_then(|f| f.into_path().ok())
         .map(|p| p.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stale_song_writes_cannot_follow_a_switch_or_reopen() -> Result<()> {
+        let dir = tempfile::tempdir().expect("temporary directory");
+        let session = Session {
+            store: AppStore::new(dir.path().join("config"))?,
+            access: crate::mcp::Access::default(),
+            project: Mutex::new(None),
+            default_folder: String::new(),
+        };
+        let a = Project::create(dir.path(), "A")?;
+        let path = a.path().to_owned();
+        let first = session.adopt(a)?.project_session.expect("open session");
+        let save = |tempo| {
+            session.with_session(&first, |p| {
+                p.save_song(ad_core::Song {
+                    tempo,
+                    ..Default::default()
+                })
+            })
+        };
+        save(110.0)?;
+        session.adopt(Project::create(dir.path(), "B")?)?;
+        let before = session.with_project(|p| p.song())?;
+        assert!(save(120.0).is_err());
+        assert_eq!(session.with_project(|p| p.song())?, before);
+        let reopened = session.adopt(Project::open(&path)?)?;
+        assert_ne!(reopened.project_session.as_ref(), Some(&first));
+        assert!(save(130.0).is_err());
+        assert_eq!(session.with_project(|p| p.song())?.tempo, 110.0);
+        Ok(())
+    }
 }

@@ -5,7 +5,8 @@ Status: proposed. Requirements come from the brief; the specific limits and beha
 ## Projects
 
 - A project is a directory ([storage](../architecture/storage.md)). Create asks for name and parent folder.
-- Changes persist continuously to the database. "Save" (Ctrl+S) checkpoints and confirms; there is no unsaved-document state to lose.
+- Changes persist continuously. **Save project** (Ctrl+S) commits the focused field, waits for pending edits and confirms only after the database checkpoint succeeds.
+- If saving an arrangement, soundscape or description fails, the app keeps the draft in memory. Correct the error and use **Save project** to retry. Closing or switching projects waits for pending writes and stops on a failed draft.
 - Recent projects: last 10, stored in app config. Missing ones are shown disabled with "Locate…" and "Remove".
 - Missing audio files are flagged per asset with "Relink" (matched by content hash) and never deleted automatically.
 - A second instance opening the same project is refused with a lock message.

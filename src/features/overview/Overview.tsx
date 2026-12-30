@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { Logo } from "../../design-system/Logo.tsx";
 import { ipc } from "../../lib/ipc.ts";
-import { useStore } from "../../lib/store.ts";
+import { enqueueWrite, projectSession, useStore } from "../../lib/store.ts";
 import { AssetRow } from "../library/Library.tsx";
 import { useLibrary } from "../library/store.ts";
 import { RecentList } from "../projects/RecentList.tsx";
 
 export function Overview() {
-  const { app, run, openDialog, show } = useStore();
+  const { app, switchProject, openDialog, show } = useStore();
   const project = app?.project;
   const saved = project?.description ?? "";
   const [description, setDescription] = useState(saved);
@@ -28,7 +28,7 @@ export function Overview() {
           </Button>
           <Button onClick={() => openDialog("open")}>Open project</Button>
         </div>
-        <RecentList onOpen={(path) => void run(() => ipc.openProject(path))} />
+        <RecentList onOpen={(path) => void switchProject(() => ipc.openProject(path))} />
       </div>
     );
   }
@@ -45,7 +45,16 @@ export function Overview() {
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           onBlur={() => {
-            if (description !== saved) void run(() => ipc.setDescription(description));
+            if (description !== saved) {
+              void enqueueWrite(
+                "description",
+                async (session) => {
+                  const updated = await ipc.setDescription(description, session);
+                  if (session === projectSession()) useStore.setState({ app: updated });
+                },
+                true,
+              );
+            }
           }}
           className="control h-auto! w-full resize-none py-2"
         />
@@ -57,7 +66,7 @@ export function Overview() {
         <Button onClick={() => show("Music Studio")}>New loop</Button>
         <Button onClick={() => void pickAndImport()}>Import audio</Button>
         <div className="flex-1" />
-        <Button onClick={() => void run(ipc.closeProject)}>Close project</Button>
+        <Button onClick={() => void switchProject(ipc.closeProject)}>Close project</Button>
       </div>
       {recent.length > 0 && (
         <section>

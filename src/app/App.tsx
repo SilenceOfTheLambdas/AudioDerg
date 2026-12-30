@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { type CSSProperties, useEffect } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect } from "react";
 import { Button } from "../design-system/Button.tsx";
 import { Editor } from "../features/editor/Editor.tsx";
 import { useEditor } from "../features/editor/store.ts";
@@ -19,7 +19,7 @@ import { useFamily } from "../features/synth/family.ts";
 import { SynthStudio } from "../features/synth/SynthStudio.tsx";
 import { useSynth } from "../features/synth/store.ts";
 import { ipc } from "../lib/ipc.ts";
-import { guard, useStore, type Workspace } from "../lib/store.ts";
+import { guard, projectSession, useStore, type Workspace } from "../lib/store.ts";
 import { useTransport } from "../lib/transport.ts";
 import { Inspector } from "./Inspector.tsx";
 import { useShortcuts } from "./shortcuts.ts";
@@ -63,7 +63,7 @@ function Banner() {
 }
 
 export function App() {
-  const { app, workspace, dialog, run } = useStore();
+  const { app, workspace, dialog, run, switching } = useStore();
   useShortcuts();
 
   useEffect(() => {
@@ -73,18 +73,23 @@ export function App() {
   useEffect(() => {
     void useTransport.getState().connect();
     void useSfx.getState().connect();
-    void guard(() => ipc.watchDrops((report) => void useLibrary.getState().imported(report)));
   }, []);
 
-  const project = app?.project?.id;
-  useEffect(() => {
+  const project = app?.projectSession;
+  useLayoutEffect(() => {
     useEditor.getState().reset();
     useMusic.getState().reset();
     useSynth.getState().reset();
     useFamily.setState(useFamily.getInitialState());
     useExport.setState({ ids: null, history: [] });
     void useTransport.getState().stop();
-    void useLibrary.getState().reset(project !== undefined);
+    void useLibrary.getState().reset(Boolean(project));
+    if (project)
+      void guard(() =>
+        ipc.watchDrops(project, (report) => {
+          if (projectSession() === project) void useLibrary.getState().imported(report);
+        }),
+      );
   }, [project]);
   const exporting = useExport((s) => s.ids !== null);
 
@@ -104,7 +109,7 @@ export function App() {
   const musical = workspace === "Music Studio" || workspace === "Synth Studio";
   const accent = `var(--color-accent-${musical ? "music" : "sfx"})`;
   return (
-    <div className="flex h-screen flex-col" style={{ "--accent": accent } as CSSProperties}>
+    <div inert={switching} className="flex h-screen flex-col" style={{ "--accent": accent } as CSSProperties}>
       <Toolbar />
       <Banner />
       <div className="flex min-h-0 flex-1">

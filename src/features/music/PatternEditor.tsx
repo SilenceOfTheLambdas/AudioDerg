@@ -394,7 +394,7 @@ export function PatternEditor({ song }: { song: Song }) {
               title="Save this pattern as a seamless loop"
               onClick={() =>
                 void guard(async () => {
-                  await useMusic.getState().saved();
+                  if (!(await useMusic.getState().saved())) return;
                   const { settings, open } = useExport.getState();
                   open([`pattern:${pattern.id}`], { ...settings, channels: 2 });
                 })

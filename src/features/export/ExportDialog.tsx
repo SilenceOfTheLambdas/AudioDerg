@@ -7,7 +7,7 @@ import type { ExportRecord } from "../../generated/ExportRecord.ts";
 import type { ExportSettings } from "../../generated/ExportSettings.ts";
 import { seconds } from "../../lib/format.ts";
 import { ipc } from "../../lib/ipc.ts";
-import { guard, useStore } from "../../lib/store.ts";
+import { flushWrites, guard, projectSession, useStore } from "../../lib/store.ts";
 import { useLibrary } from "../library/store.ts";
 import { FolderField } from "../projects/FolderField.tsx";
 import { EXPORT_PRESETS, isMusic, useExport } from "./store.ts";
@@ -60,9 +60,16 @@ export function ExportDialog() {
     event.preventDefault();
     if (settings.replace && !confirmed) return setConfirmed(true);
     setBusy(true);
-    await guard(async () =>
-      setResults(mix ? [await ipc.exportSong(settings, mix, wrap)] : await ipc.exportAssets(ids, settings)),
-    );
+    const session = projectSession();
+    if (session && (await flushWrites())) {
+      await guard(async () =>
+        setResults(
+          mix
+            ? [await ipc.exportSong(settings, mix, wrap, session)]
+            : await ipc.exportAssets(ids, settings, session),
+        ),
+      );
+    }
     setBusy(false);
     setConfirmed(false);
   };

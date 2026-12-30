@@ -7,7 +7,7 @@ import type { SceneLayer } from "../../generated/SceneLayer.ts";
 import type { SongInfo } from "../../generated/SongInfo.ts";
 import type { SynthPreset } from "../../generated/SynthPreset.ts";
 import { ipc } from "../../lib/ipc.ts";
-import { guard, useStore } from "../../lib/store.ts";
+import { enqueueWrite, guard, useStore, waitForWrite } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
 import { useLibrary } from "../library/store.ts";
 import { useMusic } from "../music/store.ts";
@@ -63,8 +63,6 @@ export function sceneTarget(scene: Scene): PlayTarget {
   return { kind: "scene", scene };
 }
 
-/** Saves run one at a time, in order. */
-let queue: Promise<unknown> = Promise.resolve();
 /** The render in flight. */
 let rendering: Promise<void> | null = null;
 let lastTag = "";
@@ -110,11 +108,15 @@ export const useSynth = create<Synth>((set, get) => {
     set({ scene: next });
     if (useStore.getState().app?.project) {
       const from = era;
-      queue = queue.then(async () => {
-        // A newer one is on its way.
-        if (get().scene !== next || from !== era) return;
-        await guard(() => ipc.saveScene(next));
-      });
+      void enqueueWrite(
+        "scene",
+        async (session) => {
+          // A newer one is on its way.
+          if (get().scene !== next || from !== era) return;
+          await ipc.saveScene(next, session);
+        },
+        true,
+      );
     }
     await refresh();
   }
@@ -125,7 +127,7 @@ export const useSynth = create<Synth>((set, get) => {
     recipe: { mood: "calm", key: 2, secs: 60, looped: true, seed: newSeed() },
     load: async () => {
       const from = era;
-      await queue;
+      if (!(await waitForWrite("scene")) || from !== era) return;
       await guard(async () => {
         const project = useStore.getState().app?.project;
         const [presets, stored] = await Promise.all([ipc.instruments(), project ? ipc.scene() : null]);
@@ -140,6 +142,7 @@ export const useSynth = create<Synth>((set, get) => {
     },
     reset: () => {
       era += 1;
+      lastTag = "";
       rendering = null;
       set(clean);
     },
@@ -151,7 +154,7 @@ export const useSynth = create<Synth>((set, get) => {
       await guard(async () => {
         next = await ipc.newScene(recipe);
       });
-      if (!next || from !== era) return;
+      if (!next || from !== era || useStore.getState().switching) return;
       // The next press gives something else.
       set({ recipe: { ...get().recipe, seed: newSeed() } });
       const { scene, past } = get();
@@ -184,7 +187,8 @@ export const useSynth = create<Synth>((set, get) => {
       if (!scene) return;
       await guard(async () => {
         const chords = await ipc.newChords(scene.mood, newSeed());
-        await get().edit((s) => ({ ...s, chords }));
+        if (get().scene === scene && !useStore.getState().switching)
+          await get().edit((s) => ({ ...s, chords }));
       });
     },
     undo: async () => {
@@ -216,6 +220,8 @@ export const useSynth = create<Synth>((set, get) => {
       if (!song) return;
       await guard(async () => {
         const next = await ipc.sceneToSong(song, scene);
+        if (get().scene !== scene || useMusic.getState().song !== song || useStore.getState().switching)
+          return;
         await useMusic.getState().edit(() => next);
         useMusic.getState().set({ view: "arrange", cursor: next.loopRegion?.[0] ?? 0 });
         useStore.getState().show("Music Studio");

@@ -6,7 +6,7 @@ import type { SongInfo } from "../../generated/SongInfo.ts";
 import type { SynthPreset } from "../../generated/SynthPreset.ts";
 import { RATE } from "../../lib/format.ts";
 import { ipc } from "../../lib/ipc.ts";
-import { guard, useStore } from "../../lib/store.ts";
+import { enqueueWrite, flushWrites, guard, projectSession, useStore, waitForWrite } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
 import { duplicateClip, newId, newPattern, removeClip, type Snap, songFrames, splitClip } from "./edit.ts";
 
@@ -49,7 +49,7 @@ type Music = {
   split: () => Promise<void>;
   remove: () => Promise<void>;
   /** Wait until everything changed is on disk. */
-  saved: () => Promise<void>;
+  saved: () => Promise<boolean>;
 };
 
 const clean = {
@@ -64,8 +64,7 @@ const clean = {
   part: 0,
 };
 
-/** Saves run one at a time, in order. */
-let queue: Promise<unknown> = Promise.resolve();
+let era = 0;
 /** Replays after edits run one at a time, so the newest is heard last. */
 let following: Promise<unknown> = Promise.resolve();
 let lastTag = "";
@@ -134,23 +133,20 @@ export const useMusic = create<Music>((set, get) => {
     }, 250);
   }
 
-  /** Show `next` at once, then store it. If the app refuses it, go back. */
+  /** Keep the latest draft visible on failure so Save Project can retry it. */
   async function commit(next: Song) {
-    const before = get().song;
+    const from = era;
     set({ song: next });
-    let stored: Song | null = null;
-    const save = queue.then(() =>
-      guard(async () => {
-        stored = await ipc.saveSong(next);
-      }),
+    const ok = await enqueueWrite(
+      "song",
+      async (session) => {
+        if (from !== era) return;
+        const stored = await ipc.saveSong(next, session);
+        if (from === era && session === projectSession() && get().song === next) set({ song: stored });
+      },
+      true,
     );
-    queue = save;
-    if (!(await save)) {
-      if (get().song === next) set({ song: before });
-      return;
-    }
-    // The app's copy, with anything it forced into range.
-    if (stored && get().song === next) set({ song: stored });
+    if (!ok || from !== era) return;
     measure();
     await follow();
   }
@@ -168,10 +164,13 @@ export const useMusic = create<Music>((set, get) => {
       if (get().patternId !== before) void follow();
     },
     load: async () => {
-      if (!useStore.getState().app?.project) return;
-      await queue;
+      const from = era;
+      const session = projectSession();
+      if (!session || !(await waitForWrite("song")) || from !== era) return;
+      const before = get().song;
       await guard(async () => {
         const [song, presets] = await Promise.all([ipc.song(), ipc.instruments()]);
+        if (session !== projectSession() || from !== era || get().song !== before) return;
         // Something outside the studio, such as deleting a sound, changed it.
         const changed = JSON.stringify(song) !== JSON.stringify(get().song);
         set({ presets, ...(changed && { song, past: [], future: [] }) });
@@ -182,6 +181,8 @@ export const useMusic = create<Music>((set, get) => {
       });
     },
     reset: () => {
+      era++;
+      lastTag = "";
       clearTimeout(measuring);
       set(clean);
     },
@@ -217,9 +218,12 @@ export const useMusic = create<Music>((set, get) => {
       const { song } = get();
       if (!song) return false;
       return guard(async () => {
+        const from = era;
         const next = await ipc.composeLoop(base(song), request);
+        if (from !== era || get().song !== song || useStore.getState().switching) return;
         const added = next.patterns[song.patterns.length]?.id ?? null;
         await get().edit(() => next);
+        if (from !== era) return;
         set({ patternId: added ?? get().patternId, part: 0, cursor: next.loopRegion?.[0] ?? 0 });
       });
     },
@@ -258,6 +262,6 @@ export const useMusic = create<Music>((set, get) => {
       set({ clipId: null });
       await get().edit((s) => removeClip(s, clipId));
     },
-    saved: async () => void (await queue),
+    saved: () => flushWrites(),
   };
 });

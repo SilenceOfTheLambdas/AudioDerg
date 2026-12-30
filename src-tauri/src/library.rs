@@ -15,13 +15,13 @@ use crate::commands::Session;
 
 /// Where the result of files dropped on the window is reported.
 #[derive(Default)]
-pub struct Drops(Mutex<Option<Channel<ImportReport>>>);
+pub struct Drops(Mutex<Option<(String, Channel<ImportReport>)>>);
 
-fn import(session: &Session, paths: &[PathBuf]) -> ImportReport {
+fn import(session: &Session, expected: &str, paths: &[PathBuf]) -> ImportReport {
     let mut report = ImportReport::default();
     for path in paths {
         // One lock per file, so a long batch does not freeze everything else.
-        match session.with_project(|p| p.import(path)) {
+        match session.with_session(expected, |p| p.import(path)) {
             Ok(asset) => report.imported.push(asset.id),
             Err(error) => report.rejected.push(Rejected {
                 file: path
@@ -37,20 +37,26 @@ fn import(session: &Session, paths: &[PathBuf]) -> ImportReport {
 
 /// Called when files are dropped on the window.
 pub fn dropped(app: &AppHandle, paths: Vec<PathBuf>) {
+    // Capture the destination before spawning, without waiting for the database lock on the UI thread.
+    let drops = app.state::<Drops>();
+    let Some((expected, channel)) = drops.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    else {
+        return;
+    };
     let app = app.clone();
     std::thread::spawn(move || {
-        let report = import(&app.state::<Session>(), &paths);
-        let drops = app.state::<Drops>();
-        if let Some(channel) = drops.0.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-            // Fails only while the window is going away.
-            let _ = channel.send(report);
-        }
+        let report = import(&app.state::<Session>(), &expected, &paths);
+        let _ = channel.send(report);
     });
 }
 
 #[tauri::command(async)]
-pub fn watch_drops(drops: State<'_, Drops>, channel: Channel<ImportReport>) {
-    *drops.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(channel);
+pub fn watch_drops(
+    drops: State<'_, Drops>,
+    expected_session: String,
+    channel: Channel<ImportReport>,
+) {
+    *drops.0.lock().unwrap_or_else(|e| e.into_inner()) = Some((expected_session, channel));
 }
 
 #[tauri::command(async)]
@@ -67,9 +73,13 @@ pub fn pick_audio_files(app: AppHandle) -> Vec<String> {
 }
 
 #[tauri::command(async)]
-pub fn import_files(session: State<'_, Session>, paths: Vec<String>) -> ImportReport {
+pub fn import_files(
+    session: State<'_, Session>,
+    expected_session: String,
+    paths: Vec<String>,
+) -> ImportReport {
     let paths: Vec<PathBuf> = paths.iter().map(|p| PathBuf::from(p.trim())).collect();
-    import(&session, &paths)
+    import(&session, &expected_session, &paths)
 }
 
 #[tauri::command(async)]
@@ -89,16 +99,22 @@ pub fn update_asset(
 #[tauri::command(async)]
 pub fn set_edits(
     session: State<'_, Session>,
+    expected_session: String,
     id: String,
     edits: Vec<EditOp>,
     loop_points: Option<(u32, u32)>,
 ) -> Result<Asset> {
-    session.with_project(|p| p.set_edits(&id, &edits, loop_points))
+    session.with_session(&expected_session, |p| p.set_edits(&id, &edits, loop_points))
 }
 
 #[tauri::command(async)]
-pub fn split_asset(session: State<'_, Session>, id: String, at: u32) -> Result<()> {
-    session.with_project(|p| p.split(&id, at).map(drop))
+pub fn split_asset(
+    session: State<'_, Session>,
+    expected_session: String,
+    id: String,
+    at: u32,
+) -> Result<()> {
+    session.with_session(&expected_session, |p| p.split(&id, at).map(drop))
 }
 
 #[tauri::command(async)]
@@ -138,11 +154,12 @@ pub fn delete_collection(session: State<'_, Session>, id: String) -> Result<()> 
 #[tauri::command(async)]
 pub fn export_assets(
     session: State<'_, Session>,
+    expected_session: String,
     ids: Vec<String>,
     settings: ExportSettings,
 ) -> Result<Vec<ExportRecord>> {
     ids.iter()
-        .map(|id| session.with_project(|p| p.export_asset(id, &settings)))
+        .map(|id| session.with_session(&expected_session, |p| p.export_asset(id, &settings)))
         .collect()
 }
 

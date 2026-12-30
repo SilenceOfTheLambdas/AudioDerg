@@ -1,16 +1,19 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEditor } from "../features/editor/store.ts";
 import { useExport } from "../features/export/store.ts";
 import { useLibrary } from "../features/library/store.ts";
+import { useMusic } from "../features/music/store.ts";
 import { MODULES } from "../features/sfx/graph.ts";
 import { useSfx } from "../features/sfx/store.ts";
 import type { AppState } from "../generated/AppState.ts";
 import type { Asset } from "../generated/Asset.ts";
 import type { GenerateRequest } from "../generated/GenerateRequest.ts";
 import type { Graph } from "../generated/Graph.ts";
+import type { Song } from "../generated/Song.ts";
+import { ipc } from "../lib/ipc.ts";
 import { useStore } from "../lib/store.ts";
 import { App } from "./App.tsx";
 
@@ -70,6 +73,7 @@ beforeEach(() => {
   state = {
     version: "0.1.0",
     project: null,
+    projectSession: null,
     recents: [{ name: "Old", path: "/gone/Old.adproj", missing: true }],
     settings: {
       uiScale: 1,
@@ -90,6 +94,7 @@ beforeEach(() => {
       }
       state = {
         ...state,
+        projectSession: "new",
         project: {
           id: "1",
           name,
@@ -118,8 +123,17 @@ beforeEach(() => {
     if (command === "library") return { assets, collections: [], orphans: 0 };
     if (command === "waveform") return { frames: 48000, channels: [[-0.5, 0.5]] };
     if (command === "set_edits") {
-      const { id, edits } = args as { id: string; edits: Asset["edits"] };
-      assets = assets.map((a) => (a.id === id ? { ...a, edits } : a));
+      const { id, edits, loopPoints } = args as {
+        id: string;
+        edits: Asset["edits"];
+        loopPoints: [number, number] | null;
+      };
+      assets = assets.map((a) =>
+        a.id === id
+          ? { ...a, edits, loopStart: loopPoints?.[0] ?? null, loopEnd: loopPoints?.[1] ?? null }
+          : a,
+      );
+      return assets.find((a) => a.id === id);
     }
     if (command === "export_assets") {
       const { settings } = args as { settings: unknown };
@@ -151,6 +165,22 @@ describe("shell", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("button", { name: "Save project" })).toHaveProperty("disabled", false);
     expect(screen.getByRole("complementary", { name: "Inspector" }).textContent).toContain("My Game.adproj");
+  });
+
+  it("commits a focused project description before Ctrl+S checkpoints", async () => {
+    state = {
+      ...state,
+      projectSession: "editing",
+      project: { id: "1", name: "Game", path: "/p/Game.adproj", description: "", createdAt: "" },
+    };
+    const user = await start();
+    await user.type(screen.getByLabelText("Description"), "New description");
+    await user.keyboard("{Control>}s{/Control}");
+    await screen.findByText("Project saved");
+    expect(calls.filter(([name]) => name === "set_description" || name === "save_project")).toEqual([
+      ["set_description", { description: "New description", expectedSession: "editing" }],
+      ["save_project", { expectedSession: "editing" }],
+    ]);
   });
 
   it("keeps the dialog open and explains a failure", async () => {
@@ -295,6 +325,7 @@ describe("library, editor and export", () => {
   async function library() {
     state = {
       ...state,
+      projectSession: "A",
       project: { id: "1", name: "Game", path: "/p/Game.adproj", description: "", createdAt: "" },
     };
     const user = await start();
@@ -353,5 +384,212 @@ describe("library, editor and export", () => {
       { ids: ["a1"], settings: { format: "ogg", channels: 2, replace: false } },
     ]);
     expect(within(dialog).getByRole("list", { name: "Results" }).textContent).toContain("Door slam.wav");
+  });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { resolve, promise };
+}
+
+describe("pending project writes", () => {
+  const song: Song = {
+    tempo: 100,
+    beatsPerBar: 4,
+    key: 0,
+    scale: "major",
+    masterDb: 0,
+    loopRegion: null,
+    tracks: [],
+    patterns: [],
+  };
+  const tempo = (value: number) => useMusic.getState().edit((s) => ({ ...s, tempo: value }));
+  const reverse = { op: "reverse" } as const;
+  const gain = { op: "gain", db: -3 } as const;
+
+  beforeEach(() => {
+    state = {
+      ...state,
+      projectSession: "A",
+      project: { id: "1", name: "Game", path: "/p/Game.adproj", description: "", createdAt: "" },
+    };
+    useStore.setState({ app: state });
+    useMusic.getState().reset();
+    useMusic.setState({ song });
+    useLibrary.setState({ library: { assets, collections: [], orphans: 0 } });
+    useEditor.getState().open("a1");
+  });
+
+  afterEach(() => {
+    useMusic.getState().reset();
+    vi.restoreAllMocks();
+  });
+
+  it("checkpoints only after both queued tempos reach storage", async () => {
+    const gate = deferred<void>();
+    const order: number[] = [];
+    vi.spyOn(ipc, "saveSong").mockImplementation(async (next) => {
+      await gate.promise;
+      order.push(next.tempo);
+      return next;
+    });
+    vi.spyOn(ipc, "saveProject").mockImplementation(async () => {
+      order.push(0);
+      return null;
+    });
+    const writes = [tempo(110), tempo(120), useStore.getState().save()];
+    await Promise.resolve();
+    gate.resolve();
+    await Promise.all(writes);
+    expect(order).toEqual([110, 120, 0]);
+    expect(useStore.getState().notice).toBe("Project saved");
+  });
+
+  it("waits for queued writes before changing projects", async () => {
+    const gate = deferred<void>();
+    const stored: [string, number][] = [];
+    vi.spyOn(ipc, "saveSong").mockImplementation(async (next, session) => {
+      await gate.promise;
+      stored.push([session, next.tempo]);
+      return next;
+    });
+    const open = vi.fn(async () => ({ ...state, projectSession: "B" }));
+    const writes = [tempo(110), tempo(120)];
+    const switching = useStore.getState().switchProject(open);
+    await Promise.resolve();
+    expect(open).not.toHaveBeenCalled();
+    gate.resolve();
+    await Promise.all(writes);
+    expect(await switching).toBe(true);
+    expect(stored).toEqual([
+      ["A", 110],
+      ["A", 120],
+    ]);
+    expect(useStore.getState().app?.projectSession).toBe("B");
+  });
+
+  it("keeps a failed draft and blocks checkpoint, export and close until retry", async () => {
+    const save = vi
+      .spyOn(ipc, "saveSong")
+      .mockRejectedValueOnce(new Error("disk full"))
+      .mockImplementation(async (next) => next);
+    const checkpoint = vi.spyOn(ipc, "saveProject");
+    const close = vi.spyOn(ipc, "closeProject");
+    await Promise.all([tempo(120), useStore.getState().save()]);
+    expect(checkpoint).not.toHaveBeenCalled();
+    expect(useStore.getState().notice).toBeNull();
+    expect(await useMusic.getState().saved()).toBe(false);
+    expect(await useStore.getState().switchProject(close)).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+    await useMusic.getState().load();
+    expect(useMusic.getState().song?.tempo).toBe(120);
+    await useStore.getState().save();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith({ ...song, tempo: 120 }, "A");
+    expect(checkpoint).toHaveBeenCalledWith("A");
+    expect(useStore.getState().error).toBeNull();
+  });
+
+  it("does not add a failed waveform edit to undo history or block the next edit", async () => {
+    const editor = useEditor.getState();
+    vi.spyOn(ipc, "setEdits").mockRejectedValueOnce(new Error("write failed"));
+    await Promise.all([editor.apply(reverse), editor.apply(gain)]);
+    expect(assets[0]?.edits).toEqual([gain]);
+    expect(useEditor.getState().past.a1).toHaveLength(1);
+    await editor.undo();
+    expect(assets[0]?.edits).toEqual([]);
+  });
+
+  it("drops queued saves and late results when the same project is reopened", async () => {
+    const gate = deferred<Song>();
+    const started = deferred<void>();
+    const save = vi.spyOn(ipc, "saveSong").mockImplementation(() => {
+      started.resolve();
+      return gate.promise;
+    });
+    const writes = [tempo(110), tempo(120)];
+    await started.promise;
+    useStore.setState({ app: { ...state, projectSession: "B" } });
+    useMusic.getState().reset();
+    useMusic.setState({ song });
+    gate.resolve({ ...song, tempo: 110 });
+    await Promise.all(writes);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(useMusic.getState().song).toEqual(song);
+  });
+
+  it("ignores a late waveform reply and discards the remaining work from that session", async () => {
+    const editor = useEditor.getState();
+    const gate = deferred<Asset>();
+    const started = deferred<void>();
+    const save = vi.spyOn(ipc, "setEdits").mockImplementation(() => {
+      started.resolve();
+      return gate.promise;
+    });
+    const edits = [editor.apply(reverse), editor.apply(gain)];
+    await started.promise;
+    useStore.setState({ app: { ...state, projectSession: "reopened" } });
+    editor.reset();
+    editor.open("a1");
+    gate.resolve({ ...DOOR, edits: [reverse] });
+    await Promise.all(edits);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(useLibrary.getState().library.assets[0]?.edits).toEqual([]);
+    expect(useEditor.getState().past).toEqual({});
+  });
+
+  it("moves the most recently queued loop and restores it on undo", async () => {
+    const editor = useEditor.getState();
+    await Promise.all([editor.setLoop([100, 300]), editor.apply(reverse)]);
+    expect(assets[0]).toMatchObject({ loopStart: 47700, loopEnd: 47900, edits: [reverse] });
+    await editor.undo();
+    expect(assets[0]).toMatchObject({ loopStart: 100, loopEnd: 300, edits: [] });
+  });
+
+  it("edits and removes separate list items without replacing concurrent changes", async () => {
+    const editor = useEditor.getState();
+    await editor.apply(gain);
+    await editor.apply(reverse);
+    const quieter = { op: "gain", db: -6 } as const;
+    await Promise.all([editor.updateEdit(gain, quieter), editor.updateEdit(reverse, null)]);
+    expect(assets[0]?.edits).toEqual([quieter]);
+    await editor.undo();
+    expect(assets[0]?.edits).toEqual([quieter, reverse]);
+  });
+
+  it("serializes overlapping edits, undo and redo on the original asset", async () => {
+    const editor = useEditor.getState();
+    const gate = deferred<void>();
+    const started = deferred<void>();
+    const store = ipc.setEdits;
+    vi.spyOn(ipc, "setEdits").mockImplementationOnce(async (...args) => {
+      started.resolve();
+      await gate.promise;
+      return store(...args);
+    });
+    const edits = [editor.apply(reverse), editor.apply(gain)];
+    await started.promise;
+    editor.open("a2");
+    editor.select({ start: 10, end: 20 });
+    gate.resolve();
+    await Promise.all(edits);
+    expect(assets[0]?.edits).toEqual([reverse, gain]);
+    expect(assets[1]?.edits).toEqual([]);
+    expect(useEditor.getState().selection).toEqual({ start: 10, end: 20 });
+    editor.open("a1");
+    await Promise.all([editor.undo(), editor.undo(), editor.redo(), editor.redo()]);
+    expect(calls.filter(([name]) => name === "set_edits").map(([, args]) => (args as Asset).edits)).toEqual([
+      [reverse],
+      [reverse, gain],
+      [reverse],
+      [],
+      [reverse],
+      [reverse, gain],
+    ]);
+    await useLibrary.getState().reset(true);
+    expect(useLibrary.getState().library.assets[0]?.edits).toEqual([reverse, gain]);
   });
 });

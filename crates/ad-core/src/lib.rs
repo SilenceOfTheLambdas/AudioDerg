@@ -112,6 +112,8 @@ impl AppSettings {
 pub struct AppState {
     pub version: String,
     pub project: Option<ProjectInfo>,
+    // Changes on every open, even when reopening the same project.
+    pub project_session: Option<String>,
     pub recents: Vec<RecentProject>,
     pub settings: AppSettings,
 }

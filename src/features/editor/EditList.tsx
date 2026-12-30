@@ -30,7 +30,7 @@ const NAMES = {
 };
 
 export function EditList({ asset }: { asset: Asset }) {
-  const setEdits = useEditor((s) => s.setEdits);
+  const updateEdit = useEditor((s) => s.updateEdit);
   return (
     <section aria-label="Edits" className="space-y-1">
       <h3 className="font-semibold">Edits</h3>
@@ -38,8 +38,7 @@ export function EditList({ asset }: { asset: Asset }) {
       <ol className="space-y-1">
         {asset.edits.map((op, index) => {
           const field = amount(op);
-          const replace = (next: EditOp) =>
-            void setEdits(asset.edits.map((o, i) => (i === index ? next : o)));
+          const replace = (next: EditOp) => void updateEdit(op, next);
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: order is identity here
             <li key={`${index}-${JSON.stringify(op)}`} className="flex items-center gap-2">
@@ -70,7 +69,7 @@ export function EditList({ asset }: { asset: Asset }) {
               <Button
                 variant="ghost"
                 aria-label={`Remove ${NAMES[op.op]}`}
-                onClick={() => void setEdits(asset.edits.filter((_, i) => i !== index))}
+                onClick={() => void updateEdit(op, null)}
               >
                 <X size={14} />
               </Button>

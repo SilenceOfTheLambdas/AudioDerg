@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "The UI may only call AudioDerg's own commands. It has no filesystem, shell, dialog or HTTP permission.",
+  "description": "The main window listens for close requests and closes after project writes finish. It has no filesystem, shell, dialog or HTTP permission.",
   "windows": ["main"],
-  "permissions": []
+  "permissions": ["core:event:allow-listen", "core:window:allow-destroy"]
 }

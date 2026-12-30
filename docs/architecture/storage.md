@@ -20,6 +20,14 @@ Stored paths are relative with `/` separators. Source files are named by asset I
 
 App-level data follows XDG: settings and recent projects in the config directory, logs in the state directory.
 
+## Saves and overlapping edits
+
+Each open project has a temporary session ID. It changes even when reopening the same folder. The UI captures it when queueing work. The desktop checks it while holding the project lock for arrangement, soundscape, description, waveform, import, export and checkpoint operations. A late reply from a previous session cannot advance the current edit history. This requires no database migration.
+
+The UI queues waveform operations by asset ID. It reads the edit list and loop points when each operation reaches the front, then updates the asset and undo history after a successful write. Undo, redo and split use the same queue. A failed edit leaves the last committed version intact.
+
+Arrangement, soundscape and description saves write whole snapshots. The latest failed snapshot remains available for an explicit retry while the project is open. A crash or forced shutdown can still lose changes that have yet to reach storage.
+
 ## Schema
 
 The `ai` values and provider columns below exist in released migrations and are unused: AI generation was dropped (D8). The schema arrives by migration as features need it. Migration 1 (Milestone 1) creates `setting (key, value)`; migration 2 (Milestone 3) adds the source, generation, asset, tag, collection and export tables. Migration 3 (Milestone 5) adds `song (id = 1, json)`: the project's one arrangement with its patterns, stored as a single versionless JSON document that new fields default into. It is validated on every save. Migration 4 (the redesign) adds `scene (id = 1, json)`: the project's one soundscape, stored the same way. The separate `arrangement`, `track` and `clip` tables below were the earlier design and are **not** created; they would be worth it only for several arrangements per project or queries across clips.

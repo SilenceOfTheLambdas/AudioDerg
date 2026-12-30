@@ -13,8 +13,12 @@ pub fn song(session: State<'_, Session>) -> Result<Song> {
 }
 
 #[tauri::command(async)]
-pub fn save_song(session: State<'_, Session>, song: Song) -> Result<Song> {
-    session.with_project(|p| p.save_song(song.clone()))
+pub fn save_song(
+    session: State<'_, Session>,
+    expected_session: String,
+    song: Song,
+) -> Result<Song> {
+    session.with_session(&expected_session, |p| p.save_song(song.clone()))
 }
 
 #[tauri::command(async)]
@@ -32,9 +36,10 @@ pub fn compose_loop(song: Song, request: ComposeRequest) -> Result<Song> {
 #[tauri::command(async)]
 pub fn export_song(
     session: State<'_, Session>,
+    expected_session: String,
     settings: ExportSettings,
     what: String,
     wrap: bool,
 ) -> Result<ExportRecord> {
-    session.with_project(|p| p.export_song(&settings, &what, wrap))
+    session.with_session(&expected_session, |p| p.export_song(&settings, &what, wrap))
 }

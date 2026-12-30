@@ -37,6 +37,7 @@ struct Manifest {
 pub struct Project {
     pub(crate) dir: PathBuf,
     manifest: Manifest,
+    session_id: String,
     pub(crate) db: Connection,
     _lock: File,
 }
@@ -170,6 +171,7 @@ impl Project {
             dir,
             manifest,
             db,
+            session_id: uuid::Uuid::now_v7().to_string(),
             _lock: lock,
         })
     }
@@ -215,8 +217,14 @@ impl Project {
             dir: dir.to_path_buf(),
             manifest,
             db,
+            session_id: uuid::Uuid::now_v7().to_string(),
             _lock: lock,
         })
+    }
+
+    /// Identifies this open handle. Never written to the project.
+    pub fn session_id(&self) -> &str {
+        &self.session_id
     }
 
     pub fn name(&self) -> &str {

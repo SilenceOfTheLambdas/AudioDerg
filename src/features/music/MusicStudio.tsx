@@ -291,18 +291,18 @@ function AddClip({ song }: { song: Song }) {
 }
 
 export function MusicStudio() {
-  const project = useStore((s) => s.app?.project);
+  const project = useStore((s) => s.app?.projectSession);
   const { song, view, snap, zoom, set, load, edit } = useMusic();
   const [composing, setComposing] = useState(false);
   useEffect(() => {
-    if (project?.id) void load();
-  }, [project?.id, load]);
+    if (project) void load();
+  }, [project, load]);
   if (!project) return <p className="p-6 text-text-muted">Open a project to make music.</p>;
   if (!song) return <p className="p-6 text-text-muted">Loading the arrangement…</p>;
   const change = (changes: Partial<Song>) => void edit((s) => ({ ...s, ...changes }));
   const exportMix = (what: "song" | "region") => {
     void guard(async () => {
-      await useMusic.getState().saved();
+      if (!(await useMusic.getState().saved())) return;
       useExport.getState().open([what], { ...useExport.getState().settings, channels: 2 });
     });
   };

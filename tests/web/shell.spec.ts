@@ -13,6 +13,7 @@ async function mockBackend(page: Page, open: boolean) {
     const state = {
       version: "0.1.0",
       project: open ? project : null,
+      projectSession: open ? "test" : null,
       recents: [
         { name: project.name, path: project.path, missing: false },
         { name: "Old Jam Game", path: "/media/usb/Old Jam Game.adproj", missing: true },

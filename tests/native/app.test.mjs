@@ -293,13 +293,17 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   await button(browser, "Edit").click();
   await browser.$('[role="toolbar"][aria-label="Edit"]').waitForExist();
   const edits = () => count('section[aria-label="Edits"] li');
-  await button(browser, "Reverse").click();
-  await until(async () => (await edits()) === 1);
+  // Fire both operations and Save before the first IPC response can arrive.
+  await browser.execute(() => {
+    const buttons = Array.from(document.querySelectorAll('[role="toolbar"][aria-label="Edit"] button'));
+    for (const name of ["Reverse", "Normalise"]) buttons.find((b) => b.textContent.trim() === name).click();
+    document.querySelector('button[aria-label="Save project"]').click();
+  });
+  await browser.$('//*[@role="status" and contains(., "Project saved")]').waitForExist();
+  assert.equal(await edits(), 2);
   await label(browser, "Undo").click();
-  await until(async () => (await edits()) === 0);
-  await label(browser, "Redo").click();
   await until(async () => (await edits()) === 1);
-  await button(browser, "Normalise").click();
+  await label(browser, "Redo").click();
   await until(async () => (await edits()) === 2);
   await browser.$('[role="application"]').click();
   await browser.keys(["Home"]);
@@ -335,6 +339,11 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   browser = app.browser;
   await workspace("Asset Library");
   await until(async () => (await count(rows)) === 2);
+  await chooseSecond();
+  await button(browser, "Edit").click();
+  await until(async () => (await edits()) === 2);
+  const list = await browser.$('section[aria-label="Edits"]').getText();
+  assert.match(list, /Reverse[\s\S]*Normalise/);
   await workspace("Exports");
   await until(async () => (await count("tbody tr")) === 3);
   await app.quit();

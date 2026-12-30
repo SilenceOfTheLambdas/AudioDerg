@@ -17,14 +17,14 @@ function ErrorText() {
 }
 
 export function NewProjectDialog() {
-  const { app, run, openDialog, show } = useStore();
+  const { app, switchProject, openDialog, show } = useStore();
   const [name, setName] = useState("");
   const [parent, setParent] = useState(app?.settings.projectFolder ?? "");
   const [busy, setBusy] = useState(false);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
-    const ok = await run(() => ipc.createProject(parent, name));
+    const ok = await switchProject(() => ipc.createProject(parent, name));
     setBusy(false);
     if (ok) {
       openDialog(null);
@@ -49,10 +49,10 @@ export function NewProjectDialog() {
 }
 
 export function OpenProjectDialog() {
-  const { run, openDialog, show } = useStore();
+  const { switchProject, openDialog, show } = useStore();
   const [path, setPath] = useState("");
   const open = async (target: string) => {
-    if (await run(() => ipc.openProject(target))) {
+    if (await switchProject(() => ipc.openProject(target))) {
       openDialog(null);
       show("Overview");
     }

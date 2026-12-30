@@ -63,8 +63,9 @@ export const ipc = {
   createProject: (parent: string, name: string) => call<AppState>("create_project", { parent, name }),
   openProject: (path: string) => call<AppState>("open_project", { path }),
   closeProject: () => call<AppState>("close_project"),
-  saveProject: () => call<null>("save_project"),
-  setDescription: (description: string) => call<AppState>("set_description", { description }),
+  saveProject: (expectedSession: string) => call<null>("save_project", { expectedSession }),
+  setDescription: (description: string, expectedSession: string) =>
+    call<AppState>("set_description", { expectedSession, description }),
   forgetRecent: (path: string) => call<AppState>("forget_recent", { path }),
   updateSettings: (settings: AppSettings) => call<AppState>("update_settings", { settings }),
   pickFolder: () => call<string | null>("pick_folder"),
@@ -80,33 +81,35 @@ export const ipc = {
     call<Graph>("sound_graph", { request, variation }),
   saveVariation: (generation: number, index: number, name: string, expectedProject?: string) =>
     call<Asset>("save_variation", { generation, index, name, expectedProject }),
-  watchDrops: (onReport: (report: ImportReport) => void) =>
-    call<null>("watch_drops", { channel: new Channel<ImportReport>(onReport) }),
+  watchDrops: (expectedSession: string, onReport: (report: ImportReport) => void) =>
+    call<null>("watch_drops", { expectedSession, channel: new Channel<ImportReport>(onReport) }),
   pickAudioFiles: () => call<string[]>("pick_audio_files"),
-  importFiles: (paths: string[]) => call<ImportReport>("import_files", { paths }),
+  importFiles: (paths: string[], expectedSession: string) =>
+    call<ImportReport>("import_files", { paths, expectedSession }),
   library: () => call<Library>("library"),
   updateAsset: (id: string, details: AssetDetails) => call<Asset>("update_asset", { id, details }),
-  setEdits: (id: string, edits: EditOp[], loopPoints: [number, number] | null) =>
-    call<Asset>("set_edits", { id, edits, loopPoints }),
-  splitAsset: (id: string, at: number) => call<null>("split_asset", { id, at }),
+  setEdits: (id: string, edits: EditOp[], loopPoints: [number, number] | null, expectedSession: string) =>
+    call<Asset>("set_edits", { expectedSession, id, edits, loopPoints }),
+  splitAsset: (id: string, at: number, expectedSession: string) =>
+    call<null>("split_asset", { expectedSession, id, at }),
   deleteAsset: (id: string) => call<null>("delete_asset", { id }),
   relinkAsset: (id: string) => call<boolean>("relink_asset", { id }),
   recoverOrphans: () => call<number>("recover_orphans"),
   createCollection: (name: string) => call<null>("create_collection", { name }),
   deleteCollection: (id: string) => call<null>("delete_collection", { id }),
-  exportAssets: (ids: string[], settings: ExportSettings) =>
-    call<ExportRecord[]>("export_assets", { ids, settings }),
+  exportAssets: (ids: string[], settings: ExportSettings, expectedSession: string) =>
+    call<ExportRecord[]>("export_assets", { expectedSession, ids, settings }),
   exportHistory: () => call<ExportRecord[]>("export_history"),
   revealExport: (id: string) => call<null>("reveal_export", { id }),
   song: () => call<Song>("song"),
-  saveSong: (song: Song) => call<Song>("save_song", { song }),
+  saveSong: (song: Song, expectedSession: string) => call<Song>("save_song", { expectedSession, song }),
   songInfo: (song: Song) => call<SongInfo>("song_info", { song }),
   instruments: () => call<SynthPreset[]>("instruments"),
   composeLoop: (song: Song, request: ComposeRequest) => call<Song>("compose_loop", { song, request }),
-  exportSong: (settings: ExportSettings, what: string, wrap: boolean) =>
-    call<ExportRecord>("export_song", { settings, what, wrap }),
+  exportSong: (settings: ExportSettings, what: string, wrap: boolean, expectedSession: string) =>
+    call<ExportRecord>("export_song", { expectedSession, settings, what, wrap }),
   scene: () => call<Scene | null>("scene"),
-  saveScene: (scene: Scene) => call<Scene>("save_scene", { scene }),
+  saveScene: (scene: Scene, expectedSession: string) => call<Scene>("save_scene", { expectedSession, scene }),
   newScene: (request: SceneRequest) => call<Scene>("new_scene", { request }),
   newChords: (mood: Mood, seed: number) => call<Chord[]>("new_chords", { mood, seed }),
   sceneInfo: (scene: Scene) => call<SongInfo>("scene_info", { scene }),

@@ -348,7 +348,7 @@ function Keep({ scene }: { scene: Scene }) {
 
 export function SynthStudio() {
   const { scene, role, load, layer } = useSynth();
-  const project = useStore((s) => s.app?.project?.id);
+  const project = useStore((s) => s.app?.projectSession);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another project has another scene
   useEffect(() => void load(), [project, load]);
   const designing = useFamily((s) => s.designing);

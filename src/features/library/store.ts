@@ -4,7 +4,7 @@ import type { AssetDetails } from "../../generated/AssetDetails.ts";
 import type { ImportReport } from "../../generated/ImportReport.ts";
 import type { Library } from "../../generated/Library.ts";
 import { ipc } from "../../lib/ipc.ts";
-import { guard, useStore } from "../../lib/store.ts";
+import { enqueueWrite, guard, projectSession, useStore } from "../../lib/store.ts";
 
 export type Filters = {
   search: string;
@@ -54,6 +54,7 @@ type LibraryStore = {
   /** Forget everything and read the open project's library. */
   reset: (projectOpen: boolean) => Promise<void>;
   refresh: () => Promise<void>;
+  replaceAsset: (asset: Asset) => void;
   select: (id: string | null) => void;
   filter: (changes: Partial<Filters>) => void;
   imported: (report: ImportReport) => Promise<void>;
@@ -76,24 +77,48 @@ export const useLibrary = create<LibraryStore>((set, get) => ({
     if (projectOpen) await get().refresh();
   },
   refresh: async () => {
-    await guard(async () => set({ library: await ipc.library() }));
+    const session = projectSession();
+    await guard(async () => {
+      // A concurrent edit may finish while this snapshot is in flight.
+      while (session === projectSession()) {
+        const before = get().library;
+        const library = await ipc.library();
+        if (session !== projectSession()) return;
+        if (before !== get().library) continue;
+        set({ library });
+        return;
+      }
+    });
+  },
+  replaceAsset: (asset) => {
+    const library = get().library;
+    set({ library: { ...library, assets: library.assets.map((a) => (a.id === asset.id ? asset : a)) } });
   },
   select: (selectedId) => set({ selectedId }),
   filter: (changes) => set({ filters: { ...get().filters, ...changes } }),
   imported: async (report) => {
+    const session = projectSession();
     set({ lastImport: report });
     await get().refresh();
+    if (session !== projectSession()) return;
     const first = report.imported[0];
     if (first) set({ selectedId: first, filters: NO_FILTERS });
     useStore.getState().show("Asset Library");
   },
   importPaths: async (paths) => {
     if (paths.length === 0) return;
-    await guard(async () => get().imported(await ipc.importFiles(paths)));
+    await enqueueWrite("import", async (session) => {
+      const report = await ipc.importFiles(paths, session);
+      if (session === projectSession()) await get().imported(report);
+    });
   },
   pickAndImport: async () => {
-    if (!useStore.getState().app?.project) return;
-    await guard(async () => get().importPaths(await ipc.pickAudioFiles()));
+    const session = projectSession();
+    if (!session) return;
+    await guard(async () => {
+      const paths = await ipc.pickAudioFiles();
+      if (session === projectSession() && !useStore.getState().switching) await get().importPaths(paths);
+    });
   },
   update: async (id, changes) => {
     const asset = get().library.assets.find((a) => a.id === id);

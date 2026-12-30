@@ -27,7 +27,8 @@ export function exportFocused() {
   const { song, saved } = useMusic.getState();
   if (useStore.getState().workspace === "Music Studio") {
     if (!song || songFrames(song) === 0) return;
-    void saved().then(() => {
+    void saved().then((ok) => {
+      if (!ok) return;
       const { settings, open } = useExport.getState();
       open(["song"], { ...settings, channels: 2 });
     });
@@ -73,8 +74,11 @@ function withCtrl(event: KeyboardEvent): boolean {
   if (target) show(target);
   else if (key === "n") openDialog("new");
   else if (key === "o") openDialog("open");
-  else if (key === "s") void save();
-  else if (key === "i") void useLibrary.getState().pickAndImport();
+  else if (key === "s") {
+    // Tempo, edit amounts and the project description commit on blur.
+    if (typing && event.target instanceof HTMLElement) event.target.blur();
+    void save();
+  } else if (key === "i") void useLibrary.getState().pickAndImport();
   else if (key === "e") exportFocused();
   else if (key === "enter" && workspace === "Sound FX Studio") void useSfx.getState().generate();
   else if (key === "enter" && workspace === "Synth Studio") {
@@ -118,7 +122,7 @@ function single(event: KeyboardEvent): boolean {
 export function useShortcuts() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.altKey || event.metaKey || event.repeat) return;
+      if (useStore.getState().switching || event.altKey || event.metaKey || event.repeat) return;
       // A modal dialog owns the keyboard.
       if (document.querySelector("dialog[open]")) return;
       const handled = event.ctrlKey ? withCtrl(event) : single(event);

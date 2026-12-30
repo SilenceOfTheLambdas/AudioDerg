@@ -12,8 +12,12 @@ pub fn scene(session: State<'_, Session>) -> Result<Option<Scene>> {
 }
 
 #[tauri::command(async)]
-pub fn save_scene(session: State<'_, Session>, scene: Scene) -> Result<Scene> {
-    session.with_project(|p| p.save_scene(scene.clone()))
+pub fn save_scene(
+    session: State<'_, Session>,
+    expected_session: String,
+    scene: Scene,
+) -> Result<Scene> {
+    session.with_session(&expected_session, |p| p.save_scene(scene.clone()))
 }
 
 #[tauri::command(async)]

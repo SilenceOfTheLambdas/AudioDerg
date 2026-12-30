@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { Asset } from "../../generated/Asset.ts";
 import type { EditOp } from "../../generated/EditOp.ts";
 import { ipc } from "../../lib/ipc.ts";
-import { guard } from "../../lib/store.ts";
+import { enqueueWrite, projectSession } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
 import { useLibrary } from "../library/store.ts";
 
@@ -39,7 +39,7 @@ type Editor = {
   zoom: (factor: number, around?: number) => void;
   scroll: (start: number) => void;
   apply: (op: EditOp) => Promise<void>;
-  setEdits: (edits: EditOp[]) => Promise<void>;
+  updateEdit: (target: EditOp, replacement: EditOp | null) => Promise<void>;
   setLoop: (loop: [number, number] | null) => Promise<void>;
   split: () => Promise<void>;
   undo: () => Promise<void>;
@@ -51,52 +51,47 @@ const current = () => useLibrary.getState().library.assets.find((a) => a.id === 
 
 const CLEAN = { assetId: null, cursor: 0, selection: null, view: null, past: {}, future: {} };
 
-/** Store an edit list, then show what the backend now says. */
-async function write(asset: Asset, next: Snapshot) {
-  const ok = await guard(async () => {
-    // The sound being heard is about to be out of date.
-    await useTransport.getState().stop();
-    await ipc.setEdits(asset.id, next.edits, next.loop);
+let era = 0;
+
+/** Pin the target now, but read its latest state only when this operation reaches the front. */
+async function withAsset(action: (asset: Asset, session: string, active: () => boolean) => Promise<void>) {
+  const id = useEditor.getState().assetId;
+  if (!id) return;
+  const from = era;
+  await enqueueWrite(`asset:${id}`, async (session) => {
+    const active = () => from === era && session === projectSession();
+    const asset = useLibrary.getState().library.assets.find((a) => a.id === id);
+    if (asset && active()) await action(asset, session, active);
   });
-  if (ok) {
-    await useLibrary.getState().refresh();
-    // Positions only stay meaningful if the length did not change.
-    if (current()?.frames !== asset.frames) {
-      useEditor.setState({ selection: null, view: null, cursor: 0 });
-    }
-  }
-  return ok;
 }
 
-/** Make a change that can be undone. */
-async function change(next: (asset: Asset) => Snapshot) {
-  const asset = current();
-  if (!asset) return;
-  const before = { edits: asset.edits, loop: loopOf(asset) };
-  if (await write(asset, next(asset))) {
-    const { past, future } = useEditor.getState();
-    useEditor.setState({
-      past: { ...past, [asset.id]: [...(past[asset.id] ?? []), before] },
-      future: { ...future, [asset.id]: [] },
-    });
-  }
-}
+type Direction = "past" | "future";
 
-/** Move one step between the two history stacks. */
-async function step(from: "past" | "future", to: "past" | "future") {
-  const asset = current();
-  if (!asset) return;
-  const stack = useEditor.getState()[from][asset.id] ?? [];
-  const snapshot = stack.at(-1);
-  if (!snapshot) return;
-  const here = { edits: asset.edits, loop: loopOf(asset) };
-  if (await write(asset, snapshot)) {
-    const state = useEditor.getState();
+/** A successful write and its history change finish before the next operation starts. */
+function change(next: ((asset: Asset) => Snapshot | null) | Direction) {
+  return withAsset(async (asset, session, active) => {
+    const { id, edits } = asset;
+    const before = { edits, loop: loopOf(asset) };
+    const snapshot = typeof next === "function" ? next(asset) : useEditor.getState()[next][id]?.at(-1);
+    if (!snapshot) return;
+    await useTransport.getState().stop();
+    if (!active()) return;
+    const stored = await ipc.setEdits(id, snapshot.edits, snapshot.loop, session);
+    if (!active()) return;
+    // Preserve unchanged edit identities for removals already queued from the list.
+    useLibrary.getState().replaceAsset({ ...stored, edits: snapshot.edits });
+    const { past, future, assetId } = useEditor.getState();
+    const undo = past[id] ?? [];
+    const redo = future[id] ?? [];
     useEditor.setState({
-      [from]: { ...state[from], [asset.id]: stack.slice(0, -1) },
-      [to]: { ...state[to], [asset.id]: [...(state[to][asset.id] ?? []), here] },
+      past: { ...past, [id]: next === "past" ? undo.slice(0, -1) : [...undo, before] },
+      future: {
+        ...future,
+        [id]: next === "past" ? [...redo, before] : next === "future" ? redo.slice(0, -1) : [],
+      },
+      ...(assetId === id && stored.frames !== asset.frames && { selection: null, view: null, cursor: 0 }),
     });
-  }
+  });
 }
 
 export const useEditor = create<Editor>((set, get) => ({
@@ -129,19 +124,30 @@ export const useEditor = create<Editor>((set, get) => ({
       edits: [...asset.edits, op],
       loop: movedLoop(loopOf(asset), op, asset.frames),
     })),
-  setEdits: (edits) => change((asset) => ({ edits, loop: loopOf(asset) })),
+  updateEdit: (target, replacement) =>
+    change((asset) => {
+      if (!asset.edits.includes(target)) return null;
+      const edits = replacement
+        ? asset.edits.map((op) => (op === target ? replacement : op))
+        : asset.edits.filter((op) => op !== target);
+      return { edits, loop: loopOf(asset) };
+    }),
   setLoop: (loop) => change((asset) => ({ edits: asset.edits, loop })),
-  split: async () => {
-    const asset = current();
-    if (!asset) return;
-    if (await guard(() => ipc.splitAsset(asset.id, get().cursor))) {
+  split: () => {
+    const at = get().cursor;
+    return withAsset(async (asset, session, active) => {
+      await ipc.splitAsset(asset.id, at, session);
+      if (!active()) return;
       await useLibrary.getState().refresh();
-      useEditor.setState({ selection: null });
-    }
+      if (active() && get().assetId === asset.id) set({ selection: null });
+    });
   },
-  undo: () => step("past", "future"),
-  redo: () => step("future", "past"),
-  reset: () => set(CLEAN),
+  undo: () => change("past"),
+  redo: () => change("future"),
+  reset: () => {
+    era++;
+    set(CLEAN);
+  },
 }));
 
 /** Play the selection if there is one, otherwise from the cursor. */
