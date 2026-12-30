@@ -2,7 +2,9 @@
 
 ## 1. Project mission
 
-AudioDerg is an open-source, local-first desktop workstation for creating game-ready audio. It combines procedural sound effects, original procedural music, optional AI-assisted generation, non-destructive editing, multitrack arrangement, asset management and export.
+AudioDerg is an open-source, local-first desktop workstation for creating game-ready audio. It combines procedural sound effects, original procedural music, non-destructive editing, multitrack arrangement, asset management and export.
+
+It is a place to make audio yourself: **it does not generate audio with AI** (decided 2026-12-30).
 
 Build a professional creative tool that is approachable for independent game developers without sacrificing useful sound-design capabilities.
 
@@ -10,7 +12,7 @@ Build a professional creative tool that is approachable for independent game dev
 
 - Standalone desktop application; Linux first, specifically Fedora KDE Plasma.
 - Cross-platform architecture targeting Windows and macOS in later releases.
-- Hybrid procedural and optional AI generation.
+- Procedural synthesis and composition only. No AI generation, local or remote.
 - Dedicated multitrack Music Studio, not a full DAW in the MVP.
 - Local project storage and offline core workflows.
 - Open-source distribution under the MIT licence.
@@ -40,9 +42,9 @@ If these files do not yet exist, do not pretend they do. Propose and create them
 
 The starting phase is **planning and technical discovery**. Unless an approved plan already exists or the user explicitly authorises implementation, inspect the repository and develop the plan first. Do not scaffold an entire application or install dependencies merely because a technology is listed here.
 
-The initial plan must establish the MVP, architecture, UI/UX design, data model, audio-engine design, provider contract, risk assessment, dependency evaluation, testing strategy and milestones.
+The initial plan must establish the MVP, architecture, UI/UX design, data model, audio-engine design, risk assessment, dependency evaluation, testing strategy and milestones.
 
-Seek approval for consequential unresolved decisions, including the final desktop/audio architecture, project licence, first AI provider, major paid or resource-intensive services, and changes to MVP scope. Record the approved decisions in the corresponding documentation. Do not require approval for routine implementation details within an approved task.
+Seek approval for consequential unresolved decisions, including the final desktop/audio architecture, project licence, major paid or resource-intensive services, and changes to MVP scope. Record the approved decisions in the corresponding documentation. Do not require approval for routine implementation details within an approved task.
 
 ## 4. MVP scope
 
@@ -55,16 +57,9 @@ Seek approval for consequential unresolved decisions, including the final deskto
 - Preview, compare, edit and save related sound variations.
 - Reproducibility for the same configuration, seed and synthesis engine version.
 
-### Hybrid generation
-
-- Provider-neutral interface for optional local and remote audio generation.
-- Capability-aware controls, validated inputs and outputs, background jobs, status and error handling.
-- One genuine, tested AI provider in the MVP following approval.
-- Core workflows must work without API credentials, network access or an installed model.
-
 ### Music Studio
 
-- Original procedural music loops, plus optional compatible AI-generated and imported audio.
+- Original procedural music loops, plus imported audio.
 - Tempo, key, mood and duration controls only where supported.
 - Multitrack arrangement supporting at least four tracks, clip movement, duplication and trimming.
 - Track gain, stereo pan, mute and solo, playhead, scrubbing and loop regions.
@@ -93,7 +88,6 @@ Advanced DSP, batch automation, stem processing, adaptive music, engine plugins 
 - Audio I/O: evaluate CPAL.
 - Waveforms: evaluate WaveSurfer.js and Canvas-based rendering.
 - Persistence: SQLite with versioned migrations.
-- Credentials: suitable operating-system secure storage.
 - Codecs: native libraries and/or FFmpeg following dependency evaluation.
 - Tests: Rust, Vitest and Playwright, with suitable native integration tests.
 - CI: GitHub Actions.
@@ -102,10 +96,10 @@ Confirm platform support, maintenance, security, licensing and interoperability 
 
 ### Architectural boundaries
 
-- Keep native audio processing, project persistence and providers independent of UI components.
+- Keep native audio processing, project persistence independent of UI components.
 - Use typed frontend/backend commands, events and consistent error contracts.
 - Give each module a clear owner for state and resources.
-- Separate real-time playback, offline rendering, generation jobs and visualisation.
+- Separate real-time playback, offline rendering, background work and visualisation.
 - Keep heavy processing off the UI thread.
 - In real-time audio callbacks, avoid blocking, unbounded allocation, database calls, network calls and unnecessary locking.
 - Bound audio buffer sizes and background job concurrency; release resources promptly.
@@ -120,14 +114,6 @@ Confirm platform support, maintenance, security, licensing and interoperability 
 - Use recoverable writes and migrations; do not silently discard existing project data.
 - Validate imported files, paths, media metadata and export destinations.
 - Never overwrite source audio or existing exports without an explicit safe policy.
-
-### AI providers
-
-Use a provider contract describing supported generation types, parameters, duration limits, formats, seeds, progress and cancellation. Do not display unavailable controls as if supported.
-
-Validate results and preserve requested settings, provider/model identity and available licence/provenance information. Make cancellation semantics honest: remote jobs may not stop immediately or be refundable.
-
-Keep credentials out of source code, logs, project files and frontend-visible configuration. Treat prompts and audio sent to remote services as user data; make external generation explicit. Do not download large models, incur costs or transmit project assets without authorisation.
 
 ## 6. UI and UX rules
 
@@ -157,7 +143,7 @@ Use Inter, JetBrains Mono for technical values and Lucide icons where suitable. 
 - Shared transport: play/pause, stop, position, loop and output controls.
 - Resizable/collapsible panels where useful.
 - Music Studio: track headers, clips, time grid, playhead and mixer.
-- Sound FX Studio: generation mode, preset/prompt, relevant controls, preview, variations and save action.
+- Sound FX Studio: preset, relevant controls, preview, variations and save action.
 
 Design for 1280 × 720 minimum and optimise for 1920 × 1080. Test resizing and actual rendered layouts. Keep secondary panels from crowding the main creative workspace.
 
@@ -171,7 +157,7 @@ Use accessible labels, sensible defaults, editable slider values, meaningful emp
 - Generate original music and sounds; use appropriately licensed or user-provided source material. Do not reconstruct protected compositions or bundle proprietary assets without permission.
 - Do not hard-code credentials, commit secrets or expose them in logs.
 - Apply least privilege to desktop permissions, filesystem access and frontend/backend commands.
-- Validate untrusted imports and provider responses. Avoid executing arbitrary commands from external metadata or prompts.
+- Validate untrusted imports. Avoid executing arbitrary commands from external metadata.
 - Document security reporting and reproducible contributor setup.
 
 ## 8. Development workflow
@@ -202,13 +188,13 @@ Tests should cover:
 - Project save/reopen and schema migration.
 - Import and export validity.
 - Track mixer and arrangement operations.
-- Job cancellation, errors and provider unavailability.
+- Job cancellation and errors.
 - Persistence and resource cleanup.
 - UI interactions, accessibility and responsive desktop layout.
 - Fedora KDE launch, playback and representative memory/responsiveness checks.
 - End-to-end Godot import/playback.
 
-Use generated original or appropriately licensed test fixtures. Mock providers are useful for automated tests but never proof of a working external integration.
+Use generated original or appropriately licensed test fixtures.
 
 Never claim successful tests, audible output, visual inspection or platform compatibility unless actually verified. State what could not be tested and why.
 
@@ -218,9 +204,8 @@ Never claim successful tests, audible output, visual inspection or platform comp
 2. **Foundation:** application shell, design system, projects and settings.
 3. **Synthesis:** procedural engine, presets and deterministic variations.
 4. **Sound FX workflow:** generate, preview, edit, save and export.
-5. **Hybrid generation:** provider interface and approved working integration.
-6. **Music Studio:** original loops, multitrack arrangement, mixer and export.
-7. **Release readiness:** integration tests, performance, Fedora packaging, documentation and licence review.
+5. **Music Studio:** original loops, multitrack arrangement, mixer and export.
+6. **Release readiness:** integration tests, performance, Fedora packaging, documentation and licence review.
 
 Keep milestone status in the roadmap. Complete the relevant acceptance criteria before declaring a milestone finished.
 

@@ -23,7 +23,6 @@ MP3 is decode-only for import.
 | Origin     | What the app says                                                                                   |
 | ---------- | --------------------------------------------------------------------------------------------------- |
 | Procedural | The project claims no rights in output from factory presets (proposed statement, plus CC0 presets). |
-| AI         | Governed by the provider's terms at generation time.                                                |
 | Imported   | Unknown until the user sets it.                                                                     |
 
 ## Bundled content

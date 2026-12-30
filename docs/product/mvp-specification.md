@@ -18,7 +18,6 @@ Status: proposed. Requirements come from the brief; the specific limits and beha
 - Variations appear as a list with mini waveforms. Keys 1–9 audition; A/B compares two.
 - Results are temporary until saved. Saving stores the rendered audio and the full recipe.
 - "Edit" opens a saved result in the Audio Editor; "Vary again" reloads its recipe.
-- AI mode shows only controls the selected provider declares. With no provider it shows an explanation and a link to Settings.
 
 ## Music Studio
 
@@ -30,7 +29,6 @@ Status: proposed. Requirements come from the brief; the specific limits and beha
 - Track gain (−60 to +6 dB), pan, mute, solo; master gain and peak meter with clip indicator.
 - Loop region by dragging the ruler; scrubbing by dragging the playhead.
 - Export the whole arrangement or the loop region. Loop-region export can wrap the reverb-free release tail to the start for seamless looping.
-- AI music appears only if the approved provider supports it.
 
 ### Pattern editor
 
@@ -78,10 +76,6 @@ Not included: free note timing outside the grid, MIDI files or controllers, live
 - Presets: "Godot SFX" (WAV 16-bit 48 kHz mono), "Godot music loop" (OGG stereo), "Archive" (FLAC 24-bit).
 - WAV files use plain PCM or float headers, and loop points are written as a `smpl` chunk, which Godot reads. For OGG the export dialog states the loop offset to enter in Godot.
 
-## AI generation
-
-One approved, genuine provider. Jobs run in the background with honest status; failures show the provider's reason and allow retry. See [providers](../architecture/providers.md).
-
 ## Acceptance criteria
 
 | ID    | Criterion                                        | Evidence                             | Milestone |
@@ -94,7 +88,6 @@ One approved, genuine provider. Jobs run in the background with honest status; f
 | AC-6  | Imports external audio                           | fixtures per format                  | M3        |
 | AC-7  | Non-destructive editing                          | source hash unchanged                | M3        |
 | AC-8  | Assets saved and findable                        | integration tests                    | M3        |
-| AC-9  | Generates via a real AI provider                 | live manual run, recorded            | M4        |
 | AC-10 | Creates an original procedural loop              | determinism test + listening         | M5        |
 | AC-11 | Arranges clips on ≥ 4 tracks                     | E2E                                  | M5        |
 | AC-12 | Volume, pan, mute, solo                          | mix tests on rendered output         | M5        |
@@ -102,5 +95,5 @@ One approved, genuine provider. Jobs run in the background with honest status; f
 | AC-18 | Builds synth and drum patterns, hears and arranges them | determinism test, E2E, listening | M5 |
 | AC-14 | Valid, playable WAV, OGG, FLAC                   | decode check + playback              | M3, M5    |
 | AC-15 | Plays in Godot (WAV, OGG)                        | headless import script + manual play | M3        |
-| AC-16 | Recovers from missing files and provider failure | fault-injection tests                | M3, M4    |
+| AC-16 | Recovers from missing files                      | fault-injection tests                | M3        |
 | AC-17 | Memory and responsiveness measured               | report against NR targets            | M6        |

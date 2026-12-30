@@ -10,8 +10,7 @@ AudioDerg/
 │  ├─ ad-project/             # M1
 │  ├─ ad-dsp/                 # M2
 │  ├─ ad-engine/              # M2
-│  ├─ ad-media/               # M3
-│  └─ ad-providers/           # M4
+│  └─ ad-media/               # M3
 ├─ src-tauri/                 # commands, jobs, wiring, capabilities
 ├─ src/
 │  ├─ app/                    # shell, routing, shortcuts

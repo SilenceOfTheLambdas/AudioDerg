@@ -1,19 +1,17 @@
 # Roadmap
 
-Status: M0 complete ([findings](../project/spike-findings.md)). M1 and M2 built and passing locally on 2026-12-30; M3 and M5 built and passing locally. M4 is not started. CI passed for the first time on 2026-12-30 (commit `6174556`); it skips the audio playback tests.
+Status: M0 complete ([findings](../project/spike-findings.md)). M1 and M2 built and passing locally on 2026-12-30; M3 and M5 built and passing locally. M4 (AI generation) was dropped. CI passed for the first time on 2026-12-30 (commit `6174556`); it skips the audio playback tests.
 
 ```mermaid
 flowchart LR
   M0["M0 Discovery"] --> M1["M1 Foundation"]
   M1 --> M2["M2 Synthesis"]
   M2 --> M3["M3 SFX workflow"]
-  M3 --> M4["M4 AI generation"]
   M3 --> M5["M5 Music Studio"]
-  M4 --> M6["M6 Release"]
   M5 --> M6
 ```
 
-M4 and M5 are independent after M3 and can be reordered.
+M4 was AI generation, dropped on 2026-12-30 (D8). The other numbers are unchanged.
 
 ## M0 — Technical discovery
 
@@ -54,11 +52,6 @@ Generator UI, waveforms, editor with undo, import, library, export, Godot valida
 **Result:** built. Automated evidence: AC-6 per-format decode tests; AC-7 source hashes unchanged (`ad-project` and native tests); AC-8 save, reopen and filter tests; AC-14 decode checks for every format, rate, depth and channel count; AC-15 Godot 4.8 imports exported WAV and OGG headless (`GODOT=… npm run test:native`); AC-16 missing-file and orphan tests. Still open: listening checks for AC-5, AC-14 and AC-15, a manual Godot scene, and hand checks of drag and drop, the file pickers, double-click to edit and "Show in folder".
 
 Choices: **Split** makes two new assets and leaves the original. **FLAC** is exported but Godot does not import it (D5). The library is a list, not virtualised. Deleted audio goes to the project `trash` folder, with no restore screen yet. Waveform summaries are computed in memory, not cached on disk.
-
-## M4 — AI generation
-
-Stable Audio 3 trial (V9; V11 only if it fails), contract, jobs, credentials, one adapter, setup guide.
-**Exit:** AC-9, AC-16 (provider).
 
 ## M5 — Music Studio
 

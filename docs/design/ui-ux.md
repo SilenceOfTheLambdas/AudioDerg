@@ -52,7 +52,7 @@ Project name and location, recent assets (playable), "New sound", "New loop", "I
 ## Sound FX Studio
 
 ```text
-┌ [Procedural | AI]   Category ▾   Preset ▾ ────────────────┐
+┌ Category ▾   Preset ▾ ────────────────────────────────────┐
 │ Duration ──●── 0.80s   Pitch ──●── +0   Intensity ──●── 60│
 │ Texture  ──●── 40      Random ──●── 25  Variations [8]    │
 │ Seed 48213907 🔒🎲                     ▸ Advanced  [Generate]
@@ -63,7 +63,7 @@ Project name and location, recent assets (playable), "New sound", "New loop", "I
 └───────────────────────────────────────────────────────────┘
 ```
 
-Advanced opens a layer editor in place below the basic controls. AI mode replaces the controls with a prompt field and provider-declared options, and names the service that will receive the prompt.
+Advanced opens a layer editor in place below the basic controls.
 
 ## Music Studio
 
@@ -100,7 +100,7 @@ Inspector: edit list (reorder not supported; toggle/remove), file info
 
 - **Library:** filter bar (search, type, category, tags, ★) above a virtualised list with mini waveforms; inspector shows metadata, licence, recipe.
 - **Exports:** presets on the left; history table with status, path, "Show in folder", "Export again".
-- **Settings:** Audio (device, buffer size, test tone), Projects, Providers (key entry, status, what is sent), Appearance (UI scale), Shortcuts, About and licences.
+- **Settings:** Audio (device, buffer size, test tone), Projects, Appearance (UI scale), Shortcuts, About and licences.
 
 ## Interaction
 

@@ -106,13 +106,6 @@ export function SoundStudio() {
   return (
     <div className="flex flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <fieldset className="flex gap-1">
-          <legend className="sr-only">Generation mode</legend>
-          <Button aria-pressed="true">Procedural</Button>
-          <Button disabled title="AI generation arrives in Milestone 4">
-            AI
-          </Button>
-        </fieldset>
         <label className="flex items-center gap-2">
           Category
           <select

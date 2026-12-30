@@ -18,11 +18,11 @@ MyGame.adproj/
 
 Stored paths are relative with `/` separators. Source files are named by asset ID, written once and never modified. Arrangements live in the database, not a separate folder.
 
-App-level data follows XDG: settings and recent projects in the config directory, logs in the state directory, keys in the secret service.
+App-level data follows XDG: settings and recent projects in the config directory, logs in the state directory.
 
 ## Schema
 
-The schema arrives by migration as features need it. Migration 1 (Milestone 1) creates `setting (key, value)`; migration 2 (Milestone 3) adds the source, generation, asset, tag, collection and export tables. Migration 3 (Milestone 5) adds `song (id = 1, json)`: the project's one arrangement with its patterns, stored as a single versionless JSON document that new fields default into. It is validated on every save. The separate `arrangement`, `track` and `clip` tables below were the earlier design and are **not** created; they would be worth it only for several arrangements per project or queries across clips.
+The `ai` values and provider columns below exist in released migrations and are unused: AI generation was dropped (D8). The schema arrives by migration as features need it. Migration 1 (Milestone 1) creates `setting (key, value)`; migration 2 (Milestone 3) adds the source, generation, asset, tag, collection and export tables. Migration 3 (Milestone 5) adds `song (id = 1, json)`: the project's one arrangement with its patterns, stored as a single versionless JSON document that new fields default into. It is validated on every save. The separate `arrangement`, `track` and `clip` tables below were the earlier design and are **not** created; they would be worth it only for several arrangements per project or queries across clips.
 
 IDs are UUIDv7 text; times are UTC ISO-8601.
 
@@ -119,4 +119,4 @@ Schema version is `PRAGMA user_version`. Indexes are added on foreign keys and s
 
 ## Portability
 
-Copying the whole directory moves the project. Keys and provider configuration are never inside it.
+Copying the whole directory moves the project. 

@@ -53,7 +53,6 @@ pub enum AssetKind {
 pub enum Origin {
     Import,
     Procedural,
-    Ai,
 }
 
 /// The parts of an asset the user may change directly.

@@ -85,9 +85,6 @@ export function Settings() {
       <Section title="Audio">
         <AudioSettings />
       </Section>
-      <Section title="AI providers">
-        <p className="text-text-muted">Providers arrive in Milestone 4.</p>
-      </Section>
       <Section title="About">
         <p>
           AudioDerg <span className="font-mono">{app.version}</span>, MIT licence.

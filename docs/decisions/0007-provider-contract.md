@@ -1,6 +1,6 @@
 # ADR-0007: Capability-declaring providers, local models out of process
 
-Status: Proposed. Separately, Stable Audio 3 was chosen as the first provider to trial (D3, 2026-12-30).
+Status: Withdrawn on 2026-12-30. AI generation was dropped (D8) before any of this was built. The text below is kept as a record.
 
 **Decision.** One async Rust trait with declared capabilities. Local models run in a user-installed companion service on loopback, not inside the app.
 

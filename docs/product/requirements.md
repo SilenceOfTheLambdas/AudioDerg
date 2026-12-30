@@ -34,26 +34,25 @@ Independent game developers need sound effects and music but often lack audio pr
 | ID   | Area      | Requirement                                                                                            |
 | ---- | --------- | ------------------------------------------------------------------------------------------------------ |
 | PR-1 | Projects  | Create, open, save, recent list, relative paths, versioned schema, missing-file recovery.              |
-| PR-2 | Sound FX  | Procedural and AI modes; six categories; presets; seeded variations; compare, edit, save.              |
+| PR-2 | Sound FX  | Six categories; presets; seeded variations; compare, edit, save.              |
 | PR-3 | Music     | Procedural loops; synth and drum patterns; multitrack arrangement; clip editing; mix; loop region; export.                      |
 | PR-4 | Editor    | Waveform, zoom, selection, trim, split, gain, fades, reverse, peak normalise, loop points, undo/redo.  |
 | PR-5 | Library   | Import, preview, categories, collections, tags, search, favourites, rename, history, metadata.         |
 | PR-6 | Export    | WAV, OGG Vorbis, FLAC; rate, depth, channels, naming, normalisation, presets.                          |
-| PR-7 | Providers | Capability-declaring contract, secure credentials, cancellable jobs, provenance, one real integration. |
 
 ## Non-functional requirements
 
 | ID   | Requirement                                     | Proposed target (to be measured)                                     |
 | ---- | ----------------------------------------------- | -------------------------------------------------------------------- |
 | NR-1 | Launch to usable window                         | < 3 s cold                                                           |
-| NR-2 | Memory with a typical project, app plus webview | < 500 MB, excluding local AI model                                   |
+| NR-2 | Memory with a typical project, app plus webview | < 500 MB                                   |
 | NR-3 | Transport response                              | audible within 50 ms of the key press                                |
 | NR-4 | Playback stability                              | zero dropouts in 10 min of 8-track playback                          |
 | NR-5 | Generation                                      | 8 variations of 2 s in < 1 s                                         |
 | NR-6 | UI responsiveness                               | no main-thread stall > 100 ms during render, import or export        |
 | NR-7 | Window sizes                                    | usable at 1280 × 720; optimised for 1920 × 1080                      |
 | NR-8 | Accessibility                                   | full keyboard operation; visible focus; WCAG AA text contrast        |
-| NR-9 | Privacy                                         | no telemetry; no network traffic without an explicit provider action |
+| NR-9 | Privacy                                         | no telemetry; no network traffic |
 
 ## Success criteria
 

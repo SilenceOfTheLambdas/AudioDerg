@@ -1,6 +1,6 @@
 # Testing and acceptance strategy
 
-Status: unit, persistence, golden, real-time safety, UI, layout and native tests exist; codec, provider and Godot layers arrive with their features. Criteria and evidence are listed in the [MVP specification](../product/mvp-specification.md#acceptance-criteria).
+Status: unit, persistence, golden, real-time safety, UI, layout and native tests exist; codec and Godot layers arrive with their features. Criteria and evidence are listed in the [MVP specification](../product/mvp-specification.md#acceptance-criteria).
 
 ## Layers
 
@@ -13,7 +13,6 @@ Status: unit, persistence, golden, real-time safety, UI, layout and native tests
 | Parity             | playback pull equals offline export                                                               | cargo test                              |
 | Persistence        | save/reopen, migrations from fixtures of every released schema, interrupted writes, missing files | temp directories                        |
 | Codec              | encode → decode: rate, channels, frames, error bounds (exact for PCM/FLAC, tolerance for Vorbis)  | cargo test                              |
-| Jobs and providers | cancel, timeout, bad payload, auth and quota errors                                               | mock HTTP server                        |
 | UI                 | components, keyboard, text-input shortcut safety, contrast                                        | Vitest, Playwright with mocked IPC, axe |
 | Visual             | 1280 × 720 and 1920 × 1080 screenshots                                                            | Playwright, reviewed by a person        |
 | Native E2E         | create → generate → save → export → reopen; compose → arrange → mix down → reopen                                                        | WebdriverIO                             |
@@ -31,4 +30,4 @@ On the development machine, release build, with a recorded baseline of free memo
 
 ## Rule
 
-A criterion is marked done only with linked evidence. Mock-provider results never satisfy AC-9. Anything not run is reported as not run.
+A criterion is marked done only with linked evidence. Anything not run is reported as not run.
