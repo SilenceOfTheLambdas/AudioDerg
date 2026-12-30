@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { after, test } from "node:test";
+import { after, afterEach, test } from "node:test";
 import { remote } from "webdriverio";
 import { checkInGodot } from "../godot/check.mjs";
 
@@ -33,7 +33,13 @@ async function launch() {
     env: { ...process.env, AUDIODERG_CONFIG_DIR: config, TAURI_WEBDRIVER_PORT: String(port) },
     stdio: ["ignore", "inherit", "inherit"],
   });
-  running.add(app);
+  const exited = new Promise((resolve) => app.once("close", resolve));
+  const quit = async () => {
+    if (app.exitCode === null && app.signalCode === null) app.kill();
+    await exited;
+    running.delete(quit);
+  };
+  running.add(quit);
   const deadline = Date.now() + 30_000;
   for (;;) {
     if (app.exitCode !== null) throw new Error(`the app exited with ${app.exitCode}`);
@@ -46,13 +52,14 @@ async function launch() {
   }
   const browser = await remote({ hostname: "127.0.0.1", port, capabilities: {}, logLevel: "error" });
   await browser.$('nav[aria-label="Workspaces"]').waitForExist({ timeout: 15_000 });
-  const quit = () =>
-    new Promise((resolve) => {
-      running.delete(app);
-      app.once("exit", resolve);
-      app.kill();
-    });
   return { browser, quit };
+}
+
+async function assertNoAlerts(browser) {
+  const alerts = await browser.execute(() =>
+    Array.from(document.querySelectorAll('[role="alert"]'), (el) => el.textContent),
+  );
+  assert.deepEqual(alerts, []);
 }
 
 const button = (browser, text) => browser.$(`//button[normalize-space(.)="${text}"]`);
@@ -66,8 +73,12 @@ const field = async (browser, text) => {
   return browser.$(`[id="${id}"]`);
 };
 
+// A failed test must release the shared project lock before the next launch.
+afterEach(async () => {
+  await Promise.all([...running].map((quit) => quit()));
+});
+
 after(() => {
-  for (const app of running) app.kill();
   console.log(`test data left in ${work}`);
 });
 
@@ -177,7 +188,7 @@ test("generate, play, pause and loop on the real audio stack", {
   console.log(`an edit was rendered within ${Date.now() - changed} ms (debug build)`);
   await new Promise((r) => setTimeout(r, 1500)); // longer than the sound
   assert.ok(await label(browser, "Pause").isExisting(), "still going round after the edit");
-  assert.equal(await browser.$('[role="alert"]').isExisting(), false);
+  await assertNoAlerts(browser);
   await browser.saveScreenshot(join(shots, "graph-echo.png"));
   await label(browser, "Undo").click();
   await until(async () => (await nodes()) === count);
@@ -201,6 +212,12 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
 
   await workspace("Sound FX Studio");
   await label(browser, "Output").waitForExist();
+  // Muting the volume still opens a device on each graph edit.
+  if (process.env.AUDIODERG_NO_AUDIO) {
+    const autoPlay = button(browser, "Auto-play");
+    if ((await autoPlay.getAttribute("aria-pressed")) === "true") await autoPlay.click();
+    await until(async () => (await autoPlay.getAttribute("aria-pressed")) === "false");
+  }
   await addModule(browser, "Room").click();
   await browser.waitUntil(async () => (await browser.$$('[aria-label="Room"] rect')).length > 0);
   await button(browser, "Save").waitForEnabled();
@@ -255,7 +272,7 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
     .up()
     .perform();
   await until(async () => (await wires()) === joined + 1);
-  assert.equal(await browser.$('[role="alert"]').isExisting(), false);
+  await assertNoAlerts(browser);
   await browser.saveScreenshot(join(shots, "graph-sample.png"));
   await workspace("Asset Library");
   await until(async () => (await count(rows)) === 2);
@@ -480,7 +497,7 @@ test("shape a soundscape, keep it and send it to the arrangement", { timeout: 18
     await label(browser, "Stop").click();
   }
   const shaped = await described();
-  assert.equal(await browser.$('[role="alert"]').isExisting(), false);
+  await assertNoAlerts(browser);
 
   await label(browser, "Name in the library").setValue("Native bed");
   await button(browser, "Save to library").click();
@@ -489,7 +506,7 @@ test("shape a soundscape, keep it and send it to the arrangement", { timeout: 18
   await button(browser, "Send to Music").click();
   await label(browser, "Track Chords").waitForExist({ timeout: 30_000 });
   assert.ok((await count('fieldset[aria-label^="Track "]')) > 6, "each layer is a track");
-  assert.equal(await browser.$('[role="alert"]').isExisting(), false);
+  await assertNoAlerts(browser);
   await browser.saveScreenshot(join(shots, "synth-tracks.png"));
 
   await workspace("Asset Library");
