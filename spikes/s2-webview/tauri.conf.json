@@ -1,0 +1,12 @@
+{
+  "productName": "audioderg-s2",
+  "identifier": "dev.audioderg.spike",
+  "version": "0.0.0",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "AudioDerg spike: timeline and IPC", "width": 1920, "height": 1080 }],
+    "security": { "csp": null }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+}

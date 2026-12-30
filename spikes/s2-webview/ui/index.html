@@ -1,0 +1,168 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  html,body { margin:0; height:100%; background:#101318; overflow:hidden; font:13px sans-serif; color:#E8EDF4 }
+  canvas { display:block; width:100vw; height:100vh }
+</style>
+<canvas id="c"></canvas>
+<script id="early-trap">
+const tell = (line) => window.__TAURI_INTERNALS__.invoke('report', { line });
+addEventListener('error', (e) => tell(`script error: ${e.message} line ${e.lineno}:${e.colno}`));
+addEventListener('unhandledrejection', (e) => tell(`rejected: ${e.reason}`));
+tell(`early: global api ${typeof window.__TAURI__}`);
+</script>
+<script>
+const { invoke, Channel } = window.__TAURI__.core;
+const report = (line) => invoke('report', { line });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const stats = (a) => {
+  const s = [...a].sort((x, y) => x - y);
+  const q = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
+  return `median ${q(0.5).toFixed(1)} p95 ${q(0.95).toFixed(1)} p99 ${q(0.99).toFixed(1)} max ${s.at(-1).toFixed(1)} ms (n=${s.length})`;
+};
+
+// ---- timeline: 16 tracks, 200 clips, min/max peak pyramid ----
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d', { alpha: false });
+const base = new Float32Array(2 * 65536);
+for (let i = 0; i < 65536; i++) {
+  const env = 0.3 + 0.7 * Math.abs(Math.sin(i / 900));
+  base[2 * i] = -env * Math.random();
+  base[2 * i + 1] = env * Math.random();
+}
+const levels = [base];
+while (levels.at(-1).length > 512) {
+  const prev = levels.at(-1), next = new Float32Array(prev.length / 2);
+  for (let i = 0; i < next.length / 2; i++) {
+    next[2 * i] = Math.min(prev[4 * i], prev[4 * i + 2]);
+    next[2 * i + 1] = Math.max(prev[4 * i + 1], prev[4 * i + 3]);
+  }
+  levels.push(next);
+}
+const TRACKS = 16, LENGTH = 300; // seconds
+const clips = Array.from({ length: 200 }, (_, i) => ({
+  track: i % TRACKS, start: Math.floor(i / TRACKS) * (LENGTH / 13) + (i % 5), dur: LENGTH / 13 - 6,
+}));
+
+function draw(scroll, pxPerSec, playhead) {
+  const w = canvas.width, h = canvas.height, row = h / TRACKS;
+  ctx.fillStyle = '#101318'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#343E4C';
+  for (let t = Math.floor(scroll / 2) * 2; (t - scroll) * pxPerSec < w; t += 2) ctx.fillRect((t - scroll) * pxPerSec, 0, 1, h);
+  let drawn = 0;
+  for (const c of clips) {
+    const x0 = (c.start - scroll) * pxPerSec, cw = c.dur * pxPerSec;
+    if (x0 + cw < 0 || x0 > w) continue;
+    drawn++;
+    const y = c.track * row, mid = y + row / 2;
+    ctx.fillStyle = '#242B35'; ctx.fillRect(x0, y + 1, cw, row - 2);
+    // Coarsest level that still has at least one bucket per pixel.
+    let l = 0;
+    while (l + 1 < levels.length && levels[l + 1].length / 2 >= cw) l++;
+    const data = levels[l], n = data.length / 2;
+    ctx.beginPath();
+    for (let px = Math.max(0, Math.floor(x0)); px < Math.min(w, x0 + cw); px++) {
+      const a = Math.max(0, Math.floor(((px - x0) / cw) * n));
+      const b = Math.min(n, Math.max(a + 1, Math.floor(((px + 1 - x0) / cw) * n)));
+      let lo = 0, hi = 0;
+      for (let k = a; k < b; k++) { if (data[2 * k] < lo) lo = data[2 * k]; if (data[2 * k + 1] > hi) hi = data[2 * k + 1]; }
+      ctx.rect(px, mid - hi * (row / 2 - 3), 1, Math.max(1, (hi - lo) * (row / 2 - 3)));
+    }
+    ctx.fillStyle = '#A78BFA'; ctx.fill();
+  }
+  ctx.fillStyle = '#E8EDF4'; ctx.fillRect((playhead - scroll) * pxPerSec, 0, 2, h);
+  return drawn;
+}
+
+function animate(name, ms, view) {
+  return new Promise((resolve) => {
+    const gaps = [], work = [];
+    let start, last, most = 0;
+    function frame(now) {
+      start ??= now;
+      if (last !== undefined) gaps.push(now - last);
+      last = now;
+      const t = (now - start) / 1000, { scroll, zoom } = view(t);
+      const t0 = performance.now();
+      most = Math.max(most, draw(scroll, zoom * devicePixelRatio, scroll + 3));
+      work.push(performance.now() - t0);
+      if (now - start < ms) requestAnimationFrame(frame);
+      else {
+        const fps = (1000 * gaps.length) / gaps.reduce((a, b) => a + b, 0);
+        report(`${name}: ${fps.toFixed(1)} fps, up to ${most} clips drawn; frame gap ${stats(gaps)}; draw call ${stats(work)}`).then(resolve);
+      }
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+async function measureIpc() {
+  for (const bytes of [64 * 1024, 1024 * 1024, 16 * 1024 * 1024]) {
+    for (const cmd of ['peaks_raw', 'peaks_json']) {
+      if (cmd === 'peaks_json' && bytes > 1024 * 1024) continue;
+      const times = [];
+      let got;
+      for (let i = 0; i < 20; i++) {
+        const t0 = performance.now();
+        got = await invoke(cmd, { bytes });
+        times.push(performance.now() - t0);
+      }
+      report(`${cmd} ${bytes / 1024} KiB as ${got.constructor.name}: ${stats(times)}`);
+    }
+  }
+  const chunks = 256, size = 64 * 1024;
+  await new Promise((resolve) => {
+    const channel = new Channel();
+    let n = 0, total = 0, t0 = performance.now();
+    channel.onmessage = (m) => {
+      total += m.byteLength ?? 0;
+      if (++n === chunks) {
+        const s = (performance.now() - t0) / 1000;
+        report(`channel stream: ${total / 1048576} MiB in ${(s * 1000).toFixed(0)} ms`).then(resolve);
+      }
+    };
+    invoke('stream', { channel, chunks, bytes: size });
+  });
+}
+
+function playheadTicks(count) {
+  return new Promise((resolve) => {
+    const channel = new Channel(), gaps = [];
+    let last, expected = 0, ordered = true;
+    channel.onmessage = (i) => {
+      const now = performance.now();
+      ordered &&= i === expected++;
+      if (last !== undefined) gaps.push(now - last);
+      last = now;
+      if (expected === count) report(`30 Hz channel while animating: ordered=${ordered}; gap ${stats(gaps)}`).then(resolve);
+    };
+    invoke('ticks', { channel, count, intervalMs: 33 });
+  });
+}
+
+addEventListener('error', (e) => report(`script error: ${e.message} line ${e.lineno}`));
+(async () => {
+  await report(`script running, visibility ${document.visibilityState}, ${innerWidth}x${innerHeight}`);
+  let n = 0;
+  const count = () => { n++; if (n < 1000) requestAnimationFrame(count); };
+  requestAnimationFrame(count);
+  await sleep(2000);
+  await report(`animation frames in first 2 s: ${n}`);
+  if (n === 0) return invoke('done');
+  await new Promise((r) => requestAnimationFrame(r));
+  await report(`first frame ${performance.now().toFixed(0)} ms after page start`);
+  await sleep(1500);
+  canvas.width = Math.round(innerWidth * devicePixelRatio);
+  canvas.height = Math.round(innerHeight * devicePixelRatio);
+  await report(`canvas ${canvas.width}x${canvas.height}, devicePixelRatio ${devicePixelRatio}, visibility ${document.visibilityState}`);
+  await animate('scroll, all clips visible', 5000, (t) => ({ scroll: t * 2, zoom: canvas.width / devicePixelRatio / LENGTH }));
+  const ticks = playheadTicks(150);
+  await animate('scroll, 30 px/s zoom', 5000, (t) => ({ scroll: t * 20, zoom: 30 }));
+  await ticks;
+  await animate('continuous zoom', 5000, (t) => ({ scroll: 10, zoom: 6 * Math.pow(2, 2.5 * (1 + Math.sin(t * 2))) }));
+  draw(0, 12 * devicePixelRatio, 20);
+  await invoke('save_png', { base64: canvas.toDataURL('image/png').split(',')[1] });
+  await measureIpc();
+  await invoke('done');
+})().catch((e) => report(`ERROR ${e}`).then(() => invoke('done')));
+</script>

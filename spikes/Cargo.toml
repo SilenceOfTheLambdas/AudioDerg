@@ -1,0 +1,6 @@
+[workspace]
+resolver = "3"
+members = ["s2-webview", "s1-playback", "s4-determinism", "s5-codecs", "s6-keyring"]
+
+[profile.release]
+debug = false

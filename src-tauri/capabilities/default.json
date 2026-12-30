@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The UI may only call AudioDerg's own commands. It has no filesystem, shell, dialog or HTTP permission.",
+  "windows": ["main"],
+  "permissions": []
+}

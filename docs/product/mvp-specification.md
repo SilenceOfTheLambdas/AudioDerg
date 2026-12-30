@@ -1,0 +1,89 @@
+# MVP specification
+
+Status: proposed. Requirements come from the brief; the specific limits and behaviours below are proposals.
+
+## Projects
+
+- A project is a directory ([storage](../architecture/storage.md)). Create asks for name and parent folder.
+- Changes persist continuously to the database. "Save" (Ctrl+S) checkpoints and confirms; there is no unsaved-document state to lose.
+- Recent projects: last 10, stored in app config. Missing ones are shown disabled with "Locate…" and "Remove".
+- Missing audio files are flagged per asset with "Relink" (matched by content hash) and never deleted automatically.
+- A second instance opening the same project is refused with a lock message.
+
+## Sound FX Studio
+
+- Categories: Sci-fi, Mechanical, Impacts, Environment, Interface, Explosions. At least 4 presets each.
+- Basic controls: duration (0.05–30 s), pitch (±24 semitones), intensity, texture, randomness (all 0–100), variations (1–16), seed (shown, editable, lockable).
+- Advanced controls: per-layer oscillator/noise, envelopes, pitch envelope, filter, gain, pan, distortion, mix.
+- Variations appear as a list with mini waveforms. Keys 1–9 audition; A/B compares two.
+- Results are temporary until saved. Saving stores the rendered audio and the full recipe.
+- "Edit" opens a saved result in the Audio Editor; "Vary again" reloads its recipe.
+- AI mode shows only controls the selected provider declares. With no provider it shows an explanation and a link to Settings.
+
+## Music Studio
+
+- Procedural loop: mood (6 options), key and scale, tempo 60–180 BPM, time signature 4/4 or 3/4, length 2–16 bars, seed.
+- Output is separate parts (drums, bass, harmony, melody) placed on four tracks.
+- Up to 16 tracks (at least 4 required). Rename and colour tracks.
+- Clips: move, duplicate, trim both edges, split at playhead, delete; snap to bar/beat or off.
+- Clips on one track may not overlap.
+- Track gain (−60 to +6 dB), pan, mute, solo; master gain and peak meter with clip indicator.
+- Loop region by dragging the ruler; scrubbing by dragging the playhead.
+- Export the whole arrangement or the loop region. Loop-region export can wrap the reverb-free release tail to the start for seamless looping.
+- AI music appears only if the approved provider supports it.
+
+## Audio Editor
+
+- Zoom from whole file to sample level; scroll; select.
+- Operations: trim, split (into two assets referencing one source), gain (−60 to +24 dB), fade in/out (linear or equal power), reverse, peak normalise (target dBFS), loop points.
+- Operations are listed in the inspector and can be changed or removed.
+- Undo/redo covers all edits in the editor and arrangement, for the current session.
+
+## Asset Library
+
+- Import WAV, FLAC, OGG Vorbis, MP3 (file picker or drag and drop). Files are copied into the project.
+- Limits: ≤ 2 channels, ≤ 30 min, ≤ 500 MB. Anything else is rejected with the reason.
+- Grid or list with waveform preview, audition, type, category, tags, favourite, duration, rate, channels, origin, licence.
+- Search by name and tag; filter by category, collection, origin, favourite.
+- Delete moves to a project trash folder.
+
+## Export
+
+| Format     | Sample rates            | Depth / quality              | Channels     |
+| ---------- | ----------------------- | ---------------------------- | ------------ |
+| WAV        | 22.05, 44.1, 48, 96 kHz | 16, 24-bit PCM; 32-bit float | mono, stereo |
+| FLAC       | 22.05, 44.1, 48, 96 kHz | 16, 24-bit                   | mono, stereo |
+| OGG Vorbis | 22.05, 44.1, 48 kHz     | quality slider               | mono, stereo |
+
+- Naming template: `{project}_{asset}_{variation}`; unsafe characters replaced.
+- Existing files are never overwritten silently: default appends a number; "Replace" needs confirmation.
+- Optional peak normalisation. TPDF dither when reducing to 16-bit.
+- Writes go to a temporary file, are re-opened and checked (format, frames, channels), then renamed.
+- Presets: "Godot SFX" (WAV 16-bit 48 kHz mono), "Godot music loop" (OGG stereo), "Archive" (FLAC 24-bit).
+- WAV files use plain PCM or float headers, and loop points are written as a `smpl` chunk, which Godot reads. For OGG the export dialog states the loop offset to enter in Godot.
+
+## AI generation
+
+One approved, genuine provider. Jobs run in the background with honest status; failures show the provider's reason and allow retry. See [providers](../architecture/providers.md).
+
+## Acceptance criteria
+
+| ID    | Criterion                                        | Evidence                             | Milestone |
+| ----- | ------------------------------------------------ | ------------------------------------ | --------- |
+| AC-1  | Installs and launches on Fedora KDE              | RPM on a clean user/VM               | M6        |
+| AC-2  | Create, save, reopen a project                   | automated + native E2E               | M1        |
+| AC-3  | Generates audio offline                          | test with network disabled           | M2        |
+| AC-4  | Seeded results reproduce                         | golden hashes                        | M2        |
+| AC-5  | Multiple variations generate and audition        | E2E + listening check                | M3        |
+| AC-6  | Imports external audio                           | fixtures per format                  | M3        |
+| AC-7  | Non-destructive editing                          | source hash unchanged                | M3        |
+| AC-8  | Assets saved and findable                        | integration tests                    | M3        |
+| AC-9  | Generates via a real AI provider                 | live manual run, recorded            | M4        |
+| AC-10 | Creates an original procedural loop              | determinism test + listening         | M5        |
+| AC-11 | Arranges clips on ≥ 4 tracks                     | E2E                                  | M5        |
+| AC-12 | Volume, pan, mute, solo                          | mix tests on rendered output         | M5        |
+| AC-13 | Loop regions audition                            | sample-accurate test + listening     | M5        |
+| AC-14 | Valid, playable WAV, OGG, FLAC                   | decode check + playback              | M3, M5    |
+| AC-15 | Plays in Godot (WAV, OGG)                        | headless import script + manual play | M3        |
+| AC-16 | Recovers from missing files and provider failure | fault-injection tests                | M3, M4    |
+| AC-17 | Memory and responsiveness measured               | report against NR targets            | M6        |

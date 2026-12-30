@@ -1,0 +1,132 @@
+//! The whole surface the UI can reach. Every command is `async` so that file and
+//! database work stays off the UI thread.
+
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
+
+use ad_core::{AppError, AppSettings, AppState, ErrorCode, Result};
+use ad_project::{AppStore, Project};
+use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
+
+pub struct Session {
+    pub store: AppStore,
+    pub project: Mutex<Option<Project>>,
+    pub default_folder: String,
+}
+
+impl Session {
+    fn project(&self) -> MutexGuard<'_, Option<Project>> {
+        // A panic elsewhere must not make the project unusable.
+        self.project.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn state(&self) -> Result<AppState> {
+        let project = self.project().as_ref().map(Project::info).transpose()?;
+        let mut settings = self.store.settings();
+        if settings.project_folder.is_empty() {
+            settings.project_folder.clone_from(&self.default_folder);
+        }
+        Ok(AppState {
+            version: env!("CARGO_PKG_VERSION").into(),
+            project,
+            recents: self.store.recents(),
+            settings,
+        })
+    }
+
+    /// Make `project` the open one and put it at the top of the recent list.
+    fn adopt(&self, project: Project) -> Result<AppState> {
+        let info = project.info()?;
+        *self.project() = Some(project);
+        self.store.remember(&info.name, &info.path)?;
+        self.state()
+    }
+
+    /// Best effort at start-up: a project that will not open stays in the
+    /// recent list, where opening it shows the reason.
+    pub fn reopen_last(&self) {
+        if !self.store.settings().reopen_last_project {
+            return;
+        }
+        if let Some(last) = self.store.recents().first().filter(|r| !r.missing)
+            && let Ok(project) = Project::open(Path::new(&last.path))
+        {
+            *self.project() = Some(project);
+        }
+    }
+
+    fn with_project<T>(&self, action: impl FnOnce(&mut Project) -> Result<T>) -> Result<T> {
+        match self.project().as_mut() {
+            Some(project) => action(project),
+            None => Err(AppError::new(ErrorCode::NoProject, "No project is open.")),
+        }
+    }
+}
+
+#[tauri::command(async)]
+pub fn app_state(session: State<'_, Session>) -> Result<AppState> {
+    session.state()
+}
+
+#[tauri::command(async)]
+pub fn create_project(
+    session: State<'_, Session>,
+    parent: String,
+    name: String,
+) -> Result<AppState> {
+    let project = Project::create(Path::new(parent.trim()), &name)?;
+    session.adopt(project)
+}
+
+#[tauri::command(async)]
+pub fn open_project(session: State<'_, Session>, path: String) -> Result<AppState> {
+    let path = Path::new(path.trim());
+    // Opening the project that is already open would trip over our own lock.
+    if session.project().as_ref().is_some_and(|p| p.path() == path) {
+        return session.state();
+    }
+    let project = Project::open(path)?;
+    session.adopt(project)
+}
+
+#[tauri::command(async)]
+pub fn close_project(session: State<'_, Session>) -> Result<AppState> {
+    if let Some(project) = session.project().take() {
+        project.checkpoint()?;
+    }
+    session.state()
+}
+
+#[tauri::command(async)]
+pub fn save_project(session: State<'_, Session>) -> Result<()> {
+    session.with_project(|p| p.checkpoint())
+}
+
+#[tauri::command(async)]
+pub fn set_description(session: State<'_, Session>, description: String) -> Result<AppState> {
+    session.with_project(|p| p.set_description(&description))?;
+    session.state()
+}
+
+#[tauri::command(async)]
+pub fn forget_recent(session: State<'_, Session>, path: String) -> Result<AppState> {
+    session.store.forget(&path)?;
+    session.state()
+}
+
+#[tauri::command(async)]
+pub fn update_settings(session: State<'_, Session>, settings: AppSettings) -> Result<AppState> {
+    session.store.save_settings(settings)?;
+    session.state()
+}
+
+/// The dialog runs here so the UI needs no dialog or filesystem permission.
+#[tauri::command(async)]
+pub fn pick_folder(app: AppHandle) -> Option<String> {
+    app.dialog()
+        .file()
+        .blocking_pick_folder()
+        .and_then(|f| f.into_path().ok())
+        .map(|p| p.to_string_lossy().into_owned())
+}

@@ -1,0 +1,22 @@
+[package]
+name = "ad-project"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ad-core = { version = "0.1.0", path = "../ad-core" }
+rusqlite = { version = "0.43", features = ["bundled", "backup"] }
+rusqlite_migration = "2.9.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+uuid = { version = "1.30.0", features = ["v7"] }
+
+[dev-dependencies]
+rusqlite = { version = "0.43", features = ["bundled"] }
+tempfile = "3.27.0"

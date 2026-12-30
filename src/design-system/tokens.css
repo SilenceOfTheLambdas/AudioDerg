@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+/* The only place colours and fonts are defined. */
+@theme {
+  --color-*: initial;
+  --color-bg: #101318;
+  --color-panel: #191e26;
+  --color-elevated: #242b35;
+  --color-border: #343e4c;
+  --color-control-border: #66758c;
+  --color-text: #e8edf4;
+  --color-text-muted: #9aa6b8;
+  --color-accent-sfx: #2dd4bf;
+  --color-accent-music: #a78bfa;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* The root size is the UI scale; everything in rem follows it. */
+html {
+  font-size: 16px;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent-sfx);
+  outline-offset: 1px;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}

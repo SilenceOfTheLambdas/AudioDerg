@@ -1,0 +1,10 @@
+[package]
+name = "s5-codecs"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+flacenc = "0.5.1"
+symphonia = "0.6"
+vorbis_rs = "0.5.6"

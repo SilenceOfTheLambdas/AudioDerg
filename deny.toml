@@ -1,0 +1,15 @@
+# `cargo deny check`: licences, advisories and sources for the Rust dependencies.
+[graph]
+targets = ["x86_64-unknown-linux-gnu"]
+features = []
+
+[licenses]
+# MPL-2.0 is file-level copyleft; acceptable (docs/project/licensing.md).
+allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "MPL-2.0"]
+
+[licenses.private]
+ignore = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

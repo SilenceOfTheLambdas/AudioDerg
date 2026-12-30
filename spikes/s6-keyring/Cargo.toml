@@ -1,0 +1,8 @@
+[package]
+name = "s6-keyring"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+keyring = "4"

@@ -1,0 +1,11 @@
+[package]
+name = "s4-determinism"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+libm = "0.2.16"
+rand_chacha = "0.10.1"
+rand_core = "0.10.1"
+sha2 = "0.11.3"

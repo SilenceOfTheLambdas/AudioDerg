@@ -1,0 +1,27 @@
+[package]
+name = "audioderg"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ad-core = { version = "0.1.0", path = "../crates/ad-core" }
+ad-project = { version = "0.1.0", path = "../crates/ad-project" }
+serde = { version = "1.0.230", features = ["derive"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-wdio-webdriver = { version = "2.0.0", optional = true }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+# Set by `tauri build`; without it the window loads the Vite dev server.
+custom-protocol = ["tauri/custom-protocol"]
+# Test builds only: a WebDriver server that can drive the whole app.
+e2e = ["custom-protocol", "dep:tauri-plugin-wdio-webdriver"]

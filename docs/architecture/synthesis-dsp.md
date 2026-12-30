@@ -1,0 +1,91 @@
+# Synthesis and DSP architecture
+
+Status: proposed.
+
+## Recipe
+
+A sound is fully described by serialisable data:
+
+```rust
+struct Recipe {
+    engine_version: u32,
+    preset: PresetRef,          // id + version, for display only
+    seed: u64,
+    duration_frames: u32,
+    sample_rate: u32,
+    macros: Macros,             // pitch, intensity, texture, randomness
+    layers: Vec<Layer>,         // at most 8, fully resolved
+    master: MasterChain,
+}
+```
+
+The recipe stores resolved layer values, so editing a preset later never changes saved sounds.
+
+## Signal path
+
+```text
+per layer:  source → pitch env / LFO → filter → amp ADSR → drive → gain/pan
+master:     sum → distortion → DC blocker → gain → peak guard
+```
+
+| Primitive   | Method                                                                            |
+| ----------- | --------------------------------------------------------------------------------- |
+| Sine        | phase accumulator, `libm` sine                                                    |
+| Square, saw | PolyBLEP anti-aliasing                                                            |
+| Triangle    | PolyBLAMP or integrated square                                                    |
+| Noise       | white, pink, brown from the seeded PRNG                                           |
+| Envelopes   | ADSR; multi-point pitch and filter envelopes                                      |
+| Filter      | state-variable (low, high, band), stable under modulation                         |
+| Distortion  | soft clip (tanh), hard clip, bit/rate reduction; 2× oversampling for the clippers |
+| Peak guard  | scale down if peak exceeds −0.3 dBFS, and report it                               |
+
+Parameters are clamped on input. Any non-finite sample fails the render with an error instead of reaching output.
+
+## Macro controls
+
+Each preset declares how the four macros move its underlying parameters (target, range, curve) and how far randomness may jitter each one. This keeps "intensity" meaningful per category without special code.
+
+## Categories
+
+| Category    | Typical construction                                                 |
+| ----------- | -------------------------------------------------------------------- |
+| Sci-fi      | swept oscillators, FM-style pitch LFO, resonant filter               |
+| Mechanical  | pulse trains of filtered noise clicks, metallic partials             |
+| Impacts     | noise burst + low sine thump with fast pitch drop                    |
+| Environment | long filtered noise with slow random modulation (wind, rain, hum)    |
+| Interface   | short tonal blips and clicks                                         |
+| Explosions  | brown noise, falling low-pass, distortion, sub layer, delayed debris |
+
+## Determinism
+
+- PRNG: ChaCha8, never an unspecified default generator.
+- Seed derivation: a documented hash of `(seed, variation_index, layer_index, stream)`, so adding a layer does not change the others.
+- Transcendental functions come from `libm`; no fast-math; each variation renders single-threaded (variations may run in parallel).
+- Sample rate is part of the recipe.
+
+**Guarantee:** same recipe and `engine_version` produce identical samples on the same platform. Cross-platform identity is a goal to be tested when other platforms arrive.
+
+`engine_version` increments whenever output changes. Old engines are not retained: the rendered file is stored as the asset, so saved sounds never change, and the UI says when regenerating would differ.
+
+## Music generator
+
+Rule-based and seeded, using the same primitives.
+
+1. Mood selects scale bias, tempo range, drum density and instrument patches.
+2. A chord progression is chosen by weighted transitions over scale degrees.
+3. Bass follows chord roots on a rhythmic pattern; drums from generated step patterns; melody by constrained random walk on chord and scale tones with motif repetition.
+4. Each part renders to its own buffer of exactly `bars` length; release tails wrap to the start so the loop is seamless.
+
+No transcriptions of existing works are encoded. Rule-based output can coincidentally resemble existing music; the docs say so and make no uniqueness guarantee.
+
+## Edit rendering
+
+Non-destructive operations apply in list order to the decoded source:
+
+`Trim{start,end}` · `Gain{db}` · `FadeIn{len,curve}` · `FadeOut{len,curve}` · `Reverse` · `NormalizePeak{target_dbfs}`
+
+Loop points are metadata, not an operation. Split creates two assets that share a source with complementary trims. Rendered results are cached by `hash(source, ops, engine_version)` and are disposable.
+
+## Export conversion
+
+Render at 48 kHz float → resample (rubato) → channel convert (mono = mean of L and R) → optional normalise → dither → encode. Resampling uses a fixed configuration so exports are repeatable.

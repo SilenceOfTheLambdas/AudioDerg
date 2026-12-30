@@ -1,0 +1,9 @@
+[package]
+name = "s1-playback"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+cpal = { version = "0.18.2", features = ["pipewire", "pulseaudio", "realtime-dbus"] }
+rtrb = "0.4.1"

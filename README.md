@@ -1,0 +1,50 @@
+# AudioDerg
+
+A local-first desktop workstation for making game audio: procedural sound effects and music, optional AI generation, non-destructive editing and game-ready export.
+
+**Status: early development.** Today you can create, open and save projects. It cannot make or play sound yet; see the [roadmap](docs/roadmap/roadmap.md).
+
+## Set up (Fedora)
+
+```bash
+sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file \
+  libappindicator-gtk3-devel librsvg2-devel libxdo-devel \
+  alsa-lib-devel pipewire-devel pulseaudio-libs-devel dbus-devel clang gcc-c++
+sudo dnf group install c-development
+```
+
+Install Rust 1.92 or later ([rustup](https://rustup.rs)) and Node.js 26, then:
+
+```bash
+npm ci
+npm run tauri dev                      # run with live reload
+npm run tauri build -- --no-bundle     # release binary: target/release/audioderg
+```
+
+## Check your changes
+
+```bash
+npm run lint && npm run typecheck && npm test
+npx playwright install chromium && npm run test:web   # layout and screenshots
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace                                # also regenerates src/generated
+npm run test:native                                   # builds, then drives the real app
+```
+
+The native test opens real windows. It uses a temporary settings directory, not yours.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `crates/ad-core` | Types shared by Rust and the UI |
+| `crates/ad-project` | Project folders, database, settings |
+| `src-tauri` | Desktop app and the commands the UI may call |
+| `src` | React UI |
+| `docs` | [Plans, design and decisions](docs/README.md) |
+| `spikes` | Throwaway experiments from technical discovery |
+
+## Licence
+
+[MIT](LICENSE).
