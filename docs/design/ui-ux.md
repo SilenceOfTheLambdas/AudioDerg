@@ -6,6 +6,8 @@ Status: the **Signal** look was approved and built on 2026-12-30. The graph edit
 
 Neutral graphite, no outlines, one typeface. Colour is reserved for sound: waveforms, notes, curves, dials and what is switched on. The main action on a screen is a white pill.
 
+On Linux the native GTK title bar continues the graphite window background above the toolbar. It centres the application name and groups minimise, maximise/restore and close on the right. GTK supplies the window icons, padding and hover states so KDE decorations render correctly. Other platforms keep their system title bars.
+
 ## Tokens
 
 | Token               | Value                                             | Use                                       |

@@ -29,3 +29,6 @@ tauri-build = { version = "2", features = [] }
 custom-protocol = ["tauri/custom-protocol"]
 # Test builds only: a WebDriver server that can drive the whole app.
 e2e = ["custom-protocol", "dep:tauri-plugin-wdio-webdriver"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"

@@ -1,0 +1,20 @@
+#audioderg-title {
+  background: var(--color-bg);
+  color: var(--color-text);
+  min-height: 34px;
+  padding: 0 8px;
+  border: none;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+#audioderg-title .title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* KDE's window decoration module paints each glyph as a background image.
+   Preserve the theme's image, padding and hover states. */
+#audioderg-title button.titlebutton {
+  margin: 0;
+}

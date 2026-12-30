@@ -3,6 +3,8 @@ mod commands;
 mod library;
 mod scene;
 mod song;
+#[cfg(target_os = "linux")]
+mod titlebar;
 
 use std::sync::Mutex;
 
@@ -39,6 +41,13 @@ fn main() {
                     .unwrap_or_default(),
             });
             app.state::<commands::Session>().reopen_last();
+            // Install native decorations before the first show.
+            let window = app
+                .get_webview_window("main")
+                .ok_or("missing main window")?;
+            #[cfg(target_os = "linux")]
+            titlebar::install(&window.gtk_window()?)?;
+            window.show()?;
             Ok(())
         })
         .on_window_event(|window, event| {

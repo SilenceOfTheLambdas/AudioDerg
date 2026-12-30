@@ -279,6 +279,7 @@ dependencies = [
  "ad-engine",
  "ad-media",
  "ad-project",
+ "gtk",
  "serde",
  "serde_json",
  "tauri",
