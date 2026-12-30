@@ -19,7 +19,7 @@ Neutral graphite, no outlines, one typeface. Colour is reserved for sound: wavef
 | `text`              | `#F1F1EF`                                         | primary; fill of the main button          |
 | `text-muted`        | `#A3A6AD`                                         | secondary                                 |
 | `accent-sfx`        | `#5FD4FF`                                         | accent everywhere but Music               |
-| `accent-music`      | `#B6A2FF`                                         | accent in the Music Studio                |
+| `accent-music`      | `#B6A2FF`                                         | accent in the Synth and Music studios     |
 | `voice-1`–`voice-5` | `#5FD4FF` `#FF8A5C` `#FFD84D` `#B6A2FF` `#7BE495` | parts, lanes, tracks and dials            |
 | `warning`           | `#FFD84D`                                         | warnings, mute and solo                   |
 | `danger`            | `#FF8478`                                         | errors, clipping                          |
@@ -38,7 +38,7 @@ A dragon head whose frill is made of level bars. `src-tauri/icons/logo.svg` is t
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│ ◆ My Game  + ▢ ⭳   (Overview Sound Music Editor Library Exports ⚙)  ↶ ↷ [Export] │ 56
+│ ◆ My Game  + ▢ ⭳   (Overview Sound Synth Music Editor Library Exports ⚙)  ↶ ↷ [Export] │ 56
 │                                                      ╭─────────────╮ │
 │                                                      │ Inspector   │ │
 │                     workspace                        │ (selection) │ │
@@ -77,6 +77,26 @@ Two views. **Graph** builds a sound; **Quick** turns a preset's dials and makes 
 - The graph is rendered again after each change. If the sound is looping it carries on with the change in it; otherwise "Auto-play" plays it again.
 - Choosing a variation puts its graph on the canvas, so changing it starts from there. Undo goes back.
 - Wheel zooms, Shift+wheel or dragging the background pans, arrows move the selected module, Delete removes it.
+
+## Synth
+
+```text
+┌ Mood  Key  Length  Seed  [New soundscape] ───────────────────────────┐
+│ ┌ sound pad ┐  (On) Drone    ──────●───                              │
+│ │        ●  │  (On) Chords   ──────●───                              │
+│ │           │  (On) Arp      ──────●───  ⚂                           │
+│ └───────────┘  D major · 16 bars · 0:58   Tempo  Reverb  ☑ Loops     │
+│ [Dmaj7] [Gmaj9] [Bm] [A7]  step ▾  kind ▾  [New chords]  length ▾    │
+│ journey: a line over the waveform, with the heights layers join at    │
+│ [▶ Play]                    [Send to Music]  name  [Save to library] │
+└──────────────────────────────────────────────────────────────────────┘
+Inspector: the picked layer's busyness, joining height and four corner sounds
+```
+
+- The pad blends the four corner sounds of the picked layer: right is brighter, up is more movement. Drag, or move the dot with the arrow keys.
+- The journey is one line over the whole piece: higher opens the filter, brings layers in and adds reverb. Click to add a point, double-click or Delete to remove it, arrows to move it.
+- Every change is rendered again and, if playing, swapped in at the same position. Undo and redo cover all of it.
+- Send to Music adds one track of editable patterns per layer after what is already there. Save to library keeps the piece exactly as it sounds, with loop points, ready to export.
 
 ## Music Studio
 
@@ -127,7 +147,7 @@ Inspector: edit list (reorder not supported; toggle/remove), file info
 | Split at playhead · duplicate | S · Ctrl+D               |
 | Zoom                          | Ctrl+wheel, `+`/`-`      |
 | Audition variation            | 1–9                      |
-| Workspaces                    | Ctrl+1…7                 |
+| Workspaces                    | Ctrl+1…8                 |
 
 - Single-key shortcuts are ignored while a text field has focus; Space on a focused button activates that button.
 - Every slider and dial has an editable number, arrow-key steps (Shift = ×10) and double-click reset. Dials turn by dragging up or down; Shift makes the drag finer.

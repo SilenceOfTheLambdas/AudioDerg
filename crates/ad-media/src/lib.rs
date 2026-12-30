@@ -6,6 +6,7 @@ mod edit;
 mod encode;
 mod peaks;
 mod resample;
+mod scene;
 mod song;
 
 pub use compose::{Line, add_loop, compose};
@@ -14,6 +15,10 @@ pub use edit::apply;
 pub use encode::{export, write_wav};
 pub use peaks::Pyramid;
 pub use resample::{convert_channels, resample};
+pub use scene::{
+    Event, NoteCache, add_scene, blend, events, new_chords, presence, render_scene, voicings,
+    write_scene,
+};
 pub use song::{Sounds, levels, mix, mix_region, pattern_frames, render_pattern};
 
 /// The rate audio is edited and played at.

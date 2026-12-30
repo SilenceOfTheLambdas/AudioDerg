@@ -4,6 +4,7 @@ mod app_store;
 mod fsutil;
 mod library;
 mod project;
+mod scene;
 mod song;
 
 pub use app_store::AppStore;

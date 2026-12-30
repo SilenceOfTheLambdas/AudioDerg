@@ -137,7 +137,7 @@ Use Instrument Sans with tabular figures, and Lucide icons where suitable. Use a
 
 ### Workspace design
 
-- Top bar: project actions, workspace tabs (Overview, Sound, Music, Editor, Library, Exports, Settings), undo/redo and export.
+- Top bar: project actions, workspace tabs (Overview, Sound, Synth, Music, Editor, Library, Exports, Settings), undo/redo and export.
 - Central workspace: prioritise generation, waveforms or arrangement timeline.
 - Contextual right inspector: properties of the selected sound, clip or track.
 - Shared transport: play/pause, stop, position, loop and output controls.

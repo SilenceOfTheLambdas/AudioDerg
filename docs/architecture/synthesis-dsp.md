@@ -114,6 +114,19 @@ Rule-based and seeded, using the same primitives.
 
 No transcriptions of existing works are encoded. Rule-based output can coincidentally resemble existing music; the docs say so and make no uniqueness guarantee.
 
+## Soundscapes
+
+A soundscape (`ad-core/src/scene.rs`, rendered by `ad-media/src/scene.rs`) is a tempo, a key, up to 16 chords, up to five layers (drone, chords, pulse, arpeggio, sparkle) and a journey curve. It is in 4/4 and at most four minutes. A mood and a seed write one; everything in it can then be changed. The same scene always renders the same.
+
+- **Chords:** each is voiced as four notes in the close position that moves least from the one before, also from the last back to the first.
+- **Sound pad:** each layer mixes four synth presets by the dot's position. Levels mix linearly, times and frequencies as ratios, and the two most present waves morph. Right also raises the cutoff; up adds drift and movement.
+- **Journey:** its height at each moment sets one low-pass filter over the whole mix (450 Hz to about 19 kHz), the amount of reverb, and each layer's level. A layer fades in around its joining height.
+- **Rendering:** each distinct note is rendered once and kept until no longer used; layers are built side by side, then share one reverb. A looped piece is warmed up on its own end, so it has no seam. Peaks above 0.65 are rounded off and never pass 0.89, so the journey's loudness is not flattened by normalising.
+
+On 12 cores a one-minute piece takes about 0.5 to 0.8 s in a release build, and about the same after a change. The `libm` crate is optimised in development builds too; without that they were about four times slower.
+
+**Into the arrangement:** each layer becomes a track of patterns up to four bars long, with loudness and brightness set per section. If the arrangement's tempo is about two or four times the soundscape's, the notes are spread out to match; otherwise it plays at the arrangement's speed and the app says so. The continuous filter, the shared reverb and the warm-up have no equivalent there, so it does not sound identical: save to the library for that.
+
 ## Edit rendering
 
 Non-destructive operations apply in list order to the decoded source:

@@ -6,11 +6,11 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use ad_core::{
     AppError, Asset, AudioDevice, EditOp, ErrorCode, GenerateRequest, Generation, Peaks,
-    PlayTarget, PresetInfo, Result, Song, SongInfo, TransportState, VariationInfo,
+    PlayTarget, PresetInfo, Result, Scene, Song, SongInfo, TransportState, VariationInfo,
 };
 use ad_dsp::{Graph, GraphRecipe, Macros, Preset, Recipe, Rendered, Sampled, Scope};
 use ad_engine::{Clip, Engine, Range};
-use ad_media::{Audio as Buffer, Pyramid, Sounds as SongSounds};
+use ad_media::{Audio as Buffer, NoteCache, Pyramid, Sounds as SongSounds};
 use ad_project::{Generated, sound_ids};
 use tauri::State;
 use tauri::ipc::Channel;
@@ -67,6 +67,10 @@ struct Music {
     sounds: HashMap<String, (Vec<EditOp>, Arc<Buffer>)>,
     /// The last mix: what it was made from, and the result.
     mix: Option<(String, Arc<Prepared>)>,
+    /// The soundscape's notes and last render, apart from the arrangement's so
+    /// that going between the two costs nothing.
+    notes: NoteCache,
+    scene: Option<(String, Arc<Prepared>)>,
 }
 
 #[derive(Default)]
@@ -173,10 +177,27 @@ impl Audio {
         Ok(prepared)
     }
 
+    /// A soundscape rendered. Only the last one is kept.
+    fn scene(&self, scene: &Scene) -> Result<Arc<Prepared>> {
+        let scene = scene.clone().validated()?;
+        let key = serde_json::to_string(&scene)
+            .map_err(|e| invalid("The soundscape could not be read.").detail(e))?;
+        let mut music = lock(&self.music);
+        if let Some((made_from, prepared)) = &music.scene
+            && *made_from == key
+        {
+            return Ok(prepared.clone());
+        }
+        let prepared = Prepared::new(ad_media::render_scene(&scene, &mut music.notes));
+        music.scene = Some((key, prepared.clone()));
+        Ok(prepared)
+    }
+
     fn target(&self, session: &Session, target: &PlayTarget) -> Result<Arc<Prepared>> {
         match target {
             PlayTarget::Asset { id } => self.asset(session, id),
             PlayTarget::Song { .. } | PlayTarget::Pattern { .. } => self.music(session, target),
+            PlayTarget::Scene { scene } => self.scene(scene),
             PlayTarget::Variation { generation, index }
             | PlayTarget::Draft { generation, index } => {
                 let sounds = lock(&self.sounds);
@@ -549,6 +570,35 @@ pub fn song_info(
         peak_db: 20.0 * f64::from(peak.max(1e-6)).log10(),
         levels,
     })
+}
+
+/// Render the soundscape and measure it.
+#[tauri::command(async)]
+pub fn scene_info(audio: State<'_, Audio>, scene: Scene) -> Result<SongInfo> {
+    let prepared = audio.scene(&scene)?;
+    let (levels, peak) = ad_media::levels(&prepared.clip.samples, prepared.clip.channels);
+    Ok(SongInfo {
+        frames: prepared.clip.frames() as u32,
+        peak_db: 20.0 * f64::from(peak.max(1e-6)).log10(),
+        levels,
+    })
+}
+
+/// Keep the soundscape, as it sounds now, in the library.
+#[tauri::command(async)]
+pub fn keep_scene(
+    audio: State<'_, Audio>,
+    session: State<'_, Session>,
+    scene: Scene,
+    name: String,
+) -> Result<Asset> {
+    let prepared = audio.scene(&scene)?;
+    let buffer = Buffer {
+        channels: prepared.clip.channels,
+        rate: ad_dsp::SAMPLE_RATE,
+        samples: prepared.clip.samples.clone(),
+    };
+    session.with_project(|p| p.keep_scene(&buffer, &scene, ad_dsp::GRAPH_ENGINE_VERSION, &name))
 }
 
 #[tauri::command(async)]

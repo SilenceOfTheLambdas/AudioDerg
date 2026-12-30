@@ -8,6 +8,7 @@ import { ClipDetails, PartDetails } from "../features/music/MusicInspector.tsx";
 import { useMusic } from "../features/music/store.ts";
 import { GraphInspector } from "../features/sfx/GraphInspector.tsx";
 import { useSfx } from "../features/sfx/store.ts";
+import { SynthInspector } from "../features/synth/SynthInspector.tsx";
 import { useStore } from "../lib/store.ts";
 
 function SoundDetails() {
@@ -75,6 +76,8 @@ export function Inspector() {
       </div>
       {graph ? (
         <GraphInspector />
+      ) : workspace === "Synth Studio" ? (
+        <SynthInspector />
       ) : workspace === "Music Studio" && project ? (
         musicView === "patterns" ? (
           <PartDetails />

@@ -5,6 +5,7 @@ import { useLibrary } from "../features/library/store.ts";
 import { songFrames } from "../features/music/edit.ts";
 import { useMusic } from "../features/music/store.ts";
 import { editingGraph, useSfx } from "../features/sfx/store.ts";
+import { useSynth } from "../features/synth/store.ts";
 import { useStore, WORKSPACES } from "../lib/store.ts";
 import { useTransport } from "../lib/transport.ts";
 import { current, togglePlay } from "./playback.ts";
@@ -61,6 +62,11 @@ function withCtrl(event: KeyboardEvent): boolean {
       return true;
     }
   }
+  if (workspace === "Synth Studio" && key === "z" && !typing) {
+    const synth = useSynth.getState();
+    void (event.shiftKey ? synth.redo() : synth.undo());
+    return true;
+  }
   if (event.shiftKey) return false;
   const target = WORKSPACES[Number(key) - 1];
   if (target) show(target);
@@ -70,6 +76,7 @@ function withCtrl(event: KeyboardEvent): boolean {
   else if (key === "i") void useLibrary.getState().pickAndImport();
   else if (key === "e") exportFocused();
   else if (key === "enter" && workspace === "Sound FX Studio") void useSfx.getState().generate();
+  else if (key === "enter" && workspace === "Synth Studio") void useSynth.getState().create();
   else return false;
   return true;
 }

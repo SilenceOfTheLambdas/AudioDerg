@@ -1,5 +1,5 @@
 import { Trash2 } from "lucide-react";
-import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { Range } from "../../design-system/Range.tsx";
 import { Waveform } from "../../design-system/Waveform.tsx";
@@ -395,12 +395,22 @@ export function Timeline({ song }: { song: Song }) {
   // Room to work past the last clip.
   const width = Math.ceil(toPx(Math.max(songFrames(song), song.loopRegion?.[1] ?? 0) + bar * 4));
   const length = Math.max(width, 1200);
+  const view = useRef<HTMLDivElement>(null);
+  // Bring the playhead into view when it is put somewhere else.
+  useEffect(() => {
+    const element = view.current;
+    if (!element) return;
+    const at = (cursor / RATE) * useMusic.getState().zoom;
+    const headers = element.querySelector("[data-headers]")?.clientWidth ?? 0;
+    const seen = element.clientWidth - headers;
+    if (at < element.scrollLeft || at > element.scrollLeft + seen) element.scrollLeft = at;
+  }, [cursor]);
   const grid = `repeating-linear-gradient(90deg, var(--color-border) 0 1px, transparent 1px ${toPx(bar)}px)`;
   return (
-    <div className="min-h-0 flex-1 overflow-auto pl-2">
+    <div ref={view} className="min-h-0 flex-1 overflow-auto pl-2">
       <div className="w-max min-w-full">
         <div className="sticky top-0 z-10 flex">
-          <div className={`${HEADER} sticky left-0 z-10 h-7`} />
+          <div data-headers className={`${HEADER} sticky left-0 z-10 h-7`} />
           <Ruler song={song} width={length} toPx={toPx} />
         </div>
         {song.tracks.map((track) => (

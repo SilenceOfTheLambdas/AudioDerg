@@ -5,6 +5,7 @@ import type { AppState } from "../generated/AppState.ts";
 import type { Asset } from "../generated/Asset.ts";
 import type { AssetDetails } from "../generated/AssetDetails.ts";
 import type { AudioDevice } from "../generated/AudioDevice.ts";
+import type { Chord } from "../generated/Chord.ts";
 import type { ComposeRequest } from "../generated/ComposeRequest.ts";
 import type { EditOp } from "../generated/EditOp.ts";
 import type { ExportRecord } from "../generated/ExportRecord.ts";
@@ -14,9 +15,12 @@ import type { Generation } from "../generated/Generation.ts";
 import type { Graph } from "../generated/Graph.ts";
 import type { ImportReport } from "../generated/ImportReport.ts";
 import type { Library } from "../generated/Library.ts";
+import type { Mood } from "../generated/Mood.ts";
 import type { Peaks } from "../generated/Peaks.ts";
 import type { PlayTarget } from "../generated/PlayTarget.ts";
 import type { PresetInfo } from "../generated/PresetInfo.ts";
+import type { Scene } from "../generated/Scene.ts";
+import type { SceneRequest } from "../generated/SceneRequest.ts";
 import type { Song } from "../generated/Song.ts";
 import type { SongInfo } from "../generated/SongInfo.ts";
 import type { SynthPreset } from "../generated/SynthPreset.ts";
@@ -94,6 +98,13 @@ export const ipc = {
   composeLoop: (song: Song, request: ComposeRequest) => call<Song>("compose_loop", { song, request }),
   exportSong: (settings: ExportSettings, what: string, wrap: boolean) =>
     call<ExportRecord>("export_song", { settings, what, wrap }),
+  scene: () => call<Scene | null>("scene"),
+  saveScene: (scene: Scene) => call<Scene>("save_scene", { scene }),
+  newScene: (request: SceneRequest) => call<Scene>("new_scene", { request }),
+  newChords: (mood: Mood, seed: number) => call<Chord[]>("new_chords", { mood, seed }),
+  sceneInfo: (scene: Scene) => call<SongInfo>("scene_info", { scene }),
+  sceneToSong: (song: Song, scene: Scene) => call<Song>("scene_to_song", { song, scene }),
+  keepScene: (scene: Scene, name: string) => call<Asset>("keep_scene", { scene, name }),
   pause: () => call<null>("pause_playback"),
   resume: () => call<null>("resume_playback"),
   stop: () => call<null>("stop_playback"),

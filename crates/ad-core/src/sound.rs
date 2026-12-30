@@ -1,6 +1,6 @@
 //! Generation and transport types.
 
-use crate::{Pattern, Song};
+use crate::{Pattern, Scene, Song};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -114,6 +114,10 @@ pub enum PlayTarget {
     /// The arrangement, as sent.
     Song {
         song: Box<Song>,
+    },
+    /// A soundscape, as sent.
+    Scene {
+        scene: Box<Scene>,
     },
     /// One pass of a pattern at a tempo.
     Pattern {

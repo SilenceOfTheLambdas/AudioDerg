@@ -7,6 +7,7 @@ import { ipc, toAppError } from "./ipc.ts";
 export const WORKSPACES = [
   "Overview",
   "Sound FX Studio",
+  "Synth Studio",
   "Music Studio",
   "Audio Editor",
   "Asset Library",

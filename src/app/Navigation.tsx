@@ -7,12 +7,14 @@ import {
   Settings as SettingsIcon,
   Share,
   SlidersHorizontal,
+  Waves,
 } from "lucide-react";
 import { useStore, WORKSPACES, type Workspace } from "../lib/store.ts";
 
 const TABS: Record<Workspace, [LucideIcon, string]> = {
   Overview: [House, "Overview"],
   "Sound FX Studio": [SlidersHorizontal, "Sound"],
+  "Synth Studio": [Waves, "Synth"],
   "Music Studio": [Music, "Music"],
   "Audio Editor": [AudioWaveform, "Editor"],
   "Asset Library": [Library, "Library"],

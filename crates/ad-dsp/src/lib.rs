@@ -13,6 +13,7 @@ mod render;
 mod tone;
 mod voice;
 
+pub use fx::Room;
 pub use graph::{
     Graph, GraphError, LfoShape, MAX_NODES, Module, Node, NoiseKind, Port, Shaper, Wave, Wire,
     oscillator, output,
@@ -24,8 +25,8 @@ pub use preset::{Category, MAX_LAYERS, Macros, Preset, PresetError, presets};
 pub use recipe::{Drive, DriveKind, Filter, FilterKind, Layer, Lfo, Master, Recipe, Source};
 pub use render::{Rendered, render};
 pub use voice::{
-    DrumVoice, SynthPatch, SynthPreset, Voiced, loop_effects, play_note, render_drum, render_note,
-    synth_presets,
+    DrumVoice, SynthPatch, SynthPreset, Voiced, loop_effects, part_effects, play_note, render_drum,
+    render_note, synth_presets,
 };
 
 /// The layer engine. The graph engine has its own version.

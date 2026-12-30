@@ -13,7 +13,9 @@ workspace = true
 ad-core = { version = "0.1.0", path = "../ad-core" }
 ad-dsp = { version = "0.1.0", path = "../ad-dsp" }
 flacenc = "0.5.1"
+libm = "0.2.16"
 rubato = "5.2.0"
+serde_json = { version = "1.0.158", features = ["float_roundtrip"] }
 symphonia = { version = "0.6.1", features = ["mp3"] }
 thiserror = "2.0.27"
 vorbis_rs = "0.5.6"

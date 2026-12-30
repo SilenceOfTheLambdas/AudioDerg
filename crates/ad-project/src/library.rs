@@ -30,11 +30,27 @@ pub struct Generated<'a> {
     pub category: &'a str,
 }
 
+/// How a generated sound was made. Soundscapes have no request or variation.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Record {
-    request: GenerateRequest,
-    variation: u32,
+    #[serde(default)]
+    request: Option<GenerateRequest>,
+    #[serde(default)]
+    variation: Option<u32>,
     recipe: serde_json::Value,
+}
+
+/// Anything made here that is about to become an asset.
+pub(crate) struct SavedSound<'a> {
+    pub audio: &'a Audio,
+    pub request: Option<&'a GenerateRequest>,
+    pub variation: Option<u32>,
+    pub recipe: serde_json::Value,
+    pub seed: Option<u32>,
+    pub engine_version: u32,
+    pub name: &'a str,
+    pub kind: AssetKind,
+    pub category: &'a str,
 }
 
 struct NewSource<'a> {
@@ -160,8 +176,8 @@ impl Project {
             loop_start: row.get(6)?,
             loop_end: row.get(7)?,
             original_filename: row.get(19)?,
-            variation: record.as_ref().map(|r| r.variation),
-            request: record.map(|r| r.request),
+            variation: record.as_ref().and_then(|r| r.variation),
+            request: record.and_then(|r| r.request),
             created_at: row.get(12)?,
             missing: !self.dir.join(row.get::<_, String>(13)?).is_file(),
         })
@@ -447,6 +463,21 @@ impl Project {
     }
 
     pub fn save_generated(&mut self, sound: &Generated<'_>) -> Result<Asset> {
+        let id = self.add_generated(&SavedSound {
+            audio: sound.audio,
+            request: Some(sound.request),
+            variation: Some(sound.variation),
+            recipe: sound.recipe.clone(),
+            seed: Some(sound.request.seed),
+            engine_version: sound.engine_version,
+            name: sound.name,
+            kind: AssetKind::Sfx,
+            category: sound.category,
+        })?;
+        self.asset(&id)
+    }
+
+    pub(crate) fn add_generated(&mut self, sound: &SavedSound<'_>) -> Result<String> {
         let source = new_id();
         let relative = format!("sources/{source}.wav");
         let temporary = self.dir.join(format!("sources/{source}.part"));
@@ -455,14 +486,14 @@ impl Project {
         fs::rename(&temporary, self.dir.join(&relative))
             .map_err(|e| io_error("write", &temporary, e))?;
         let record = serde_json::to_string(&Record {
-            request: sound.request.clone(),
+            request: sound.request.cloned(),
             variation: sound.variation,
             recipe: sound.recipe.clone(),
         })
         .map_err(|e| invalid(e.to_string()))?;
         let details = AssetDetails {
             name: sound.name.into(),
-            kind: AssetKind::Sfx,
+            kind: sound.kind,
             category: sound.category.into(),
             favourite: false,
             tags: Vec::new(),
@@ -489,12 +520,12 @@ impl Project {
             self.db
                 .execute(
                     &sql,
-                    params![generation, record, sound.request.seed, sound.engine_version],
+                    params![generation, record, sound.seed, sound.engine_version],
                 )
                 .map_err(database_error)?;
             self.insert_asset(&source, Some(&generation), &details, &[])
         })?;
-        self.asset(&id)
+        Ok(id)
     }
 
     /// Copy an outside file into the project. The original is only read.

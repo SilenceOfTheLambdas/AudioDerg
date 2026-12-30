@@ -46,6 +46,10 @@ Added on 2026-12-30 (decision D7). Synth parts matter most; the drum machine sha
 
 Not included: free note timing outside the grid, MIDI files or controllers, live playing, sampled instruments (piano, strings, brass), effects beyond the synth controls.
 
+## Synth studio
+
+Added on 2026-12-30 with the redesign: layered soundscapes written from a mood, key and length, shaped with a sound pad and a journey curve, then kept as library music or sent to the Music Studio as tracks ([design](../design/ui-ux.md#synth)). Rule-based and seeded; no AI.
+
 ## Audio Editor
 
 - Zoom from whole file to sample level; scroll; select.

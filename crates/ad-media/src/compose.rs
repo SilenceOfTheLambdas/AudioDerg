@@ -90,11 +90,11 @@ fn style(mood: Mood) -> Style {
 }
 
 /// A number in 0..1.
-fn unit(random: &mut Random) -> f64 {
+pub(crate) fn unit(random: &mut Random) -> f64 {
     (random.bipolar() + 1.0) / 2.0
 }
 
-fn pick<T: Copy>(random: &mut Random, from: &[T]) -> T {
+pub(crate) fn pick<T: Copy>(random: &mut Random, from: &[T]) -> T {
     from[((unit(random) * from.len() as f64) as usize).min(from.len() - 1)]
 }
 
@@ -110,7 +110,7 @@ fn instrument(name: &str) -> Instrument {
 }
 
 /// Seven-note scale that chords are built from.
-fn harmony_scale(scale: Scale) -> &'static [u8] {
+pub(crate) fn harmony_scale(scale: Scale) -> &'static [u8] {
     match scale {
         Scale::MajorPentatonic => Scale::Major.steps(),
         Scale::MinorPentatonic => Scale::Minor.steps(),
@@ -134,7 +134,7 @@ const NEXT: [&[usize]; 7] = [
     &[0, 2, 5],
 ];
 
-fn chords(random: &mut Random, bars: usize) -> Vec<usize> {
+pub(crate) fn chords(random: &mut Random, bars: usize) -> Vec<usize> {
     let mut chord = 0;
     let mut out = Vec::with_capacity(bars);
     for bar in 0..bars {
@@ -395,7 +395,7 @@ pub fn add_loop(song: &Song, request: ComposeRequest) -> Result<Song> {
     song.validated()
 }
 
-fn unused(base: &str, taken: impl Fn(&str) -> bool) -> String {
+pub(crate) fn unused(base: &str, taken: impl Fn(&str) -> bool) -> String {
     let mut id = base.to_string();
     let mut n = 2;
     while taken(&id) {

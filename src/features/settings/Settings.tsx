@@ -8,7 +8,7 @@ const SHORTCUTS = [
   ["New project", "Ctrl+N"],
   ["Open project", "Ctrl+O"],
   ["Save project", "Ctrl+S"],
-  ["Switch workspace", "Ctrl+1 … Ctrl+7"],
+  ["Switch workspace", "Ctrl+1 … Ctrl+8"],
   ["Generate sounds", "Ctrl+Enter"],
   ["Play or pause", "Space"],
   ["Stop", "Shift+Space"],

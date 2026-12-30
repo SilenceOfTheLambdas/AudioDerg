@@ -329,6 +329,11 @@ impl SynthPatch {
 /// through them beforehand, so what rings past the end is heard at the start.
 /// `beat` is a quarter note in frames; echoes fall on dotted eighths.
 pub fn loop_effects(patch: &SynthPatch, audio: &mut [[f32; 2]], beat: f64) {
+    part_effects(patch, audio, beat, true);
+}
+
+/// Like [`loop_effects`]; `looped` off starts from silence.
+pub fn part_effects(patch: &SynthPatch, audio: &mut [[f32; 2]], beat: f64, looped: bool) {
     let patch = patch.clone().clamped();
     let rate = f64::from(SAMPLE_RATE);
     let mut chorus = Chorus::new(rate);
@@ -336,7 +341,11 @@ pub fn loop_effects(patch: &SynthPatch, audio: &mut [[f32; 2]], beat: f64) {
     let mut echo = Echo::new((beat * 0.75 / rate).clamp(0.01, 2.0), rate);
     let mut room = Room::new(rate);
     let warm = (4.0 * rate) as usize;
-    let passes = 1 + warm.div_ceil(audio.len().max(1));
+    let passes = if looped {
+        1 + warm.div_ceil(audio.len().max(1))
+    } else {
+        1
+    };
     for pass in 0..passes {
         let last = pass + 1 == passes;
         // Long loops only need their end to warm up.

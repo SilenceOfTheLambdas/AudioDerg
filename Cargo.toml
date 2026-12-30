@@ -22,3 +22,6 @@ opt-level = 3
 
 [profile.dev.package.ad-dsp]
 opt-level = 3
+
+[profile.dev.package.libm]
+opt-level = 3

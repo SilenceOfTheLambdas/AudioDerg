@@ -141,6 +141,40 @@ async function mockBackend(page: Page, open: boolean) {
         wire(9, 8, "level"),
       ],
     };
+    const scene = {
+      mood: "calm",
+      tempo: 66,
+      key: 2,
+      scale: "major",
+      bars: 16,
+      chordBars: 2,
+      chords: [
+        { degree: 0, kind: "seventh" },
+        { degree: 3, kind: "ninth" },
+        { degree: 5, kind: "triad" },
+        { degree: 4, kind: "seventh" },
+      ],
+      layers: ["drone", "chords", "pulse", "arp", "sparkle"].map((role, i) => ({
+        role,
+        on: role !== "pulse",
+        level: 0.7,
+        x: 0.35,
+        y: 0.4,
+        corners: ["Velvet pad", "Wide saws", "Slow glass", "Night drive"],
+        density: 0.4,
+        joins: i < 2 ? 0 : 0.2 * i,
+        seed: i,
+      })),
+      journey: [
+        [0, 0.35],
+        [0.25, 0.55],
+        [0.5, 0.75],
+        [0.75, 0.5],
+        [1, 0.35],
+      ],
+      space: 0.6,
+      looped: true,
+    };
     let made = 0;
     let stored: unknown = song;
     type Request = { variations: number; graph: { nodes: { id: number }[] } | null };
@@ -151,7 +185,14 @@ async function mockBackend(page: Page, open: boolean) {
         return stored;
       }
       if (command === "song_info") return { frames: bar * 4, peakDb: -3.2, levels: [0.5] };
-      if (command === "instruments") return [{ name: "Bass", patch }];
+      if (command === "instruments") {
+        const names = ["Bass", "Velvet pad", "Wide saws", "Slow glass", "Night drive"];
+        return names.map((name) => ({ name, patch }));
+      }
+      if (command === "scene") return null;
+      if (command === "new_scene") return structuredClone(scene);
+      if (command === "save_scene") return args;
+      if (command === "scene_info") return { frames: 96000, peakDb: -2.4, levels: [0.4] };
       if (command === "sound_graph") return graph;
       if (command === "list_presets") {
         return [{ id: "scifi.laser", name: "Laser", category: "scifi", ...preset }];
@@ -381,7 +422,7 @@ for (const [width, height] of [
       await page.evaluate(() => {
         document.documentElement.style.fontSize = "24px";
       });
-      for (const name of ["Sound FX Studio", "Music Studio", "Asset Library"]) {
+      for (const name of ["Sound FX Studio", "Synth Studio", "Music Studio", "Asset Library"]) {
         await page.getByRole("button", { name }).click();
         const spill = await page.evaluate(
           () =>
@@ -392,6 +433,52 @@ for (const [width, height] of [
         expect(spill, name).toBe(0);
       }
       await page.screenshot({ path: `test-results/shots/${width}-scaled.png` });
+    });
+
+    test("synth studio", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Synth Studio" }).click();
+      await page.getByRole("button", { name: "New soundscape" }).click();
+      const pad = page.getByRole("application", { name: "Sound pad" });
+      await expect(pad).toBeVisible();
+      const main = page.getByRole("main");
+      const spill = () =>
+        main.evaluate((m) => [m.scrollWidth - m.clientWidth, m.scrollHeight - m.clientHeight]);
+      expect(await spill()).toEqual([0, 0]);
+      await expect(page.getByRole("button", { name: "Save to library" })).toBeInViewport();
+
+      // Dragging moves the dot: right is brighter, up is busier.
+      const box = await pad.boundingBox();
+      if (!box) throw new Error("no pad");
+      await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.8);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.25, { steps: 4 });
+      await page.mouse.up();
+      await expect(pad).toHaveAttribute("aria-description", /Brightness 75%, movement 75%/);
+      await page.keyboard.press("ArrowLeft");
+      await expect(pad).toHaveAttribute("aria-description", /Brightness 70%/);
+
+      // A journey point is dragged, added and removed.
+      const curve = page.getByRole("application", { name: "Journey curve" });
+      const points = page.getByRole("slider", { name: /^Journey point/ });
+      await expect(points).toHaveCount(5);
+      const third = await points.nth(2).boundingBox();
+      const area = await curve.boundingBox();
+      if (!third || !area) throw new Error("no curve");
+      await page.mouse.move(third.x + third.width / 2, third.y + third.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(third.x + third.width / 2, area.y + 2, { steps: 3 });
+      await page.mouse.up();
+      await expect(points.nth(2)).toHaveAttribute("aria-valuenow", "100");
+      await page.mouse.click(area.x + area.width * 0.12, area.y + area.height * 0.5);
+      await expect(points).toHaveCount(6);
+      await points.nth(1).focus();
+      await page.keyboard.press("Delete");
+      await expect(points).toHaveCount(5);
+      await page.keyboard.press("Control+z");
+      await expect(points).toHaveCount(6);
+      await page.screenshot({ path: `test-results/shots/${width}-synth.png` });
     });
 
     test("graph editor", async ({ page }) => {

@@ -15,6 +15,8 @@ import { NewProjectDialog, OpenProjectDialog } from "../features/projects/Projec
 import { Settings } from "../features/settings/Settings.tsx";
 import { SoundStudio } from "../features/sfx/SoundStudio.tsx";
 import { useSfx } from "../features/sfx/store.ts";
+import { SynthStudio } from "../features/synth/SynthStudio.tsx";
+import { useSynth } from "../features/synth/store.ts";
 import { ipc } from "../lib/ipc.ts";
 import { guard, useStore, type Workspace } from "../lib/store.ts";
 import { useTransport } from "../lib/transport.ts";
@@ -27,6 +29,7 @@ function WorkspaceView({ workspace }: { workspace: Workspace }) {
   if (workspace === "Overview") return <Overview />;
   if (workspace === "Settings") return <Settings />;
   if (workspace === "Sound FX Studio") return <SoundStudio />;
+  if (workspace === "Synth Studio") return <SynthStudio />;
   if (workspace === "Audio Editor") return <Editor />;
   if (workspace === "Asset Library") return <Library />;
   if (workspace === "Exports") return <Exports />;
@@ -76,6 +79,7 @@ export function App() {
   useEffect(() => {
     useEditor.getState().reset();
     useMusic.getState().reset();
+    useSynth.getState().reset();
     useExport.setState({ ids: null, history: [] });
     void useTransport.getState().stop();
     void useLibrary.getState().reset(project !== undefined);
@@ -95,7 +99,8 @@ export function App() {
       </div>
     );
   }
-  const accent = `var(--color-accent-${workspace === "Music Studio" ? "music" : "sfx"})`;
+  const musical = workspace === "Music Studio" || workspace === "Synth Studio";
+  const accent = `var(--color-accent-${musical ? "music" : "sfx"})`;
   return (
     <div className="flex h-screen flex-col" style={{ "--accent": accent } as CSSProperties}>
       <Toolbar />

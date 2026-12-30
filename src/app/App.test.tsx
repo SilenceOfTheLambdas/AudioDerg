@@ -171,7 +171,7 @@ describe("shell", () => {
 
   it("switches workspace by keyboard and only saves when a project is open", async () => {
     const user = await start();
-    await user.keyboard("{Control>}3{/Control}");
+    await user.keyboard("{Control>}4{/Control}");
     expect(screen.getByRole("main", { name: "Music Studio" })).toBeDefined();
     await user.keyboard("{Control>}s{/Control}");
     expect(calls.map(([c]) => c)).not.toContain("save_project");
@@ -298,7 +298,7 @@ describe("library, editor and export", () => {
       project: { id: "1", name: "Game", path: "/p/Game.adproj", description: "", createdAt: "" },
     };
     const user = await start();
-    await user.keyboard("{Control>}5{/Control}");
+    await user.keyboard("{Control>}6{/Control}");
     await screen.findByRole("list", { name: "Assets" });
     return user;
   }

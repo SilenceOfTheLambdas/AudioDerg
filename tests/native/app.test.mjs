@@ -442,3 +442,74 @@ test("compose, build patterns, arrange, mix down and reopen", { timeout: 180_000
 
   if (process.env.GODOT) console.log(checkInGodot(process.env.GODOT, out).join("\n"));
 });
+
+test("shape a soundscape, keep it and send it to the arrangement", { timeout: 180_000 }, async () => {
+  const settings = join(config, "settings.json");
+  writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), volume: 0 }));
+  let app = await launch();
+  let { browser } = app;
+  const count = async (selector) => (await browser.$$(selector)).length;
+  const until = (check) => browser.waitUntil(check, { timeout: 30_000, interval: 50 });
+  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  const measured = () => browser.$('//*[@role="status" and contains(., "Peak")]');
+  const pad = () => label(browser, "Sound pad");
+
+  await workspace("Synth Studio");
+  let started = Date.now();
+  await button(browser, "New soundscape").click();
+  await until(() => measured().isExisting());
+  console.log(`a one-minute soundscape rendered in ${Date.now() - started} ms (debug build)`);
+  await until(() => label(browser, "Waveform of the soundscape").isExisting());
+  await browser.saveScreenshot(join(shots, "synth.png"));
+
+  const position = async () => (await browser.$('[data-testid="position"]').getText()).trim();
+  if (!process.env.AUDIODERG_NO_AUDIO) {
+    await button(browser, "Play soundscape").click();
+    await until(async () => (await position()) > "00:00:01.000");
+  }
+  const described = () => pad().getAttribute("aria-description");
+  const before = await described();
+  started = Date.now();
+  await pad().click();
+  await browser.keys(["ArrowRight"]);
+  await until(async () => (await described()) !== before);
+  await until(() => measured().isExisting());
+  console.log(`a moved dot was rendered within ${Date.now() - started} ms (debug build)`);
+  if (!process.env.AUDIODERG_NO_AUDIO) {
+    assert.ok((await position()) > "00:00:01.000", "kept its place");
+    await label(browser, "Stop").click();
+  }
+  const shaped = await described();
+  assert.equal(await browser.$('[role="alert"]').isExisting(), false);
+
+  await label(browser, "Name in the library").setValue("Native bed");
+  await button(browser, "Save to library").click();
+  await browser.$('//*[@role="status" and contains(., "Native bed")]').waitForExist({ timeout: 30_000 });
+
+  await button(browser, "Send to Music").click();
+  await label(browser, "Track Chords").waitForExist({ timeout: 30_000 });
+  assert.ok((await count('fieldset[aria-label^="Track "]')) > 6, "each layer is a track");
+  assert.equal(await browser.$('[role="alert"]').isExisting(), false);
+  await browser.saveScreenshot(join(shots, "synth-tracks.png"));
+
+  await workspace("Asset Library");
+  await browser.$('//ul[@aria-label="Assets"]//button[contains(., "Native bed")]').click();
+  await browser.$('//header//button[normalize-space(.)="Export"]').click();
+  const out = join(work, "soundscape");
+  await (await field(browser, "Folder (empty: the project's exports folder)")).setValue(out);
+  await button(browser, "Godot music loop").click();
+  await browser.$('//dialog//button[@type="submit"]').click();
+  await browser.$('ul[aria-label="Results"]').waitForExist({ timeout: 30_000 });
+  await button(browser, "Close").click();
+  assert.equal(readdirSync(out).length, 1, readdirSync(out).join());
+  await app.quit();
+
+  app = await launch();
+  browser = app.browser;
+  await workspace("Synth Studio");
+  await pad().waitForExist({ timeout: 30_000 });
+  assert.equal(await described(), shaped, "the soundscape was kept with the project");
+  await app.quit();
+
+  if (process.env.GODOT) console.log(checkInGodot(process.env.GODOT, out).join("\n"));
+});

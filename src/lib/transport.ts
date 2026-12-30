@@ -9,7 +9,8 @@ export function targetKey(target: PlayTarget) {
   if (target.kind === "variation" || target.kind === "draft") {
     return `${target.kind}:${target.generation}:${target.index}`;
   }
-  return target.kind === "song" ? "song" : `pattern:${target.pattern.id}`;
+  if (target.kind === "song" || target.kind === "scene") return target.kind;
+  return `pattern:${target.pattern.id}`;
 }
 
 type Transport = {

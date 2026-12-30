@@ -4,6 +4,7 @@
 
 mod error;
 mod library;
+mod scene;
 mod song;
 mod sound;
 
@@ -12,6 +13,7 @@ pub use library::{
     Asset, AssetDetails, AssetKind, Collection, EditOp, ExportFormat, ExportRecord, ExportSettings,
     FadeCurve, ImportReport, Library, Origin, Peaks, Rejected, SampleDepth,
 };
+pub use scene::{Chord, ChordKind, MAX_SCENE_FRAMES, Role, Scene, SceneLayer, SceneRequest};
 pub use song::{
     ClipSource, ComposeRequest, Instrument, MAX_SONG_FRAMES, Mood, Note, Part, Pattern,
     STEPS_PER_BEAT, Scale, Song, SongClip, SongInfo, Track,

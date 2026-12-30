@@ -6,6 +6,7 @@ import { useLibrary } from "../features/library/store.ts";
 import { songFrames } from "../features/music/edit.ts";
 import { useMusic } from "../features/music/store.ts";
 import { useSfx } from "../features/sfx/store.ts";
+import { useSynth } from "../features/synth/store.ts";
 import { useStore } from "../lib/store.ts";
 import { Navigation } from "./Navigation.tsx";
 import { exportFocused, focusedAsset } from "./shortcuts.ts";
@@ -19,8 +20,15 @@ export function Toolbar() {
   const music = useMusic();
   const composing = workspace === "Music Studio";
   const sfx = useSfx();
+  const synth = useSynth();
   // Whose history the two buttons walk through.
-  const studio = composing ? music : workspace === "Sound FX Studio" && sfx.mode === "graph" ? sfx : null;
+  const studio = composing
+    ? music
+    : workspace === "Synth Studio"
+      ? synth
+      : workspace === "Sound FX Studio" && sfx.mode === "graph"
+        ? sfx
+        : null;
   const canUndo = studio ? studio.past.length > 0 : editing && (past[assetId]?.length ?? 0) > 0;
   const canRedo = studio ? studio.future.length > 0 : editing && (future[assetId]?.length ?? 0) > 0;
   const mixable = composing && music.song !== null && songFrames(music.song) > 0;
