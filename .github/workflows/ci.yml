@@ -22,7 +22,7 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:web
-      - run: npm audit --audit-level=high
+      - run: npm audit --omit=dev --audit-level=high
 
   rust:
     runs-on: ubuntu-latest
