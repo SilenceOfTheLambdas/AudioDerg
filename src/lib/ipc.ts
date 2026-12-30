@@ -11,8 +11,8 @@ import type { ExportRecord } from "../generated/ExportRecord.ts";
 import type { ExportSettings } from "../generated/ExportSettings.ts";
 import type { GenerateRequest } from "../generated/GenerateRequest.ts";
 import type { Generation } from "../generated/Generation.ts";
+import type { Graph } from "../generated/Graph.ts";
 import type { ImportReport } from "../generated/ImportReport.ts";
-import type { Layer } from "../generated/Layer.ts";
 import type { Library } from "../generated/Library.ts";
 import type { Peaks } from "../generated/Peaks.ts";
 import type { PlayTarget } from "../generated/PlayTarget.ts";
@@ -60,12 +60,13 @@ export const ipc = {
   updateSettings: (settings: AppSettings) => call<AppState>("update_settings", { settings }),
   pickFolder: () => call<string | null>("pick_folder"),
   listPresets: () => call<PresetInfo[]>("list_presets"),
-  generate: (request: GenerateRequest) => call<Generation>("generate", { request }),
+  /** `live` leaves what is playing alone. */
+  generate: (request: GenerateRequest, live = false) => call<Generation>("generate", { request, live }),
   play: (target: PlayTarget, range: PlayRange = {}) => call<null>("play", { target, ...range }),
   waveform: (target: PlayTarget, start: number, end: number | null, buckets: number) =>
     call<Peaks>("waveform", { target, start, end, buckets }),
-  presetLayers: (presetId: string, intensity: number, texture: number) =>
-    call<Layer[]>("preset_layers", { presetId, intensity, texture }),
+  soundGraph: (request: GenerateRequest, variation: number) =>
+    call<Graph>("sound_graph", { request, variation }),
   saveVariation: (generation: number, index: number, name: string) =>
     call<Asset>("save_variation", { generation, index, name }),
   watchDrops: (onReport: (report: ImportReport) => void) =>

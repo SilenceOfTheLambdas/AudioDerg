@@ -1,10 +1,13 @@
-import { Dices, Lock, LockOpen, Save } from "lucide-react";
+import { Dices, Lock, LockOpen, Save, Shuffle, Waypoints } from "lucide-react";
+import { useEffect } from "react";
 import { Button } from "../../design-system/Button.tsx";
+import { Segmented } from "../../design-system/Segmented.tsx";
 import { Waveform } from "../../design-system/Waveform.tsx";
 import { RATE } from "../../lib/format.ts";
 import { useStore } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
-import { LayerEditor } from "./LayerEditor.tsx";
+import { CurvePanel } from "./CurvePanel.tsx";
+import { GraphEditor } from "./GraphEditor.tsx";
 import { Knob } from "./Slider.tsx";
 import { newSeed, presetDefaults, useSfx } from "./store.ts";
 
@@ -17,8 +20,40 @@ const CATEGORIES: Record<string, string> = {
   explosions: "Explosions",
 };
 
+/** Save the variation in front, and compare it with another. */
+function Keep() {
+  const { generation, selected, pinned, saved, pin, swap, save } = useSfx();
+  const project = useStore((s) => s.app?.project);
+  return (
+    <>
+      <Button
+        variant="primary"
+        disabled={!project || !generation || saved.includes(selected)}
+        title={project ? "Keep this sound in the library" : "Open a project to save sounds"}
+        onClick={() => void save(selected)}
+      >
+        <Save size={14} /> {saved.includes(selected) ? "Saved" : "Save"}
+      </Button>
+      {generation && generation.variations.length > 1 && (
+        <>
+          <Button aria-pressed={pinned === selected} title="Keep this one to compare with" onClick={pin}>
+            Pin A
+          </Button>
+          <Button
+            disabled={pinned === null || pinned === selected}
+            title="Switch to A and back (A key)"
+            onClick={() => void swap()}
+          >
+            A/B
+          </Button>
+        </>
+      )}
+    </>
+  );
+}
+
 function Results() {
-  const { generation, selected, pinned, saved, select, pin, swap, save } = useSfx();
+  const { generation, selected, pinned, saved, select } = useSfx();
   const project = useStore((s) => s.app?.project);
   const playhead = usePlayhead(generation ? `variation:${generation.id}:${selected}` : "");
   if (!generation) return null;
@@ -32,24 +67,7 @@ function Results() {
         className="dots h-36 w-full rounded-2xl"
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="primary"
-          disabled={!project || saved.includes(selected)}
-          title={project ? "Keep this variation in the library" : "Open a project to save sounds"}
-          onClick={() => void save(selected)}
-        >
-          <Save size={14} /> {saved.includes(selected) ? "Saved" : "Save to library"}
-        </Button>
-        <Button aria-pressed={pinned === selected} onClick={pin}>
-          {pinned === selected ? "Unpin A" : "Pin as A"}
-        </Button>
-        <Button
-          disabled={pinned === null || pinned === selected}
-          title="Switch to A and back (A key)"
-          onClick={() => void swap()}
-        >
-          A/B
-        </Button>
+        <Keep />
         {pinned !== null && <span className="text-text-muted">A is variation {pinned + 1}</span>}
         {!project && (
           <span className="text-text-muted">These sounds are temporary until saved to a project.</span>
@@ -88,12 +106,11 @@ function Results() {
   );
 }
 
-export function SoundStudio() {
-  const { presets, form, generation, busy, change, choosePreset, editLayers, generate } = useSfx();
+function QuickStudio() {
+  const { presets, form, generation, busy, change, choosePreset, generate, openInGraph } = useSfx();
   const preset = presets.find((p) => p.id === form.presetId);
   if (!preset) return <p className="p-6 text-text-muted">Loading presets…</p>;
   const defaults = presetDefaults(preset);
-  const custom = form.layers !== null;
   const macro = (label: string, key: "intensity" | "texture" | "randomness", color: string) => (
     <Knob
       color={color}
@@ -109,6 +126,7 @@ export function SoundStudio() {
   return (
     <div className="flex flex-col gap-4 px-4 pt-1 pb-4">
       <div className="flex flex-wrap items-center gap-3">
+        <ModeSwitch />
         <label className="flex items-center gap-2">
           Category
           <select
@@ -195,8 +213,8 @@ export function SoundStudio() {
           defaultValue={0}
           onChange={(pitch) => change({ pitch })}
         />
-        {!custom && macro("Intensity", "intensity", "var(--color-voice-2)")}
-        {!custom && macro("Texture", "texture", "var(--color-voice-3)")}
+        {macro("Intensity", "intensity", "var(--color-voice-2)")}
+        {macro("Texture", "texture", "var(--color-voice-3)")}
         {macro("Randomness", "randomness", "var(--color-voice-5)")}
         <Knob
           label="Variations"
@@ -210,19 +228,12 @@ export function SoundStudio() {
         />
         <div className="flex-1" />
         <Button
-          aria-expanded={custom}
-          aria-pressed={custom}
-          title={
-            custom
-              ? "Turn off to go back to the preset"
-              : "Edit each layer. Intensity and Texture then no longer apply."
-          }
-          onClick={() => void editLayers(!custom)}
+          title="Open the variation in front, or the preset as it is set, in the graph editor"
+          onClick={() => void openInGraph()}
         >
-          Advanced
+          <Waypoints size={14} /> Open in graph
         </Button>
       </div>
-      {form.layers && <LayerEditor layers={form.layers} onChange={(layers) => change({ layers })} />}
 
       {generation ? (
         <Results />
@@ -233,6 +244,99 @@ export function SoundStudio() {
       )}
     </div>
   );
+}
+
+const NUMBERS =
+  "h-7 w-6 rounded-full text-text-muted hover:text-text aria-pressed:bg-text aria-pressed:text-bg";
+
+function GraphStudio() {
+  const { presets, sound, generation, selected, pinned, saved, autoPlay } = useSfx();
+  const { startFrom, generate, select, setAutoPlay } = useSfx();
+  if (!sound) return <p className="p-6 text-text-muted">Loading the sound…</p>;
+  const variations = generation?.variations ?? [];
+  return (
+    <div className="flex h-full min-h-[26rem] flex-col gap-2 px-4 pt-1 pb-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <ModeSwitch />
+        <select
+          aria-label="Start from"
+          title="Start from a preset. Undo brings your graph back."
+          className="control w-36"
+          value={sound.presetId}
+          onChange={(e) => void startFrom(e.target.value)}
+        >
+          <option value="">Blank</option>
+          {[...new Set(presets.map((p) => p.category))].map((category) => (
+            <optgroup key={category} label={CATEGORIES[category] ?? category}>
+              {presets
+                .filter((p) => p.category === category)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </select>
+        <Button
+          aria-pressed={autoPlay}
+          title="Play the sound again after every change"
+          onClick={() => setAutoPlay(!autoPlay)}
+        >
+          Auto-play
+        </Button>
+        <div className="flex-1" />
+        {variations.length > 1 && (
+          <fieldset aria-label="Variations" className="flex rounded-full bg-panel p-0.5">
+            {variations.map((variation, index) => (
+              <button
+                // biome-ignore lint/suspicious/noArrayIndexKey: the position is the variation
+                key={index}
+                type="button"
+                aria-label={`Variation ${index + 1}`}
+                aria-pressed={index === selected}
+                title={`${variation.durationSecs.toFixed(2)} s${index === 0 ? ", the original" : ""}${saved.includes(index) ? ", saved" : ""}`}
+                onClick={() => void select(index)}
+                className={NUMBERS}
+              >
+                {pinned === index ? "A" : index + 1}
+              </button>
+            ))}
+          </fieldset>
+        )}
+        <Button title="Make relatives of this sound (Ctrl+Enter)" onClick={() => void generate()}>
+          <Shuffle size={14} /> Variations
+        </Button>
+        <Keep />
+      </div>
+      <GraphEditor />
+      <CurvePanel />
+    </div>
+  );
+}
+
+function ModeSwitch() {
+  const { mode, setMode } = useSfx();
+  return (
+    <Segmented
+      label="Sound studio view"
+      value={mode}
+      options={[
+        ["graph", "Graph"],
+        ["quick", "Quick"],
+      ]}
+      onChange={(next) => void setMode(next)}
+    />
+  );
+}
+
+export function SoundStudio() {
+  const mode = useSfx((s) => s.mode);
+  const ready = useSfx((s) => s.presets.length > 0);
+  useEffect(() => {
+    if (ready) void useSfx.getState().opened();
+  }, [ready]);
+  return mode === "graph" ? <GraphStudio /> : <QuickStudio />;
 }
 
 /** The position in frames, if the engine is playing this thing. */

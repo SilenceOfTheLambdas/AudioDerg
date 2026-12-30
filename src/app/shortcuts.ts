@@ -4,7 +4,7 @@ import { useExport } from "../features/export/store.ts";
 import { useLibrary } from "../features/library/store.ts";
 import { songFrames } from "../features/music/edit.ts";
 import { useMusic } from "../features/music/store.ts";
-import { useSfx } from "../features/sfx/store.ts";
+import { editingGraph, useSfx } from "../features/sfx/store.ts";
 import { useStore, WORKSPACES } from "../lib/store.ts";
 import { useTransport } from "../lib/transport.ts";
 import { current, togglePlay } from "./playback.ts";
@@ -42,6 +42,12 @@ function withCtrl(event: KeyboardEvent): boolean {
   if (key === "z" && workspace === "Audio Editor" && !typing) {
     const editor = useEditor.getState();
     void (event.shiftKey ? editor.redo() : editor.undo());
+    return true;
+  }
+  if (key === "z" && editingGraph() && !typing) {
+    const sfx = useSfx.getState();
+    if (event.shiftKey) sfx.redo();
+    else sfx.undo();
     return true;
   }
   if (workspace === "Music Studio" && !typing) {
@@ -82,6 +88,8 @@ function single(event: KeyboardEvent): boolean {
     return false;
   } else if (key === "l") {
     void toggleLoop();
+  } else if ((key === "delete" || key === "backspace") && editingGraph()) {
+    useSfx.getState().removePicked();
   } else if (/^[1-9]$/.test(key) && workspace === "Sound FX Studio") {
     void useSfx.getState().select(Number(key) - 1);
   } else if (key === "a" && workspace === "Sound FX Studio") {

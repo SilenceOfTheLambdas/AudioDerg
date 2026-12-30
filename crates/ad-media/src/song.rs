@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ad_core::{ClipSource, Instrument, Pattern, STEPS_PER_BEAT, Song, SongClip};
-use ad_dsp::{DrumVoice, render_drum, render_note};
+use ad_core::{ClipSource, Instrument, Note, Pattern, STEPS_PER_BEAT, Song, SongClip};
+use ad_dsp::{DrumVoice, Voiced, loop_effects, play_note, render_drum};
 
 use crate::{Audio, RATE, convert_channels};
 
@@ -23,26 +23,38 @@ pub fn pattern_frames(pattern: &Pattern, tempo: f64, beats_per_bar: u8) -> usize
     (f64::from(pattern.steps(beats_per_bar)) * frames_per_step(tempo)).round() as usize
 }
 
-/// One pass of a pattern, mono. Tails that run past the end wrap to the start,
-/// so it loops without a seam.
+/// Add a sound at a frame. Tails that run past the end wrap to the start, and
+/// a sound longer than the pattern is cut at one pass.
+fn add(out: &mut [[f32; 2]], at: usize, sound: &[f32], channels: u16, gain: f32) {
+    let (length, channels) = (out.len(), usize::from(channels));
+    for (i, frame) in sound.chunks_exact(channels).take(length).enumerate() {
+        let slot = &mut out[(at + i) % length];
+        slot[0] += frame[0] * gain;
+        slot[1] += frame[channels - 1] * gain;
+    }
+}
+
+/// One pass of a pattern, made to loop without a seam. Stereo only if one of
+/// its instruments is.
 pub fn render_pattern(pattern: &Pattern, tempo: f64, beats_per_bar: u8, sounds: &Sounds) -> Audio {
     let length = pattern_frames(pattern, tempo, beats_per_bar);
     let step = frames_per_step(tempo);
     let steps = pattern.steps(beats_per_bar);
-    let mut out = vec![0.0_f32; length];
+    let mut out = vec![[0.0_f32; 2]; length];
+    let mut stereo = false;
     let mut drums: HashMap<DrumVoice, Vec<f32>> = HashMap::new();
-    let mut add = |at: usize, hit: &[f32], gain: f32| {
-        // A sound longer than the pattern is cut at one pass.
-        for (i, &sample) in hit.iter().take(length).enumerate() {
-            out[(at + i) % length] += sample * gain;
-        }
-    };
     for part in &pattern.parts {
         let pad = match &part.instrument {
             Instrument::Sample { asset_id } => sounds.get(asset_id).map(|a| convert_channels(a, 1)),
             _ => None,
         };
-        let mut played: HashMap<(u8, u16), Vec<f32>> = HashMap::new();
+        let mut played: HashMap<(u8, Option<u8>, u16), Voiced> = HashMap::new();
+        // Effects belong to the part, so it is mixed by itself first.
+        let mut own = match &part.instrument {
+            Instrument::Synth { patch } if patch.has_effects() => vec![[0.0_f32; 2]; length],
+            _ => Vec::new(),
+        };
+        let target = if own.is_empty() { &mut out } else { &mut own };
         for note in part.notes.iter().filter(|n| u32::from(n.step) < steps) {
             let late = if note.step % 2 == 1 {
                 f64::from(pattern.swing) * 0.33
@@ -52,31 +64,64 @@ pub fn render_pattern(pattern: &Pattern, tempo: f64, beats_per_bar: u8, sounds: 
             let at = ((f64::from(note.step) + late) * step).round() as usize;
             match &part.instrument {
                 Instrument::Synth { patch } => {
+                    let before = (patch.glide > 0.0)
+                        .then(|| previous(&part.notes, note, steps))
+                        .flatten();
                     // Parts repeat notes a lot; loudness is linear in
                     // velocity, so one rendering serves them all.
-                    let sound = played.entry((note.pitch, note.length)).or_insert_with(|| {
-                        let gate = (f64::from(note.length) * step).round() as usize;
-                        render_note(patch, note.pitch, gate, 1.0)
-                    });
-                    add(at, sound, note.velocity);
+                    let sound = played
+                        .entry((note.pitch, before, note.length))
+                        .or_insert_with(|| {
+                            let gate = (f64::from(note.length) * step).round() as usize;
+                            play_note(patch, note.pitch, before, gate, 1.0)
+                        });
+                    stereo |= sound.channels > 1;
+                    add(target, at, &sound.samples, sound.channels, note.velocity);
                 }
                 Instrument::Drum { voice } => {
                     let hit = drums.entry(*voice).or_insert_with(|| render_drum(*voice));
-                    add(at, hit, note.velocity * DRUM_LEVEL);
+                    add(target, at, hit, 1, note.velocity * DRUM_LEVEL);
                 }
                 Instrument::Sample { .. } => {
                     if let Some(pad) = &pad {
-                        add(at, &pad.samples, note.velocity);
+                        add(target, at, &pad.samples, 1, note.velocity);
                     }
                 }
             }
         }
+        if let Instrument::Synth { patch } = &part.instrument
+            && !own.is_empty()
+        {
+            loop_effects(patch, &mut own, step * f64::from(STEPS_PER_BEAT));
+            stereo = true;
+            for (slot, frame) in out.iter_mut().zip(&own) {
+                slot[0] += frame[0];
+                slot[1] += frame[1];
+            }
+        }
     }
     Audio {
-        channels: 1,
+        channels: 1 + u16::from(stereo),
         rate: RATE,
-        samples: out,
+        samples: if stereo {
+            out.into_iter().flatten().collect()
+        } else {
+            out.into_iter().map(|f| f[0]).collect()
+        },
     }
+}
+
+/// The pitch a note slides from: the nearest one that starts earlier, going
+/// round the loop. Notes of the same chord do not slide from each other.
+fn previous(notes: &[Note], note: &Note, steps: u32) -> Option<u8> {
+    notes
+        .iter()
+        .filter(|n| n.step != note.step && u32::from(n.step) < steps)
+        .min_by_key(|n| {
+            let ago = (u32::from(note.step) + steps - u32::from(n.step)) % steps;
+            (ago, n.pitch.abs_diff(note.pitch))
+        })
+        .map(|n| n.pitch)
 }
 
 fn amplitude(db: f32) -> f32 {
@@ -159,6 +204,11 @@ pub fn mix(song: &Song, sounds: &Sounds) -> Audio {
             };
             let channels = usize::from(source.channels);
             let gain = amplitude(track.gain_db) * amplitude(clip.gain_db) * master;
+            let mut gain = gain;
+            if repeats && source.channels > 1 {
+                // As loud as the same pattern would be in mono.
+                gain *= std::f32::consts::FRAC_1_SQRT_2;
+            }
             let [left, right] = pan_gains(track.pan, source.channels);
             for i in 0..clip.length as usize {
                 let mut at = clip.source_in as usize + i;

@@ -34,6 +34,10 @@ pub struct GenerateRequest {
     /// texture then have no effect.
     #[serde(default)]
     pub layers: Option<Vec<ad_dsp::Layer>>,
+    /// A sound built in the graph editor. It replaces the preset, whose id may
+    /// then be empty.
+    #[serde(default)]
+    pub graph: Option<ad_dsp::Graph>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -44,6 +48,11 @@ pub struct VariationInfo {
     pub peak_db: f64,
     /// Decibels the peak guard removed; 0 if it did nothing.
     pub limited_db: f64,
+    /// The seed that gives this variation as variation 0 of `graph`.
+    pub seed: u32,
+    /// Its own graph, if it was made from one.
+    pub graph: Option<ad_dsp::Graph>,
+    pub scopes: Vec<ad_dsp::Scope>,
 }
 
 /// One press of "Generate". The audio stays in memory until the next one.
@@ -91,6 +100,11 @@ pub struct AudioDevice {
 #[ts(export)]
 pub enum PlayTarget {
     Variation {
+        generation: u32,
+        index: u32,
+    },
+    /// A graph's variation before it is trimmed, faded, looped or reversed.
+    Draft {
         generation: u32,
         index: u32,
     },

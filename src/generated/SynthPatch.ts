@@ -32,4 +32,28 @@ sweep: number,
 /**
  * 0 is clean.
  */
-drive: number, gain: number, };
+drive: number, gain: number, 
+/**
+ * The wave that `morph` moves towards.
+ */
+into: Source, morph: number, 
+/**
+ * Detuned copies. With 1, `detune` is the older two-oscillator sound.
+ */
+voices: number, 
+/**
+ * How far the copies spread across the stereo field, 0 to 1.
+ */
+width: number, 
+/**
+ * Cents each copy wanders by itself.
+ */
+drift: number, 
+/**
+ * Slow movement of the filter and the morph, 0 to 1.
+ */
+motion: number, 
+/**
+ * Seconds to slide from the note before.
+ */
+glide: number, chorus: number, echo: number, reverb: number, };

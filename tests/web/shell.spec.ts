@@ -42,6 +42,16 @@ async function mockBackend(page: Page, open: boolean) {
       sweep: 1,
       drive: 0,
       gain: 0.5,
+      into: "sine",
+      morph: 0,
+      voices: 1,
+      width: 0,
+      drift: 0,
+      motion: 0,
+      glide: 0,
+      chorus: 0,
+      echo: 0,
+      reverb: 0,
     };
     const notes = (steps: number[], pitch: number) =>
       steps.map((step) => ({ step, length: 2, pitch, velocity: 0.8 }));
@@ -86,8 +96,55 @@ async function mockBackend(page: Page, open: boolean) {
         })),
       })),
     };
+    // A laser: two layers, each with movement underneath.
+    const wire = (from: number, to: number, port = "in", amount = 1) => ({ from, to, port, amount });
+    const at = (id: number, column: number, row: number, module: object) => ({
+      id,
+      x: column * 208,
+      y: row * 132,
+      module,
+    });
+    const tone = { type: "oscillator", wave: "saw", into: "sine", morph: 0, freq: 880 };
+    const curve = (...points: number[][]) => ({ type: "curve", points });
+    const graph = {
+      nodes: [
+        at(1, 0, 0, { ...tone, voices: 3, detune: 12, width: 0.5, drift: 0, table: [] }),
+        at(2, 0, 1, curve([0, 1], [0.3, 0.2], [1, -1])),
+        at(3, 1, 0, { type: "filter", kind: "low", cutoff: 4200, q: 2 }),
+        at(4, 1, 1, { type: "lfo", shape: "sine", rate: 9 }),
+        at(5, 2, 0, { type: "level", gain: 0.7, pan: 0 }),
+        at(6, 2, 1, curve([0, 0], [0.04, 1], [0.35, 0.5], [1, 0])),
+        at(7, 0, 2.2, { type: "noise", colour: "pink" }),
+        at(8, 1, 2.2, { type: "level", gain: 0.3, pan: 0 }),
+        at(9, 1, 3.2, curve([0, 1], [0.12, 0.2], [0.3, 0])),
+        at(10, 3, 1.1, {
+          type: "output",
+          gain: 1,
+          drive: 1,
+          start: 0,
+          end: 1,
+          fadeIn: 0,
+          fadeOut: 0,
+          blend: 0,
+          reverse: false,
+        }),
+      ],
+      wires: [
+        wire(1, 3),
+        wire(3, 5),
+        wire(5, 10),
+        wire(7, 8),
+        wire(8, 10),
+        wire(2, 1, "pitch", 24),
+        wire(4, 3, "cutoff", 1.5),
+        wire(6, 5, "level"),
+        wire(9, 8, "level"),
+      ],
+    };
+    let made = 0;
     let stored: unknown = song;
-    const invoke = async (command: string, args?: { request: { variations: number }; song?: unknown }) => {
+    type Request = { variations: number; graph: { nodes: { id: number }[] } | null };
+    const invoke = async (command: string, args?: { request: Request; song?: unknown }) => {
       if (command === "song") return structuredClone(stored);
       if (command === "save_song") {
         stored = args?.song;
@@ -95,34 +152,22 @@ async function mockBackend(page: Page, open: boolean) {
       }
       if (command === "song_info") return { frames: bar * 4, peakDb: -3.2, levels: [0.5] };
       if (command === "instruments") return [{ name: "Bass", patch }];
-      if (command === "preset_layers") {
-        return [
-          {
-            source: "saw",
-            gain: 0.5,
-            pan: 0,
-            freq: 880,
-            delay: 0,
-            length: 1,
-            env: [0, 0.2, 0.5, 0.3],
-            pitch: [
-              [0, 12],
-              [1, -12],
-            ],
-            lfo: null,
-            filter: { kind: "low", cutoff: 4000, q: 0.7, sweep: [] },
-            drive: null,
-            repeat: 0,
-          },
-        ];
-      }
+      if (command === "sound_graph") return graph;
       if (command === "list_presets") {
         return [{ id: "scifi.laser", name: "Laser", category: "scifi", ...preset }];
       }
       if (command === "generate") {
-        const variation = { durationSecs: 0.5, peakDb: -6, limitedDb: 0 };
         const request = args?.request;
-        return { id: 1, request, variations: Array(request?.variations).fill(variation) };
+        // Each module as loud as its volume curve would make it.
+        const levels = Array.from({ length: 48 }, (_, i) => Math.min(1, i / 3) * (1 - i / 48) ** 1.5);
+        const scopes = request?.graph?.nodes.map(({ id }) => ({ node: id, levels }));
+        const variation = { durationSecs: 0.5, peakDb: -6, limitedDb: 0, graph: request?.graph, scopes };
+        made += 1;
+        return {
+          id: made,
+          request,
+          variations: Array.from({ length: request?.variations ?? 0 }, (_, seed) => ({ ...variation, seed })),
+        };
       }
       if (command === "library") {
         const asset = {
@@ -195,10 +240,11 @@ for (const [width, height] of [
       });
     }
 
-    test("sound studio", async ({ page }) => {
+    test("quick sound studio", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");
       await page.getByRole("button", { name: "Sound FX Studio" }).click();
+      await page.getByRole("button", { name: "Quick" }).click();
       await page.getByRole("button", { name: "Generate" }).click();
       await expect(page.getByRole("button", { name: "Variation 8" })).toBeInViewport();
 
@@ -348,16 +394,109 @@ for (const [width, height] of [
       await page.screenshot({ path: `test-results/shots/${width}-scaled.png` });
     });
 
-    test("layer editor", async ({ page }) => {
+    test("graph editor", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");
       await page.getByRole("button", { name: "Sound FX Studio" }).click();
-      await page.getByRole("button", { name: "Generate" }).click();
-      await page.getByRole("button", { name: /Advanced/ }).click();
-      await expect(page.getByRole("group", { name: "Layer 1" })).toBeVisible();
+      const canvas = page.getByTestId("canvas");
+      const node = (name: string) => canvas.getByRole("button", { name, exact: true });
+      const wires = page.locator("[data-wire]");
+      await expect(wires).toHaveCount(9);
       const main = page.getByRole("main");
       expect(await main.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0);
-      await page.screenshot({ path: `test-results/shots/${width}-layers.png` });
+      expect(await main.evaluate((m) => m.scrollHeight - m.clientHeight)).toBe(0);
+      // The whole graph is in view, and nothing covers a module's own parts.
+      const area = await canvas.boundingBox();
+      const last = await node("Curve 3").boundingBox();
+      if (!area || !last) throw new Error("no graph");
+      expect(last.y + last.height).toBeLessThanOrEqual(area.y + area.height);
+      await page.screenshot({ path: `test-results/shots/${width}-graph.png` });
+
+      const middle = async (target: ReturnType<typeof node>) => {
+        const box = await target.boundingBox();
+        if (!box) throw new Error("not on screen");
+        return [box.x + box.width / 2, box.y + box.height / 2] as const;
+      };
+      const drag = async (from: readonly [number, number], to: readonly [number, number]) => {
+        await page.mouse.move(...from);
+        await page.mouse.down();
+        await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2);
+        await page.mouse.move(...to);
+        await page.mouse.up();
+      };
+
+      // Drag a wire from the LFO to the second level.
+      const plug = canvas.getByRole("button", { name: "Drag a wire from LFO" });
+      await drag(await middle(plug), await middle(node("Level 2")));
+      await expect(wires).toHaveCount(10);
+      await expect(page.getByLabel("Level 2 volume", { exact: true })).toHaveValue("1");
+      await page.keyboard.press("Delete");
+      await expect(wires).toHaveCount(9);
+      // A curve makes no sound, so the output refuses it.
+      await drag(
+        await middle(canvas.getByRole("button", { name: /from Curve 1/ })),
+        await middle(node("Output")),
+      );
+      await expect(wires).toHaveCount(9);
+
+      // Move a module; one undo puts it back.
+      const before = await middle(node("Noise"));
+      await drag(before, [before[0] + 60, before[1]]);
+      await expect.poll(async () => (await middle(node("Noise")))[0]).toBeGreaterThan(before[0] + 50);
+      await page.keyboard.press("Control+z");
+      await expect.poll(async () => (await middle(node("Noise")))[0]).toBeCloseTo(before[0], 0);
+
+      // An effect lands after the selected module, and is heard there.
+      await node("Filter").click();
+      await page.getByRole("toolbar", { name: "Add a module" }).getByRole("button", { name: "Echo" }).click();
+      await expect(page.locator('[data-wire="3-11-in"]')).toHaveCount(1);
+      await expect(page.locator('[data-wire="11-5-in"]')).toHaveCount(1);
+      await page.screenshot({ path: `test-results/shots/${width}-graph-echo.png` });
+
+      // A new source gets its own row, and the view follows it.
+      await page
+        .getByRole("toolbar", { name: "Add a module" })
+        .getByRole("button", { name: "Noise" })
+        .click();
+      const added = await node("Noise 2").boundingBox();
+      if (!added) throw new Error("not added");
+      expect(added.y).toBeGreaterThanOrEqual(area.y);
+      expect(added.y + added.height).toBeLessThanOrEqual(area.y + area.height);
+      await page.keyboard.press("Control+z");
+
+      // Draw on the volume curve: a click adds a point, dragging moves it.
+      await page.getByRole("button", { name: "Pitch · Oscillator" }).click();
+      const points = page.getByRole("slider", { name: /Pitch · Oscillator, point/ });
+      await expect(points).toHaveCount(3);
+      const curves = await page.getByTestId("curve-area").boundingBox();
+      if (!curves) throw new Error("no curve");
+      const spot = (x: number, y: number) =>
+        [curves.x + curves.width * x, curves.y + curves.height * y] as const;
+      await drag(spot(0.6, 0.3), spot(0.7, 0.5));
+      await expect(points).toHaveCount(4);
+      await expect(points.nth(2)).toHaveAttribute("aria-valuetext", /at 0\.350 s/);
+      await page.screenshot({ path: `test-results/shots/${width}-graph-curve.png` });
+      await page.keyboard.press("Control+z");
+      await expect(points).toHaveCount(3);
+
+      // Trim by dragging the end.
+      await page.getByRole("button", { name: "Trim and fades" }).click();
+      await drag([curves.x + curves.width - 3, curves.y + curves.height - 8], spot(0.8, 0.9));
+      await expect(page.getByRole("slider", { name: "End", exact: true })).toHaveAttribute(
+        "aria-valuenow",
+        "80",
+      );
+
+      // Draw a wave by hand.
+      await node("Oscillator").click();
+      await page.getByRole("combobox", { name: "Wave", exact: true }).selectOption("drawn");
+      const wave = await page.getByRole("img", { name: "Drawn wave" }).boundingBox();
+      if (!wave) throw new Error("no wave");
+      await drag([wave.x + 20, wave.y + 20], [wave.x + wave.width - 30, wave.y + wave.height - 20]);
+      await page.getByRole("button", { name: "Variations", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Variation 8" })).toBeInViewport();
+      expect(await main.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0);
+      await page.screenshot({ path: `test-results/shots/${width}-graph-wave.png` });
     });
 
     test("settings and the new project dialog", async ({ page }) => {

@@ -5,6 +5,7 @@ import { useEditor } from "../features/editor/store.ts";
 import { useLibrary } from "../features/library/store.ts";
 import { songFrames } from "../features/music/edit.ts";
 import { useMusic } from "../features/music/store.ts";
+import { useSfx } from "../features/sfx/store.ts";
 import { useStore } from "../lib/store.ts";
 import { Navigation } from "./Navigation.tsx";
 import { exportFocused, focusedAsset } from "./shortcuts.ts";
@@ -17,8 +18,11 @@ export function Toolbar() {
   const editing = workspace === "Audio Editor" && assetId !== null;
   const music = useMusic();
   const composing = workspace === "Music Studio";
-  const canUndo = composing ? music.past.length > 0 : editing && (past[assetId]?.length ?? 0) > 0;
-  const canRedo = composing ? music.future.length > 0 : editing && (future[assetId]?.length ?? 0) > 0;
+  const sfx = useSfx();
+  // Whose history the two buttons walk through.
+  const studio = composing ? music : workspace === "Sound FX Studio" && sfx.mode === "graph" ? sfx : null;
+  const canUndo = studio ? studio.past.length > 0 : editing && (past[assetId]?.length ?? 0) > 0;
+  const canRedo = studio ? studio.future.length > 0 : editing && (future[assetId]?.length ?? 0) > 0;
   const mixable = composing && music.song !== null && songFrames(music.song) > 0;
   const exportable = mixable ? "song" : focusedAsset();
   return (
@@ -62,7 +66,7 @@ export function Toolbar() {
             aria-label="Undo"
             title="Undo (Ctrl+Z)"
             disabled={!canUndo}
-            onClick={() => void (composing ? music.undo() : undo())}
+            onClick={() => void (studio ? studio.undo() : undo())}
           >
             <Undo2 size={15} />
           </Button>
@@ -71,7 +75,7 @@ export function Toolbar() {
             aria-label="Redo"
             title="Redo (Ctrl+Shift+Z)"
             disabled={!canRedo}
-            onClick={() => void (composing ? music.redo() : redo())}
+            onClick={() => void (studio ? studio.redo() : redo())}
           >
             <Redo2 size={15} />
           </Button>

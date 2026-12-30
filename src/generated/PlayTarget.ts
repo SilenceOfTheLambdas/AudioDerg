@@ -5,4 +5,4 @@ import type { Song } from "./Song";
 /**
  * Something that can be played or drawn.
  */
-export type PlayTarget = { "kind": "variation", generation: number, index: number, } | { "kind": "asset", id: string, } | { "kind": "song", song: Song, } | { "kind": "pattern", pattern: Pattern, tempo: number, beats: number, };
+export type PlayTarget = { "kind": "variation", generation: number, index: number, } | { "kind": "draft", generation: number, index: number, } | { "kind": "asset", id: string, } | { "kind": "song", song: Song, } | { "kind": "pattern", pattern: Pattern, tempo: number, beats: number, };

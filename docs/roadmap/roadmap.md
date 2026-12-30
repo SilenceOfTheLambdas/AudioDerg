@@ -72,7 +72,7 @@ Ideas for later, not planned: piano and other sampled instruments (needs CC0 or 
 Approved on 2026-12-30, before M6. Each stage gives something to try.
 
 1. **Look, logo and icons** — built on 2026-12-30 ([design](../design/ui-ux.md)). Checked in Chromium at 1280 × 720 and 1920 × 1080, at 150% interface scale, and in the real app at 1440 × 900.
-2. **Sound engine 2 and graph editor** — a node graph plus volume, pitch and cutoff curves drawn on the waveform; a richer synth voice (unison, wave morphing, drift, glide, chorus, echo, reverb). Engine 1 stays so saved sounds do not change.
+2. **Sound engine 2 and graph editor** — a node graph plus volume, pitch and cutoff curves drawn on the waveform; a richer synth voice (unison, wave morphing, drift, glide, chorus, echo, reverb) with six new instruments. Built on 2026-12-30 ([engine](../architecture/synthesis-dsp.md#engine-2-graph), [ADR-0010](../decisions/0010-graph-engine.md)). Checked by unit, layout and real-app tests; how the new instruments and effects sound has not been judged by ear.
 3. **Synth generator** — sound pad, layered soundscapes, smooth chords and an intensity curve; then risers, sweeps and drones.
 4. **Beat systems** — even-spacing rhythms per lane, per-step loudness, chance, rolls and timing, a beat map with variations, chord and arpeggio tools, fills and live pads.
 5. **Fedora package** — RPM with menu entry; check the icon in the menu, taskbar and window on KDE.

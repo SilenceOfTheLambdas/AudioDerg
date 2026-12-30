@@ -58,7 +58,7 @@ fn main() {
             audio::list_presets,
             audio::generate,
             audio::play,
-            audio::preset_layers,
+            audio::sound_graph,
             audio::save_variation,
             audio::waveform,
             library::watch_drops,

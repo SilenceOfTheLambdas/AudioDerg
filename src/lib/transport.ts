@@ -6,7 +6,9 @@ import { guard } from "./store.ts";
 
 export function targetKey(target: PlayTarget) {
   if (target.kind === "asset") return `asset:${target.id}`;
-  if (target.kind === "variation") return `variation:${target.generation}:${target.index}`;
+  if (target.kind === "variation" || target.kind === "draft") {
+    return `${target.kind}:${target.generation}:${target.index}`;
+  }
   return target.kind === "song" ? "song" : `pattern:${target.pattern.id}`;
 }
 

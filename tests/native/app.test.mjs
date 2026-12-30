@@ -57,6 +57,9 @@ async function launch() {
 
 const button = (browser, text) => browser.$(`//button[normalize-space(.)="${text}"]`);
 const label = (browser, name) => browser.$(`[aria-label="${name}"]`);
+/** The button that adds this kind of module to the graph. */
+const addModule = (browser, name) =>
+  browser.$(`//*[@aria-label="Add a module"]//button[normalize-space(.)="${name}"]`);
 /** Input belonging to the visible <label> with this text. */
 const field = async (browser, text) => {
   const id = await browser.$(`//label[normalize-space(.)="${text}"]`).getAttribute("for");
@@ -83,7 +86,10 @@ test("create, save, reopen and lock a project", { timeout: 120_000 }, async () =
   await label(browser, "Save project").click(); // leaving the field stores it
   await browser.$('[role="status"]').waitForExist();
   await browser.saveScreenshot(join(shots, "project.png"));
-  assert.ok(await browser.execute(() => document.fonts.check('13px "Inter"')), "bundled font loaded");
+  assert.ok(
+    await browser.execute(() => document.fonts.check('13px "Instrument Sans Variable"')),
+    "bundled font loaded",
+  );
 
   // A second window must not be able to take the same project.
   const second = await launch();
@@ -129,6 +135,8 @@ test("generate, play, pause and loop on the real audio stack", {
   const app = await launch();
   const { browser } = app;
   await browser.$('//nav//button[contains(., "Sound FX") or @aria-label="Sound FX Studio"]').click();
+  await button(browser, "Quick").waitForExist();
+  await button(browser, "Quick").click();
   await button(browser, "Generate").waitForEnabled();
   const position = async () => (await browser.$('[data-testid="position"]').getText()).trim();
   const enabled = (name) => label(browser, name).waitForEnabled({ timeout: 5_000 });
@@ -151,6 +159,32 @@ test("generate, play, pause and loop on the real audio stack", {
   await enabled("Pause");
   assert.equal(await browser.$('footer [role="alert"]').isExisting(), false);
   await browser.saveScreenshot(join(shots, "sfx.png"));
+
+  // The second variation as a graph, changed while it goes round.
+  const nodes = async () => (await browser.$$("[data-node]")).length;
+  const until = (check) => browser.waitUntil(check, { timeout: 10_000, interval: 50 });
+  await button(browser, "Open in graph").click();
+  await until(async () => (await nodes()) > 3);
+  await enabled("Pause");
+  await until(() => browser.$('[aria-label="Waveform of the sound"]').isExisting());
+  await browser.saveScreenshot(join(shots, "graph.png"));
+  const count = await nodes();
+  await addModule(browser, "Echo").click();
+  await until(async () => (await nodes()) === count + 1);
+  // Its picture is drawn once the new sound is ready.
+  const changed = Date.now();
+  await until(async () => (await browser.$$('[aria-label="Echo"] rect')).length > 0);
+  console.log(`an edit was rendered within ${Date.now() - changed} ms (debug build)`);
+  await new Promise((r) => setTimeout(r, 1500)); // longer than the sound
+  assert.ok(await label(browser, "Pause").isExisting(), "still going round after the edit");
+  assert.equal(await browser.$('[role="alert"]').isExisting(), false);
+  await browser.saveScreenshot(join(shots, "graph-echo.png"));
+  await label(browser, "Undo").click();
+  await until(async () => (await nodes()) === count);
+  await button(browser, "Variations").click();
+  await label(browser, "Variation 8").waitForExist({ timeout: 15_000 });
+  await label(browser, "Variation 4").click();
+  await enabled("Pause");
   await app.quit();
 });
 
@@ -166,10 +200,11 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
 
   await workspace("Sound FX Studio");
-  await button(browser, "Generate").waitForEnabled();
-  await button(browser, "Generate").click();
-  await button(browser, "Save to library").waitForEnabled();
-  await button(browser, "Save to library").click();
+  await label(browser, "Output").waitForExist();
+  await addModule(browser, "Room").click();
+  await browser.waitUntil(async () => (await browser.$$('[aria-label="Room"] rect')).length > 0);
+  await button(browser, "Save").waitForEnabled();
+  await button(browser, "Save").click();
   await button(browser, "Saved").waitForExist();
   await browser.saveScreenshot(join(shots, "saved.png"));
 
@@ -190,10 +225,42 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
       );
   const before = hashes();
 
-  // Edit the generated sound: the second row, as the import is newer.
-  const second = (await browser.$$(rows))[1];
+  // The generated sound is the second row, as the import is newer. It opens
+  // again as the graph it was made from.
+  const chooseSecond = async () =>
+    (await browser.$$(rows))[1].$("button[aria-pressed]:not([aria-label])").click();
+  await chooseSecond();
+  await button(browser, "Vary again").click();
+  await label(browser, "Room").waitForExist();
+  // A library sound inside the graph.
+  await addModule(browser, "Sample").click();
+  await until(async () => (await count('[aria-label="Sample"] rect')) > 0);
+  // Drag a wire from it into the filter. The driver's pointer is scripted, and
+  // a scripted pointer cannot be captured.
+  await browser.execute(() => {
+    Element.prototype.setPointerCapture = () => {};
+  });
+  const wires = () => count("[data-wire]");
+  const joined = await wires();
+  const middle = async (element) => {
+    const { x, y } = await element.getLocation();
+    const { width, height } = await element.getSize();
+    return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+  };
+  await browser
+    .action("pointer")
+    .move(await middle(label(browser, "Drag a wire from Sample")))
+    .down()
+    .move({ duration: 100, ...(await middle(label(browser, "Filter 1"))) })
+    .up()
+    .perform();
+  await until(async () => (await wires()) === joined + 1);
+  assert.equal(await browser.$('[role="alert"]').isExisting(), false);
+  await browser.saveScreenshot(join(shots, "graph-sample.png"));
+  await workspace("Asset Library");
+  await until(async () => (await count(rows)) === 2);
   // This driver does not send double-clicks, so go through the inspector.
-  await second.$("button[aria-pressed]:not([aria-label])").click();
+  await chooseSecond();
   await button(browser, "Edit").click();
   await browser.$('[role="toolbar"][aria-label="Edit"]').waitForExist();
   const edits = () => count('section[aria-label="Edits"] li');

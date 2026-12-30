@@ -2,24 +2,50 @@ import { create } from "zustand";
 import type { Asset } from "../../generated/Asset.ts";
 import type { GenerateRequest } from "../../generated/GenerateRequest.ts";
 import type { Generation } from "../../generated/Generation.ts";
+import type { Graph } from "../../generated/Graph.ts";
 import type { PresetInfo } from "../../generated/PresetInfo.ts";
 import { ipc } from "../../lib/ipc.ts";
 import { guard, useStore } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
 import { useLibrary } from "../library/store.ts";
+import { removeNode, unjoin } from "./graph.ts";
 
 export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] as number;
 
+const HISTORY = 100;
+/** Edits with the same tag this close together are one step of undo. */
+const MERGE_MS = 800;
+/** After the last edit, how long until the sound is played again. */
+const HEAR_MS = 220;
+
 export type Form = GenerateRequest & { seedLocked: boolean };
+
+/** What the graph editor edits. */
+export type Sound = Pick<GenerateRequest, "presetId" | "durationSecs" | "pitch" | "randomness" | "seed"> & {
+  graph: Graph;
+};
+
+/** What is selected in the graph. */
+export type Picked = { node: number } | { wire: string } | null;
 
 /** The controls a preset sets, also the values a double-click restores. */
 export function presetDefaults(preset: PresetInfo) {
   const { id, durationSecs, intensity, texture, randomness } = preset;
-  return { presetId: id, durationSecs, pitch: 0, intensity, texture, randomness, layers: null };
+  return {
+    presetId: id,
+    durationSecs,
+    pitch: 0,
+    intensity,
+    texture,
+    randomness,
+    layers: null,
+    graph: null,
+  };
 }
 
 type Sfx = {
   presets: PresetInfo[];
+  mode: "graph" | "quick";
   form: Form;
   generation: Generation | null;
   selected: number;
@@ -28,104 +54,351 @@ type Sfx = {
   /** Variations of this generation already in the library. */
   saved: number[];
   busy: boolean;
+
+  sound: Sound | null;
+  past: Sound[];
+  future: Sound[];
+  picked: Picked;
+  /** Goes up when the canvas should show the whole graph again. */
+  fit: number;
+  /** Play the sound again after each change. */
+  autoPlay: boolean;
+
   connect: () => Promise<void>;
+  /** The studio is on screen. */
+  opened: () => Promise<void>;
+  setMode: (mode: Sfx["mode"]) => Promise<void>;
   change: (changes: Partial<Form>) => void;
   choosePreset: (id: string) => void;
-  editLayers: (on: boolean) => Promise<void>;
   generate: () => Promise<void>;
   select: (index: number) => Promise<void>;
   play: () => Promise<void>;
   pin: () => void;
   swap: () => Promise<void>;
   save: (index: number) => Promise<void>;
-  varyAgain: (asset: Asset) => void;
+  varyAgain: (asset: Asset) => Promise<void>;
+
+  /** Start the graph from a preset, or from a plain tone with an empty id. */
+  startFrom: (presetId: string) => Promise<void>;
+  /** Turn the variation in front, or the preset as set, into a graph. */
+  openInGraph: () => Promise<void>;
+  edit: (change: (sound: Sound) => Sound, options?: EditOptions) => void;
+  editGraph: (change: (graph: Graph) => Graph, options?: EditOptions) => void;
+  undo: () => void;
+  redo: () => void;
+  pick: (picked: Picked) => void;
+  /** Delete the selected module or wire. */
+  removePicked: () => void;
+  setAutoPlay: (on: boolean) => void;
 };
 
-export const useSfx = create<Sfx>((set, get) => ({
-  presets: [],
-  form: {
-    presetId: "",
-    durationSecs: 1,
-    pitch: 0,
-    intensity: 50,
-    texture: 50,
-    randomness: 25,
-    seed: newSeed(),
-    seedLocked: false,
-    variations: 8,
-    layers: null,
-  },
-  generation: null,
-  selected: 0,
-  pinned: null,
-  saved: [],
-  busy: false,
-  connect: async () => {
-    await guard(async () => {
-      const presets = await ipc.listPresets();
-      set({ presets });
-      const first = presets[0];
-      if (first && !get().form.presetId) get().choosePreset(first.id);
-    });
-  },
-  change: (changes) => set({ form: { ...get().form, ...changes } }),
-  choosePreset: (id) => {
-    const preset = get().presets.find((p) => p.id === id);
-    if (preset) get().change(presetDefaults(preset));
-  },
-  editLayers: async (on) => {
-    const { presetId, intensity, texture } = get().form;
-    if (!on) return get().change({ layers: null });
-    await guard(async () => get().change({ layers: await ipc.presetLayers(presetId, intensity, texture) }));
-  },
-  generate: async () => {
-    const { form, busy } = get();
-    if (busy || !form.presetId) return;
-    const { seedLocked, ...values } = form;
-    const request = { ...values, seed: seedLocked ? form.seed : newSeed() };
-    set({ busy: true });
-    await guard(async () => {
-      const generation = await ipc.generate(request);
-      get().change({ seed: request.seed });
-      set({ generation, selected: 0, pinned: null, saved: [] });
-      useStore.setState({ error: null });
-      await get().play();
-    });
-    set({ busy: false });
-  },
-  select: async (index) => {
-    if (!get().generation?.variations[index]) return;
-    set({ selected: index });
-    await get().play();
-  },
-  play: async () => {
+type EditOptions = {
+  /** Joins quick repeats into one step of undo; a tag from `gesture()` always does. */
+  tag?: string;
+  /** The sound stays the same, such as when a module is moved. */
+  silent?: boolean;
+};
+
+let gestures = 0;
+/** A tag for everything one drag does. */
+export const gesture = () => `drag:${++gestures}`;
+
+let lastTag = "";
+let lastAt = 0;
+let rendering = false;
+/** Variations asked for while an earlier render was running. */
+let wanted: number | null = null;
+let hearing: ReturnType<typeof setTimeout> | undefined;
+/** What the quick view last showed, made again when it returns. */
+let lastQuick: { request: GenerateRequest; selected: number } | null = null;
+
+const requestOf = (sound: Sound, variations: number): GenerateRequest => ({
+  ...sound,
+  intensity: 0,
+  texture: 0,
+  layers: null,
+  variations,
+});
+
+/** "Laser 3", if there is a 1 and a 2. */
+function freeName(base: string) {
+  const taken = new Set(useLibrary.getState().library.assets.map((a) => a.name));
+  let n = 1;
+  while (taken.has(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
+}
+
+export const useSfx = create<Sfx>((set, get) => {
+  const show = (generation: Generation, selected = 0) =>
+    set({ generation, selected, pinned: null, saved: [] });
+
+  /** Let the change be heard: swapped into what is playing, or played again. */
+  function hear() {
+    clearTimeout(hearing);
+    const { state, loaded, stop } = useTransport.getState();
+    const mine = loaded?.startsWith("variation:") ?? false;
+    const playing = mine && state.status === "playing";
+    // Resuming would play what it was before the change.
+    if (mine && state.status === "paused") void stop();
+    if (playing && (state.looping || !get().autoPlay)) return void playSelected(true);
+    if (get().autoPlay) hearing = setTimeout(() => void playSelected(false), HEAR_MS);
+  }
+
+  async function playSelected(keep: boolean) {
     const { generation, selected } = get();
-    if (generation) {
-      await useTransport.getState().play({ kind: "variation", generation: generation.id, index: selected });
+    if (!generation) return;
+    const target = { kind: "variation" as const, generation: generation.id, index: selected };
+    await useTransport.getState().play(target, keep ? { keep } : undefined);
+  }
+
+  /** Make the sound again. Only the newest state is made if edits pile up. */
+  async function render(variations = 1, audible = true) {
+    wanted = variations;
+    if (rendering) return;
+    rendering = true;
+    while (wanted !== null) {
+      const count: number = wanted;
+      wanted = null;
+      const { sound, mode } = get();
+      if (!sound || mode !== "graph") break;
+      await guard(async () => {
+        const generation = await ipc.generate(requestOf(sound, count), true);
+        // Something newer, or the other view, is on its way.
+        if (wanted !== null || get().mode !== "graph") return;
+        show(generation);
+        useStore.setState({ error: null });
+        if (audible) hear();
+      });
     }
-  },
-  pin: () => set({ pinned: get().pinned === get().selected ? null : get().selected }),
-  swap: async () => {
-    const { pinned, selected } = get();
-    if (pinned === null || pinned === selected) return;
-    set({ selected: pinned, pinned: selected });
-    await get().play();
-  },
-  save: async (index) => {
-    const { generation, presets } = get();
-    if (!generation || !useStore.getState().app?.project) return;
-    const preset = presets.find((p) => p.id === generation.request.presetId);
-    const name = `${preset?.name ?? "Sound"} ${index + 1}`;
-    const ok = await guard(async () => {
-      const asset = await ipc.saveVariation(generation.id, index, name);
-      await useLibrary.getState().refresh();
-      useStore.setState({ notice: `Saved “${asset.name}” to the library` });
-    });
-    if (ok && get().generation?.id === generation.id) set({ saved: [...get().saved, index] });
-  },
-  varyAgain: (asset) => {
-    if (!asset.request) return;
-    set({ form: { ...asset.request, seedLocked: true } });
-    useStore.getState().show("Sound FX Studio");
-  },
-}));
+    rendering = false;
+  }
+
+  function push(sound: Sound, tag = "") {
+    const { sound: before, past } = get();
+    const now = Date.now();
+    const joined =
+      tag !== "" && tag === lastTag && (/^(drag:|variation$)/.test(tag) || now - lastAt < MERGE_MS);
+    lastTag = tag;
+    lastAt = now;
+    set({ sound, future: [], past: joined || !before ? past : [...past, before].slice(-HISTORY) });
+  }
+
+  /** A graph from elsewhere takes the canvas. */
+  function load(sound: Sound, audible: boolean) {
+    push(sound);
+    // What the quick view made does not belong to this graph.
+    const generation = get().mode === "graph" ? get().generation : null;
+    set({ mode: "graph", generation, picked: null, fit: get().fit + 1 });
+    void render(1, audible);
+  }
+
+  return {
+    presets: [],
+    mode: "graph",
+    form: {
+      presetId: "",
+      durationSecs: 1,
+      pitch: 0,
+      intensity: 50,
+      texture: 50,
+      randomness: 25,
+      seed: newSeed(),
+      seedLocked: false,
+      variations: 8,
+      layers: null,
+      graph: null,
+    },
+    generation: null,
+    selected: 0,
+    pinned: null,
+    saved: [],
+    busy: false,
+    sound: null,
+    past: [],
+    future: [],
+    picked: null,
+    fit: 0,
+    autoPlay: true,
+
+    connect: async () => {
+      await guard(async () => {
+        const presets = await ipc.listPresets();
+        set({ presets });
+        const first = presets[0];
+        if (first && !get().form.presetId) get().choosePreset(first.id);
+      });
+    },
+    opened: async () => {
+      const { mode, sound, presets, form } = get();
+      const preset = presets.find((p) => p.id === form.presetId);
+      if (mode !== "graph" || sound || !preset) return;
+      await guard(async () => {
+        const request = { ...form, ...presetDefaults(preset), randomness: 0 };
+        const graph = await ipc.soundGraph(request, 0);
+        if (get().sound) return;
+        const { id: presetId, durationSecs, randomness } = preset;
+        load({ presetId, durationSecs, pitch: 0, randomness, seed: form.seed, graph }, false);
+      });
+    },
+    setMode: async (mode) => {
+      if (mode === get().mode) return;
+      if (mode === "graph") {
+        const { generation, selected } = get();
+        if (generation) lastQuick = { request: generation.request, selected };
+        set({ mode, generation: null });
+        if (get().sound) await render(1, false);
+        else await get().opened();
+        return;
+      }
+      clearTimeout(hearing);
+      set({ mode, generation: null });
+      const last = lastQuick;
+      if (!last) return;
+      await guard(async () => {
+        const generation = await ipc.generate(last.request, true);
+        if (get().mode === "quick" && !get().generation) show(generation, last.selected);
+      });
+    },
+    change: (changes) => set({ form: { ...get().form, ...changes } }),
+    choosePreset: (id) => {
+      const preset = get().presets.find((p) => p.id === id);
+      if (preset) get().change(presetDefaults(preset));
+    },
+    generate: async () => {
+      const { form, busy, mode, generation, sound } = get();
+      if (mode === "graph") {
+        if (!sound) return;
+        // Asked again: another set.
+        if (generation && generation.variations.length > 1) push({ ...sound, seed: newSeed() }, "seed");
+        await render(form.variations);
+        return;
+      }
+      if (busy || !form.presetId) return;
+      const { seedLocked, ...values } = form;
+      const request = { ...values, seed: seedLocked ? form.seed : newSeed() };
+      set({ busy: true });
+      await guard(async () => {
+        const made = await ipc.generate(request);
+        get().change({ seed: request.seed });
+        show(made);
+        useStore.setState({ error: null });
+        await get().play();
+      });
+      set({ busy: false });
+    },
+    select: async (index) => {
+      const { generation, sound, mode } = get();
+      const variation = generation?.variations[index];
+      if (!variation) return;
+      set({ selected: index });
+      if (mode === "graph" && sound && variation.graph) {
+        // The canvas shows the variation being heard, ready to be changed.
+        push({ ...sound, graph: variation.graph, seed: variation.seed }, "variation");
+      }
+      clearTimeout(hearing);
+      await get().play();
+    },
+    play: () => playSelected(false),
+    pin: () => set({ pinned: get().pinned === get().selected ? null : get().selected }),
+    swap: async () => {
+      const { pinned, selected } = get();
+      if (pinned === null || pinned === selected) return;
+      set({ pinned: selected });
+      await get().select(pinned);
+    },
+    save: async (index) => {
+      const { generation, presets } = get();
+      if (!generation || !useStore.getState().app?.project) return;
+      const preset = presets.find((p) => p.id === generation.request.presetId);
+      const ok = await guard(async () => {
+        const asset = await ipc.saveVariation(generation.id, index, freeName(preset?.name ?? "Sound"));
+        await useLibrary.getState().refresh();
+        useStore.setState({ notice: `Saved “${asset.name}” to the library` });
+      });
+      if (ok && get().generation?.id === generation.id) set({ saved: [...get().saved, index] });
+    },
+    varyAgain: async (asset) => {
+      const { request } = asset;
+      if (!request) return;
+      useStore.getState().show("Sound FX Studio");
+      if (!request.graph && !request.layers) {
+        await get().setMode("quick");
+        set({ form: { ...request, seedLocked: true } });
+        return;
+      }
+      await guard(async () => {
+        const graph = await ipc.soundGraph(request, asset.variation ?? 0);
+        const { presetId, durationSecs, randomness, seed } = request;
+        // Layers become a graph with the pitch already in it.
+        const pitch = request.graph ? request.pitch : 0;
+        load({ presetId, durationSecs, pitch, randomness, seed, graph }, false);
+      });
+    },
+
+    startFrom: async (presetId) => {
+      const preset = get().presets.find((p) => p.id === presetId);
+      await guard(async () => {
+        const settings = preset ? presetDefaults(preset) : { presetId: "", durationSecs: 1, randomness: 25 };
+        const graph = await ipc.soundGraph({ ...get().form, ...settings, graph: null, randomness: 0 }, 0);
+        const { durationSecs, randomness } = settings;
+        load({ presetId, durationSecs, pitch: 0, randomness, seed: newSeed(), graph }, true);
+      });
+    },
+    openInGraph: async () => {
+      const { generation, selected, form } = get();
+      const made = generation && !generation.request.graph ? generation : null;
+      const { seedLocked: _, ...values } = form;
+      const request = made?.request ?? { ...values, randomness: 0 };
+      await guard(async () => {
+        const graph = await ipc.soundGraph(request, made ? selected : 0);
+        if (made) lastQuick = { request, selected };
+        const { presetId, durationSecs, seed } = request;
+        load({ presetId, durationSecs, pitch: 0, randomness: form.randomness, seed, graph }, true);
+      });
+    },
+    edit: (change, { tag, silent } = {}) => {
+      const { sound } = get();
+      if (!sound) return;
+      const next = change(sound);
+      if (next === sound) return;
+      push(next, tag);
+      if (!silent) void render();
+    },
+    editGraph: (change, options) =>
+      get().edit((sound) => {
+        const graph = change(sound.graph);
+        return graph === sound.graph ? sound : { ...sound, graph };
+      }, options),
+    undo: () => {
+      const { sound, past, future } = get();
+      const previous = past.at(-1);
+      if (!sound || !previous) return;
+      lastTag = "";
+      set({ sound: previous, past: past.slice(0, -1), future: [sound, ...future] });
+      void render();
+    },
+    redo: () => {
+      const { sound, past, future } = get();
+      const [next, ...rest] = future;
+      if (!sound || !next) return;
+      lastTag = "";
+      set({ sound: next, past: [...past, sound], future: rest });
+      void render();
+    },
+    pick: (picked) => set({ picked }),
+    removePicked: () => {
+      const { picked, editGraph } = get();
+      if (!picked) return;
+      editGraph((graph) => ("node" in picked ? removeNode(graph, picked.node) : unjoin(graph, picked.wire)));
+      set({ picked: null });
+    },
+    setAutoPlay: (autoPlay) => {
+      if (!autoPlay) clearTimeout(hearing);
+      set({ autoPlay });
+    },
+  };
+});
+
+/** Undo and redo act on the graph while it is in front. */
+export const editingGraph = () =>
+  useStore.getState().workspace === "Sound FX Studio" && useSfx.getState().mode === "graph";

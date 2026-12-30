@@ -6,6 +6,7 @@ import { AssetDetails } from "../features/library/AssetDetails.tsx";
 import { useLibrary } from "../features/library/store.ts";
 import { ClipDetails, PartDetails } from "../features/music/MusicInspector.tsx";
 import { useMusic } from "../features/music/store.ts";
+import { GraphInspector } from "../features/sfx/GraphInspector.tsx";
 import { useSfx } from "../features/sfx/store.ts";
 import { useStore } from "../lib/store.ts";
 
@@ -37,6 +38,7 @@ function SoundDetails() {
 export function Inspector() {
   const workspace = useStore((s) => s.workspace);
   const hasSound = useSfx((s) => s.generation !== null) && workspace === "Sound FX Studio";
+  const graph = useSfx((s) => s.mode === "graph") && workspace === "Sound FX Studio";
   const { app, changeSettings } = useStore();
   const collapsed = app?.settings.inspectorCollapsed ?? false;
   const project = app?.project;
@@ -71,7 +73,9 @@ export function Inspector() {
         <h2 className="font-semibold">Inspector</h2>
         {toggle}
       </div>
-      {workspace === "Music Studio" && project ? (
+      {graph ? (
+        <GraphInspector />
+      ) : workspace === "Music Studio" && project ? (
         musicView === "patterns" ? (
           <PartDetails />
         ) : (

@@ -58,7 +58,7 @@ export function AssetDetails({ asset }: { asset: Asset }) {
         <Button disabled={asset.missing} onClick={() => useExport.getState().open([asset.id])}>
           Export
         </Button>
-        {asset.request && <Button onClick={() => useSfx.getState().varyAgain(asset)}>Vary again</Button>}
+        {asset.request && <Button onClick={() => void useSfx.getState().varyAgain(asset)}>Vary again</Button>}
       </div>
       <Saved label="Name" value={asset.name} onSave={(name) => save({ name })} />
       <label className="block text-text-muted">

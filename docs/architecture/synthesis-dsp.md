@@ -1,8 +1,8 @@
 # Synthesis and DSP architecture
 
-Status: sound effects, edit rendering and export are built; the music generator and pattern instruments are built.
+Status: built. There are two sound engines: layers (engine 1, the Quick view and presets) and graphs (engine 2, the graph editor).
 
-## Recipe
+## Engine 1: recipe
 
 A sound is fully described by serialisable data:
 
@@ -69,16 +69,39 @@ Each preset declares how the four macros move its underlying parameters (target,
 
 ## As built in Milestone 2
 
-- Output is mono unless a layer is panned (added in Milestone 3, with the layer editor). Edited layers replace the preset layers; randomness then scatters pitch, level, cutoff and length.
+- Output is mono unless a layer is panned (added in Milestone 3). Assets saved from the former layer editor still open, as graphs.
 - Envelope, delay and length values are fractions of the sound, so a preset keeps its shape at any duration.
 - A preset's intensity and texture rules are JSON pointers with a linear range. Pitch shifts every oscillator and filter together.
 - Oversampling is a light two-point average, not a filtered 2× stage.
 - A non-finite sample is replaced with silence, not reported as an error. Tests check that no factory preset produces one.
 - Every render gets 2 ms fades at both ends.
 
+## Engine 2: graph
+
+[ADR-0010](../decisions/0010-graph-engine.md) explains why. A graph has up to 64 modules and 160 wires and exactly one output.
+
+| Module                   | Does                                                                                 | Can be moved       |
+| ------------------------ | ------------------------------------------------------------------------------------ | ------------------ |
+| Oscillator               | sine, triangle, square, saw or a drawn cycle, morphing into another; 1–7 voices       | pitch, morph       |
+| Noise, Sample            | white, pink or brown; a library sound                                                 | sample pitch       |
+| Filter                   | low, high or band pass                                                                | cutoff             |
+| Drive, Ring, Comb        | soft, hard, crush or fold; multiply by a sine; a tuned, ringing delay                 | amount, pitch, mix |
+| Level                    | volume and pan                                                                        | volume             |
+| Chorus, Echo, Room       | stereo width; repeats; Freeverb-style reverb                                          | mix                |
+| Curve, LFO               | a drawn line over the whole sound; seven repeating or random shapes                   | —                  |
+| Output                   | gain, drive, trim, fades, reverse and blending the end into the start                 | —                  |
+
+- Modules run in dependency order in blocks of 256 frames, in mono until something makes stereo.
+- Drawn cycles have 64 points and are played from copies with fewer harmonics as the pitch rises, so they do not alias.
+- A render also returns the sound before trimming and fades, which the curves are drawn over, and 48 levels per module for the pictures on the canvas.
+- Random values depend on the seed and the module's number, so adding a module does not change the others.
+- Variation 0 is the graph itself. The others move values around it; the ends of curves stay put.
+
 ## Pattern instruments
 
-The synth voice (`ad-dsp/src/voice.rs`) is one or two oscillators plus a sub sine, a resonant low-pass filter with a falling sweep, an ADSR envelope and soft drive. Drum voices are fixed layer recipes rendered by the sound-effect engine. Both are deterministic.
+The synth voice (`ad-dsp/src/voice.rs`) is one or two oscillators plus a sub sine, a resonant low-pass filter with a falling sweep, an ADSR envelope and soft drive. It can also morph between two waves, stack up to seven drifting voices across the stereo field, sway slowly and glide from the note before. All of that is off in older songs, which render bit for bit as before (tested).
+
+Chorus, echo (dotted eighths) and reverb apply to a whole part. The loop runs through them once beforehand, at least four seconds of it, so what rings on is heard at the start. A pattern becomes stereo when one of its parts is, at the same loudness. Drum voices are fixed layer recipes rendered by the sound-effect engine. Both are deterministic.
 
 ## Music generator
 

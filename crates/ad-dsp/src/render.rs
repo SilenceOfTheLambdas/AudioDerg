@@ -4,9 +4,9 @@ use crate::dsp::{self, DcBlocker, NoiseColour, Random, Response, Svf, derive_see
 use crate::recipe::{Drive, DriveKind, FilterKind, Layer, Recipe, Source};
 
 /// -0.3 dBFS.
-const CEILING: f64 = 0.966;
+pub(crate) const CEILING: f64 = 0.966;
 /// Fades at both ends, so no sound starts or stops with a click.
-const EDGE_SECS: f64 = 0.002;
+pub(crate) const EDGE_SECS: f64 = 0.002;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rendered {
@@ -32,12 +32,13 @@ fn clip(x: f64, kind: DriveKind, amount: f64) -> f64 {
 
 /// Drive with 2x oversampling: clip a midpoint as well and average, which
 /// softens the harshest aliasing for very little cost.
-struct Driver {
+#[derive(Default)]
+pub(crate) struct Driver {
     previous: f64,
 }
 
 impl Driver {
-    fn process(&mut self, x: f64, drive: &Drive) -> f64 {
+    pub(crate) fn process(&mut self, x: f64, drive: &Drive) -> f64 {
         if drive.amount <= 0.0 {
             return x;
         }
@@ -48,7 +49,7 @@ impl Driver {
 }
 
 /// Attack, decay, sustain, release over a layer position `t` in 0..1.
-fn envelope([attack, decay, sustain, release]: [f64; 4], t: f64) -> f64 {
+pub(crate) fn envelope([attack, decay, sustain, release]: [f64; 4], t: f64) -> f64 {
     let body = if t < attack {
         t / attack
     } else if t < attack + decay {

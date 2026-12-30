@@ -135,6 +135,38 @@ fn steps_land_on_the_beat_swing_delays_and_tails_wrap() {
 }
 
 #[test]
+fn a_wide_patch_makes_the_pattern_stereo_without_raising_it() {
+    let empty = Sounds::new();
+    let mut patch = synth_presets()[0].patch.clone();
+    patch.voices = 5;
+    let synth = |patch: &ad_dsp::SynthPatch| Instrument::Synth {
+        patch: patch.clone(),
+    };
+    let loudness = |patch: &ad_dsp::SynthPatch| {
+        let mut p = pattern(synth(patch), vec![hit(0)]);
+        p.parts[0].notes[0].length = 16;
+        let channels = render_pattern(&p, 120.0, 4, &empty).channels;
+        let song = Song {
+            patterns: vec![p],
+            tracks: vec![track(vec![clip(
+                ClipSource::Pattern { id: "p".into() },
+                0,
+                96_000,
+            )])],
+            ..Song::default()
+        };
+        let out = mix(&song, &empty).samples;
+        let power = out.iter().map(|s| f64::from(s * s)).sum::<f64>() / out.len() as f64;
+        (channels, 10.0 * power.log10())
+    };
+    let (one, narrow) = loudness(&patch);
+    patch.width = 1.0;
+    let (two, wide) = loudness(&patch);
+    assert_eq!((one, two), (1, 2));
+    assert!((narrow - wide).abs() < 3.0, "{narrow} {wide}");
+}
+
+#[test]
 fn pattern_clips_repeat_and_follow_the_tempo() {
     let mut song = Song {
         patterns: vec![pattern(
@@ -336,4 +368,32 @@ fn a_loop_region_can_wrap_what_rings_past_its_end() {
     assert!(cut.samples[0] == 0.0 && cut.samples[99 * 2] > 0.0);
     let wrapped = mix_region(&song, &sounds, (0, 100), true);
     assert!(wrapped.samples[19 * 2] > 0.0 && wrapped.samples[20 * 2] == 0.0);
+}
+
+#[test]
+fn chords_on_the_wide_patches_stay_near_the_same_loudness() {
+    // The first eight are older; two of them are basses, not for chords.
+    for preset in synth_presets().into_iter().skip(8) {
+        let chord = [57, 60, 64]
+            .map(|pitch| Note {
+                step: 0,
+                length: 12,
+                pitch,
+                velocity: 0.8,
+            })
+            .to_vec();
+        let patch = preset.patch;
+        let out = render_pattern(
+            &pattern(Instrument::Synth { patch }, chord),
+            120.0,
+            4,
+            &Sounds::new(),
+        );
+        let peak = out.samples.iter().fold(0.0_f32, |m, s| m.max(s.abs()));
+        let power = out.samples.iter().map(|s| f64::from(s * s)).sum::<f64>();
+        let level = 10.0 * (power / out.samples.len() as f64).log10();
+        println!("{:<12} peak {peak:.2}  level {level:.1} dB", preset.name);
+        assert!(peak < 1.4, "{} {peak}", preset.name);
+        assert!((-26.0..-12.0).contains(&level), "{} {level}", preset.name);
+    }
 }

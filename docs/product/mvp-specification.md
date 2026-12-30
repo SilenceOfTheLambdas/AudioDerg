@@ -14,7 +14,7 @@ Status: proposed. Requirements come from the brief; the specific limits and beha
 
 - Categories: Sci-fi, Mechanical, Impacts, Environment, Interface, Explosions. At least 4 presets each.
 - Basic controls: duration (0.05–30 s), pitch (±24 semitones), intensity, texture, randomness (all 0–100), variations (1–16), seed (shown, editable, lockable).
-- Advanced controls: per-layer oscillator/noise, envelopes, pitch envelope, filter, gain, pan, distortion, mix.
+- Graph editor: oscillators, noise, samples, filters, distortion, effects, levels, and curves for volume, pitch and cutoff.
 - Variations appear as a list with mini waveforms. Keys 1–9 audition; A/B compares two.
 - Results are temporary until saved. Saving stores the rendered audio and the full recipe.
 - "Edit" opens a saved result in the Audio Editor; "Vary again" reloads its recipe.

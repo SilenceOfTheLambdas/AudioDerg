@@ -11,7 +11,8 @@ import { DRUMS } from "./PatternEditor.tsx";
 import { useMusic } from "./store.ts";
 
 // label, key, min, max, step, unit, logarithmic
-const CONTROLS: [string, Exclude<keyof SynthPatch, "wave">, number, number, number, string, boolean][] = [
+type Dial = [string, Exclude<keyof SynthPatch, "wave" | "into">, number, number, number, string, boolean];
+const CONTROLS: Dial[] = [
   ["Volume", "gain", 0, 1, 0.01, "", false],
   ["Attack", "attack", 0.001, 4, 0.001, "s", true],
   ["Decay", "decay", 0.001, 4, 0.001, "s", true],
@@ -23,6 +24,24 @@ const CONTROLS: [string, Exclude<keyof SynthPatch, "wave">, number, number, numb
   ["Detune", "detune", 0, 100, 1, "ct", false],
   ["Sub", "sub", 0, 1, 0.01, "", false],
   ["Drive", "drive", 0, 10, 0.1, "", false],
+];
+/** What makes a sound wide, moving and smooth. */
+const SPACE: Dial[] = [
+  ["Voices", "voices", 1, 7, 1, "", false],
+  ["Width", "width", 0, 1, 0.01, "", false],
+  ["Drift", "drift", 0, 50, 1, "ct", false],
+  ["Morph", "morph", 0, 1, 0.01, "", false],
+  ["Motion", "motion", 0, 1, 0.01, "", false],
+  ["Glide", "glide", 0, 1, 0.01, "s", false],
+  ["Chorus", "chorus", 0, 1, 0.01, "", false],
+  ["Echo", "echo", 0, 1, 0.01, "", false],
+  ["Reverb", "reverb", 0, 1, 0.01, "", false],
+];
+const WAVES: [Source, string][] = [
+  ["sine", "Sine"],
+  ["triangle", "Triangle"],
+  ["square", "Square"],
+  ["saw", "Saw"],
 ];
 
 export function PartDetails() {
@@ -58,39 +77,51 @@ export function PartDetails() {
               ))}
             </select>
           </label>
-          <label className="block text-text-muted">
-            Oscillator
-            <select
-              className="control w-full"
-              value={instrument.patch.wave}
-              onChange={(e) =>
-                change({ type: "synth", patch: { ...instrument.patch, wave: e.target.value as Source } })
-              }
-            >
-              <option value="sine">Sine</option>
-              <option value="triangle">Triangle</option>
-              <option value="square">Square</option>
-              <option value="saw">Saw</option>
-            </select>
-          </label>
-          <div className="grid grid-cols-3 justify-items-center gap-y-3 pt-1">
-            {CONTROLS.map(([label, key, min, max, step, unit, log]) => (
-              <Knob
-                key={key}
-                label={label}
-                value={instrument.patch[key]}
-                min={min}
-                max={max}
-                step={step}
-                unit={unit}
-                log={log}
-                defaultValue={presets.find((p) => p.name === part.name)?.patch[key] ?? instrument.patch[key]}
-                onChange={(value) =>
-                  change({ type: "synth", patch: { ...instrument.patch, [key]: value } }, key)
-                }
-              />
+          <div className="flex gap-2">
+            {(["wave", "into"] as const).map((key) => (
+              <label key={key} className="min-w-0 flex-1 text-text-muted">
+                {key === "wave" ? "Wave" : "Morphs into"}
+                <select
+                  className="control w-full"
+                  value={instrument.patch[key]}
+                  onChange={(e) =>
+                    change({ type: "synth", patch: { ...instrument.patch, [key]: e.target.value as Source } })
+                  }
+                >
+                  {WAVES.map(([value, name]) => (
+                    <option key={value} value={value}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
             ))}
           </div>
+          {[CONTROLS, SPACE].map((dials, group) => (
+            <div key={dials[0]?.[0]} className="space-y-2">
+              {group === 1 && <h4 className="pt-1 text-text-muted">Width, movement and space</h4>}
+              <div className="grid grid-cols-3 justify-items-center gap-y-3 pt-1">
+                {dials.map(([label, key, min, max, step, unit, log]) => (
+                  <Knob
+                    key={key}
+                    label={label}
+                    value={instrument.patch[key]}
+                    min={min}
+                    max={max}
+                    step={step}
+                    unit={unit}
+                    log={log}
+                    defaultValue={
+                      presets.find((p) => p.name === part.name)?.patch[key] ?? instrument.patch[key]
+                    }
+                    onChange={(value) =>
+                      change({ type: "synth", patch: { ...instrument.patch, [key]: value } }, key)
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
         </>
       )}
       {instrument.type === "drum" && (

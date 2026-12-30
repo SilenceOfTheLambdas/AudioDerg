@@ -1,13 +1,16 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useEditor } from "../features/editor/store.ts";
 import { useExport } from "../features/export/store.ts";
 import { useLibrary } from "../features/library/store.ts";
+import { MODULES } from "../features/sfx/graph.ts";
 import { useSfx } from "../features/sfx/store.ts";
 import type { AppState } from "../generated/AppState.ts";
 import type { Asset } from "../generated/Asset.ts";
+import type { GenerateRequest } from "../generated/GenerateRequest.ts";
+import type { Graph } from "../generated/Graph.ts";
 import { useStore } from "../lib/store.ts";
 import { App } from "./App.tsx";
 
@@ -44,6 +47,14 @@ const DOOR: Asset = {
   missing: false,
 };
 const PRESET = { durationSecs: 0.5, intensity: 60, texture: 40, randomness: 25 };
+const GRAPH: Graph = {
+  nodes: [
+    { id: 1, x: 0, y: 0, module: MODULES.oscillator.fresh() },
+    { id: 2, x: 208, y: 0, module: MODULES.output.fresh() },
+  ],
+  wires: [{ from: 1, to: 2, port: "in", amount: 1 }],
+};
+let generations: number;
 let state: AppState;
 let calls: [string, unknown][];
 
@@ -55,6 +66,7 @@ beforeEach(() => {
   useExport.setState(initialExport, true);
   assets = [DOOR, { ...DOOR, id: "a2", name: "Rain loop", tags: [], origin: "procedural" }];
   calls = [];
+  generations = 0;
   state = {
     version: "0.1.0",
     project: null,
@@ -94,10 +106,14 @@ beforeEach(() => {
         { id: "impacts.thud", name: "Thud", category: "impacts", ...PRESET, durationSecs: 0.3 },
       ];
     }
+    if (command === "sound_graph") return GRAPH;
     if (command === "generate") {
-      const { request } = args as { request: { variations: number; durationSecs: number } };
-      const variation = { durationSecs: request.durationSecs, peakDb: -6, limitedDb: 0 };
-      return { id: 1, request, variations: Array(request.variations).fill(variation) };
+      const { request } = args as { request: GenerateRequest };
+      const variation = { durationSecs: request.durationSecs, peakDb: -6, limitedDb: 0, scopes: [] };
+      const own = (i: number) => ({ ...variation, graph: request.graph, seed: request.seed + i });
+      const variations = Array.from({ length: request.variations }, (_, i) => own(i));
+      generations += 1;
+      return { id: generations, request, variations };
     }
     if (command === "library") return { assets, collections: [], orphans: 0 };
     if (command === "waveform") return { frames: 48000, channels: [[-0.5, 0.5]] };
@@ -175,12 +191,72 @@ describe("Sound FX Studio", () => {
   async function studio() {
     const user = await start();
     await user.keyboard("{Control>}2{/Control}");
-    await screen.findByLabelText("Preset");
+    await screen.findByRole("button", { name: "Oscillator", pressed: false });
     return user;
   }
+  async function quick() {
+    const user = await studio();
+    await user.click(screen.getByRole("button", { name: "Quick" }));
+    await screen.findByLabelText("Preset");
+    calls = [];
+    generations = 0;
+    return user;
+  }
+  const graphs = () => sent("generate").map((a) => (a as { request: GenerateRequest }).request.graph);
+  const node = (name: string) =>
+    within(screen.getByTestId("canvas")).getByRole("button", { name }) as HTMLElement;
+
+  it("shows the first preset as a graph without playing it", async () => {
+    await studio();
+    expect(node("Output")).toBeDefined();
+    await waitFor(() => expect(graphs()).toEqual([GRAPH]));
+    expect(sent("generate")).toMatchObject([{ live: true, request: { variations: 1 } }]);
+    expect(sent("play")).toHaveLength(0);
+  });
+
+  it("adds, plays, undoes and removes modules", async () => {
+    const user = await studio();
+    await user.click(
+      within(screen.getByRole("toolbar", { name: "Add a module" })).getByRole("button", { name: "Filter" }),
+    );
+    expect(node("Filter").getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(graphs().at(-1)?.nodes).toHaveLength(3));
+    await waitFor(() => expect(sent("play")).toHaveLength(1));
+    const inspector = within(screen.getByRole("complementary", { name: "Inspector" }));
+    expect(inspector.getByLabelText("Cutoff")).toHaveProperty("value", "1200");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(graphs().at(-1)).toEqual(GRAPH));
+    await user.click(screen.getByRole("button", { name: "Redo" }));
+    node("Filter").focus();
+    await user.keyboard("{Enter}{Delete}");
+    expect(screen.queryByRole("button", { name: "Remove module" })).toBeNull();
+    await waitFor(() => expect(graphs().at(-1)?.wires).toEqual(GRAPH.wires));
+  });
+
+  it("connects from the inspector alone", async () => {
+    const user = await studio();
+    await user.click(
+      within(screen.getByRole("toolbar", { name: "Add a module" })).getByRole("button", { name: "LFO" }),
+    );
+    await user.selectOptions(screen.getByLabelText("Connect to"), "Oscillator pitch");
+    await waitFor(() =>
+      expect(graphs().at(-1)?.wires.at(-1)).toEqual({ from: 3, to: 1, port: "pitch", amount: 12 }),
+    );
+    await user.click(screen.getByRole("button", { name: "Disconnect Oscillator pitch" }));
+    await waitFor(() => expect(graphs().at(-1)?.wires).toHaveLength(1));
+  });
+
+  it("opens the variation that is chosen", async () => {
+    const user = await studio();
+    await user.click(screen.getByRole("button", { name: "Variations" }));
+    await user.click(await screen.findByRole("button", { name: "Variation 3" }));
+    const base = (sent("generate").at(-1) as { request: GenerateRequest }).request.seed;
+    expect(useSfx.getState().sound?.seed).toBe(base + 2);
+    expect(sent("play").at(-1)).toMatchObject({ target: { kind: "variation", index: 2 } });
+  });
 
   it("generates from the chosen preset and auditions by key", async () => {
-    const user = await studio();
+    const user = await quick();
     await user.selectOptions(screen.getByLabelText("Category"), "impacts");
     await user.keyboard("{Control>}{Enter}{/Control}");
     await screen.findByRole("button", { name: "Variation 8" });
@@ -198,7 +274,7 @@ describe("Sound FX Studio", () => {
   });
 
   it("keeps a typed seed and leaves typing alone", async () => {
-    const user = await studio();
+    const user = await quick();
     const seed = screen.getByLabelText("Seed");
     await user.clear(seed);
     await user.type(seed, "1234");

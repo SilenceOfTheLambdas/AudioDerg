@@ -5,10 +5,10 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use ad_core::{
-    AppError, Asset, AudioDevice, EditOp, ErrorCode, GenerateRequest, Generation, Layer, Peaks,
+    AppError, Asset, AudioDevice, EditOp, ErrorCode, GenerateRequest, Generation, Peaks,
     PlayTarget, PresetInfo, Result, Song, SongInfo, TransportState, VariationInfo,
 };
-use ad_dsp::{Macros, Preset, Recipe, Rendered};
+use ad_dsp::{Graph, GraphRecipe, Macros, Preset, Recipe, Rendered, Sampled, Scope};
 use ad_engine::{Clip, Engine, Range};
 use ad_media::{Audio as Buffer, Pyramid, Sounds as SongSounds};
 use ad_project::{Generated, sound_ids};
@@ -40,7 +40,13 @@ impl Prepared {
 
 struct Variation {
     prepared: Arc<Prepared>,
-    recipe: Recipe,
+    /// Before the output's trimming and fades; the same thing if it has none.
+    draft: Arc<Prepared>,
+    recipe: serde_json::Value,
+    engine_version: u32,
+    /// What makes this variation again.
+    request: GenerateRequest,
+    index: u32,
 }
 
 /// Asset id, the edits it was rendered with, and the result.
@@ -66,7 +72,6 @@ struct Music {
 #[derive(Default)]
 struct Sounds {
     generation: u32,
-    request: Option<GenerateRequest>,
     variations: Vec<Variation>,
 }
 
@@ -172,13 +177,17 @@ impl Audio {
         match target {
             PlayTarget::Asset { id } => self.asset(session, id),
             PlayTarget::Song { .. } | PlayTarget::Pattern { .. } => self.music(session, target),
-            PlayTarget::Variation { generation, index } => {
+            PlayTarget::Variation { generation, index }
+            | PlayTarget::Draft { generation, index } => {
                 let sounds = lock(&self.sounds);
                 sounds
                     .variations
                     .get(*index as usize)
                     .filter(|_| sounds.generation == *generation)
-                    .map(|v| v.prepared.clone())
+                    .map(|v| match target {
+                        PlayTarget::Draft { .. } => v.draft.clone(),
+                        _ => v.prepared.clone(),
+                    })
                     .ok_or_else(gone)
             }
         }
@@ -234,39 +243,7 @@ pub fn list_presets() -> Result<Vec<PresetInfo>> {
         .collect())
 }
 
-/// What the layer editor starts from.
-#[tauri::command(async)]
-pub fn preset_layers(preset_id: String, intensity: f64, texture: f64) -> Result<Vec<Layer>> {
-    let preset = preset(&preset_id)?;
-    let macros = Macros {
-        intensity,
-        texture,
-        ..preset.default_macros()
-    };
-    preset.layers(macros).map_err(unusable)
-}
-
-/// Render on as many cores as can be spared for it.
-fn render_all(recipes: &[Recipe]) -> Vec<Rendered> {
-    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let threads = cores.saturating_sub(2).clamp(1, recipes.len().max(1));
-    let per_thread = recipes.len().div_ceil(threads).max(1);
-    std::thread::scope(|scope| {
-        let jobs: Vec<_> = recipes
-            .chunks(per_thread)
-            .map(|chunk| scope.spawn(move || chunk.iter().map(ad_dsp::render).collect::<Vec<_>>()))
-            .collect();
-        jobs.into_iter()
-            .flat_map(|job| job.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))
-            .collect()
-    })
-}
-
-#[tauri::command(async)]
-pub fn generate(audio: State<'_, Audio>, request: GenerateRequest) -> Result<Generation> {
-    if !(1..=MAX_VARIATIONS).contains(&request.variations) {
-        return Err(invalid("Choose between 1 and 16 variations."));
-    }
+fn recipe(request: &GenerateRequest, variation: u32) -> Result<Recipe> {
     let preset = preset(&request.preset_id)?;
     let macros = Macros {
         pitch: request.pitch,
@@ -274,38 +251,189 @@ pub fn generate(audio: State<'_, Audio>, request: GenerateRequest) -> Result<Gen
         texture: request.texture,
         randomness: request.randomness,
     };
+    let (seed, secs) = (u64::from(request.seed), request.duration_secs);
+    match &request.layers {
+        Some(layers) => preset.custom_recipe(seed, variation, secs, macros, layers),
+        None => preset.recipe(seed, variation, secs, macros),
+    }
+    .map_err(unusable)
+}
+
+/// One variation of a preset sound as a graph, with its pitch built in. No
+/// preset gives a plain tone to start from.
+#[tauri::command(async)]
+pub fn sound_graph(request: GenerateRequest, variation: u32) -> Result<Graph> {
+    if let Some(graph) = request.graph {
+        return graph.checked().map_err(|e| invalid(e.0));
+    }
+    if request.preset_id.is_empty() {
+        return Ok(Graph::blank());
+    }
+    let recipe = recipe(&request, variation)?;
+    Ok(Graph::from_layers(
+        &recipe.layers,
+        &recipe.master,
+        request.duration_secs,
+    ))
+}
+
+/// Do `work` for each item, on as many cores as can be spared for it.
+fn side_by_side<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let threads = cores.saturating_sub(2).clamp(1, items.len().max(1));
+    let per_thread = items.len().div_ceil(threads).max(1);
+    let work = &work;
+    std::thread::scope(|scope| {
+        let jobs: Vec<_> = items
+            .chunks(per_thread)
+            .map(|chunk| scope.spawn(move || chunk.iter().map(work).collect::<Vec<_>>()))
+            .collect();
+        jobs.into_iter()
+            .flat_map(|job| job.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))
+            .collect()
+    })
+}
+
+fn prepared(rendered: Rendered) -> Arc<Prepared> {
+    Prepared::new(Buffer {
+        channels: rendered.channels,
+        rate: ad_dsp::SAMPLE_RATE,
+        samples: rendered.samples,
+    })
+}
+
+fn stored<T: serde::Serialize>(recipe: &T) -> Result<serde_json::Value> {
+    serde_json::to_value(recipe).map_err(|e| invalid("The recipe could not be stored.").detail(e))
+}
+
+fn measured(rendered: &Rendered) -> VariationInfo {
+    let frames = rendered.samples.len() / usize::from(rendered.channels);
+    VariationInfo {
+        duration_secs: frames as f64 / f64::from(ad_dsp::SAMPLE_RATE),
+        peak_db: 20.0 * f64::from(rendered.peak.max(1e-6)).log10(),
+        limited_db: f64::from(rendered.limited_db),
+        seed: 0,
+        graph: None,
+        scopes: Vec::<Scope>::new(),
+    }
+}
+
+type Made = (VariationInfo, Variation);
+
+fn from_preset(request: &GenerateRequest) -> Result<Vec<Made>> {
+    let recipes = (0..request.variations)
+        .map(|v| recipe(request, v))
+        .collect::<Result<Vec<_>>>()?;
+    let rendered = side_by_side(&recipes, ad_dsp::render);
+    (0..)
+        .zip(rendered.into_iter().zip(&recipes))
+        .map(|(index, (rendered, recipe))| {
+            let info = VariationInfo {
+                seed: request.seed,
+                ..measured(&rendered)
+            };
+            let audio = prepared(rendered);
+            let variation = Variation {
+                draft: audio.clone(),
+                prepared: audio,
+                recipe: stored(recipe)?,
+                engine_version: ad_dsp::ENGINE_VERSION,
+                request: request.clone(),
+                index,
+            };
+            Ok((info, variation))
+        })
+        .collect()
+}
+
+fn from_graph(
+    audio: &Audio,
+    session: &Session,
+    request: &GenerateRequest,
+    graph: &Graph,
+) -> Result<Vec<Made>> {
     let recipes = (0..request.variations)
         .map(|v| {
-            let (seed, duration) = (u64::from(request.seed), request.duration_secs);
-            match &request.layers {
-                Some(layers) => preset.custom_recipe(seed, v, duration, macros, layers),
-                None => preset.recipe(seed, v, duration, macros),
-            }
+            GraphRecipe::new(
+                graph.clone(),
+                request.seed,
+                v,
+                request.duration_secs,
+                request.pitch,
+                request.randomness,
+            )
         })
         .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(unusable)?;
+        .map_err(|e| invalid(e.0))?;
+    let assets = graph
+        .sample_ids()
+        .map(|id| Ok((id, audio.asset(session, id)?)))
+        .collect::<Result<HashMap<_, _>>>()?;
+    let samples = assets
+        .iter()
+        .map(|(id, a)| {
+            let sampled = Sampled {
+                samples: &a.clip.samples,
+                channels: a.clip.channels,
+            };
+            (*id, sampled)
+        })
+        .collect();
+    let rendered = side_by_side(&recipes, |r| ad_dsp::render_graph(r, &samples));
+    rendered
+        .into_iter()
+        .zip(recipes)
+        .map(|(rendered, recipe)| {
+            let rendered = rendered.map_err(|e| invalid(e.0))?;
+            let recipe_value = stored(&recipe)?;
+            let info = VariationInfo {
+                seed: recipe.seed,
+                graph: Some(recipe.graph.clone()),
+                scopes: rendered.scopes,
+                ..measured(&rendered.finished)
+            };
+            let raw =
+                (rendered.raw.samples != rendered.finished.samples).then(|| prepared(rendered.raw));
+            let audio = prepared(rendered.finished);
+            let variation = Variation {
+                draft: raw.unwrap_or_else(|| audio.clone()),
+                prepared: audio,
+                recipe: recipe_value,
+                engine_version: ad_dsp::GRAPH_ENGINE_VERSION,
+                request: GenerateRequest {
+                    seed: recipe.seed,
+                    graph: Some(recipe.graph),
+                    ..request.clone()
+                },
+                index: 0,
+            };
+            Ok((info, variation))
+        })
+        .collect()
+}
 
+/// `live` leaves what is playing alone, so that an edit can be swapped in.
+#[tauri::command(async)]
+pub fn generate(
+    audio: State<'_, Audio>,
+    session: State<'_, Session>,
+    request: GenerateRequest,
+    live: Option<bool>,
+) -> Result<Generation> {
+    if !(1..=MAX_VARIATIONS).contains(&request.variations) {
+        return Err(invalid("Choose between 1 and 16 variations."));
+    }
     // Held while rendering, so only one generation runs at a time.
     let mut sounds = lock(&audio.sounds);
-    let mut info = Vec::new();
-    let mut variations = Vec::new();
-    for (rendered, recipe) in render_all(&recipes).into_iter().zip(recipes) {
-        let frames = rendered.samples.len() / usize::from(rendered.channels);
-        info.push(VariationInfo {
-            duration_secs: frames as f64 / f64::from(ad_dsp::SAMPLE_RATE),
-            peak_db: 20.0 * f64::from(rendered.peak.max(1e-6)).log10(),
-            limited_db: f64::from(rendered.limited_db),
-        });
-        let prepared = Prepared::new(Buffer {
-            channels: rendered.channels,
-            rate: ad_dsp::SAMPLE_RATE,
-            samples: rendered.samples,
-        });
-        variations.push(Variation { prepared, recipe });
+    let made = match &request.graph {
+        Some(graph) => from_graph(&audio, &session, &request, graph)?,
+        None => from_preset(&request)?,
+    };
+    if !live.unwrap_or(false) {
+        audio.engine.stop();
     }
-    audio.engine.stop();
+    let (info, variations) = made.into_iter().unzip();
     sounds.generation += 1;
-    sounds.request = Some(request.clone());
     sounds.variations = variations;
     Ok(Generation {
         id: sounds.generation,
@@ -324,28 +452,29 @@ pub fn save_variation(
     name: String,
 ) -> Result<Asset> {
     let sounds = lock(&audio.sounds);
-    let (Some(variation), Some(request)) = (sounds.variations.get(index as usize), &sounds.request)
-    else {
-        return Err(gone());
+    let variation = sounds
+        .variations
+        .get(index as usize)
+        .filter(|_| sounds.generation == generation)
+        .ok_or_else(gone)?;
+    let request = &variation.request;
+    let category = if request.preset_id.is_empty() {
+        String::new()
+    } else {
+        category_name(&preset(&request.preset_id)?)
     };
-    if sounds.generation != generation {
-        return Err(gone());
-    }
-    let category = category_name(&preset(&request.preset_id)?);
     let buffer = Buffer {
         channels: variation.prepared.clip.channels,
         rate: ad_dsp::SAMPLE_RATE,
         samples: variation.prepared.clip.samples.clone(),
     };
-    let recipe = serde_json::to_value(&variation.recipe)
-        .map_err(|e| invalid("The recipe could not be stored.").detail(e))?;
     session.with_project(|p| {
         p.save_generated(&Generated {
             audio: &buffer,
             request,
-            variation: index,
-            recipe,
-            engine_version: ad_dsp::ENGINE_VERSION,
+            variation: variation.index,
+            recipe: variation.recipe.clone(),
+            engine_version: variation.engine_version,
             name: &name,
             category: &category,
         })

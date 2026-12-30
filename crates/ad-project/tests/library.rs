@@ -33,6 +33,7 @@ fn request() -> GenerateRequest {
         seed: u32::MAX,
         variations: 3,
         layers: None,
+        graph: None,
     }
 }
 

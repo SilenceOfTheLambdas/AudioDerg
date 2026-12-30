@@ -1,6 +1,6 @@
 # UI/UX specification
 
-Status: the **Signal** look was approved and built on 2026-12-30. The Sound and Music screens change again with the graph editor, synth generator and beat systems ([roadmap](../roadmap/roadmap.md#redesign)). Wireframes are structural.
+Status: the **Signal** look was approved and built on 2026-12-30. The graph editor followed the same day. The Music screen changes again with the synth generator and beat systems ([roadmap](../roadmap/roadmap.md#redesign)). Wireframes are structural.
 
 ## Look
 
@@ -56,19 +56,27 @@ Project name and location, recent assets (playable), "New sound", "New loop", "I
 
 ## Sound FX Studio
 
+Two views. **Graph** builds a sound; **Quick** turns a preset's dials and makes variations. "Open in graph" takes the variation in front from Quick to Graph.
+
 ```text
-┌ Category ▾   Preset ▾ ────────────────────────────────────┐
-│ Duration ──●── 0.80s   Pitch ──●── +0   Intensity ──●── 60│
-│ Texture  ──●── 40      Random ──●── 25  Variations [8]    │
-│ Seed 48213907 🔒🎲                     ▸ Advanced  [Generate]
-├───────────────────────────────────────────────────────────┤
-│  main waveform of selected variation                      │
-├───────────────────────────────────────────────────────────┤
-│ 1 ▂▅▇▃▁ 0.80s ★ │ 2 ▃▇▅▂▁ │ 3 ▁▆▇▄▂ │ 4 …   A/B  [Save] │
-└───────────────────────────────────────────────────────────┘
+┌ (Graph|Quick)  Laser ▾  [Auto-play]      1 2 3 4 [Variations] [Save] ┐
+│ ● Oscillator Noise Sample ● Filter Drive … ● Echo … ● Curve LFO      │
+│  ┌Oscillator┐   ┌Filter┐   ┌Level┐                                   │
+│  │ ∿∿  880Hz├───┤ ▁▃▅  ├───┤ ▇▅▂ ├──┐ ┌Output┐                       │
+│  └─●Pitch───┘   └●─────┘   └●────┘  └─┤ ▇▅▃  │              − + ⛶   │
+│    ┆ ┌Curve┐     ┆ ┌LFO┐    ┆ ┌Curve┐ └──────┘                       │
+│ (Trim and fades) (Pitch · Oscillator) (Volume · Level)  Add a curve… │
+│ ▇▇▆▆▅▅▄▄▃▃▂▂▁▁  waveform with the chosen curve drawn over it         │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-Advanced opens a layer editor in place below the basic controls.
+- Sound runs left to right on solid wires. Curves and LFOs sit below what they move, on dotted wires.
+- Each module draws what it does over how loud it is through the sound. When zoomed out, names grow and small print goes.
+- A new module is heard at once: effects go after the selected module, or before the output; curves and LFOs move the selected module. Removing a module joins its neighbours.
+- Drag from a module's outlet to another module, or to one of its ports. The same can be done with "Connect to…" in the inspector, which also sets depths.
+- The graph is rendered again after each change. If the sound is looping it carries on with the change in it; otherwise "Auto-play" plays it again.
+- Choosing a variation puts its graph on the canvas, so changing it starts from there. Undo goes back.
+- Wheel zooms, Shift+wheel or dragging the background pans, arrows move the selected module, Delete removes it.
 
 ## Music Studio
 
