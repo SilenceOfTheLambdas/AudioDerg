@@ -32,7 +32,7 @@ Taken from the project brief and `CLAUDE.md`; not reopened by these documents.
 - Sound FX Studio, lightweight multitrack Music Studio, non-destructive editor, asset library, export to WAV, OGG Vorbis and FLAC.
 - Godot is the first validation engine.
 - Development hardware: AMD RX 6000-series GPU, 16 GB RAM. No CUDA assumption.
-- The MVP is not a full DAW: no piano roll, MIDI sequencing, plugin hosting or adaptive music.
+- The MVP is not a full DAW: no free-form piano roll, MIDI, plugin hosting or adaptive music. A step-based pattern editor was added on 2026-12-30 (D7).
 
 ## Assumptions
 
@@ -61,6 +61,7 @@ Taken from the project brief and `CLAUDE.md`; not reopened by these documents.
 | D3  | Try Stable Audio 3 first; ElevenLabs stays the fallback if the trial fails ([providers](architecture/providers.md#choosing-the-first-provider)). |
 | D4  | The product is named AudioDerg (the brief called it "AudioForge Studio"). No trademark search has been done on the new name.                     |
 | D5  | FLAC export is kept although Godot does not import it; the Godot presets use WAV and OGG (decided during Milestone 3, on the recommendation). |
+| D7  | Milestone 5 includes a drum machine and synth [pattern editor](product/mvp-specification.md#pattern-editor). Synths matter most. Sampled instruments are out. |
 
 ## Environment findings (this machine, 2026-12-30)
 

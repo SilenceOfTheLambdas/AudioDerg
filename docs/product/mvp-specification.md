@@ -23,7 +23,7 @@ Status: proposed. Requirements come from the brief; the specific limits and beha
 ## Music Studio
 
 - Procedural loop: mood (6 options), key and scale, tempo 60–180 BPM, time signature 4/4 or 3/4, length 2–16 bars, seed.
-- Output is separate parts (drums, bass, harmony, melody) placed on four tracks.
+- Output is separate parts (drums, bass, harmony, melody) as editable patterns placed on four tracks.
 - Up to 16 tracks (at least 4 required). Rename and colour tracks.
 - Clips: move, duplicate, trim both edges, split at playhead, delete; snap to bar/beat or off.
 - Clips on one track may not overlap.
@@ -31,6 +31,21 @@ Status: proposed. Requirements come from the brief; the specific limits and beha
 - Loop region by dragging the ruler; scrubbing by dragging the playhead.
 - Export the whole arrangement or the loop region. Loop-region export can wrap the reverb-free release tail to the start for seamless looping.
 - AI music appears only if the approved provider supports it.
+
+### Pattern editor
+
+Added on 2026-12-30 (decision D7). Synth parts matter most; the drum machine shares the same grid.
+
+- A pattern is 1 to 4 bars of steps, four to a beat (64 steps at most in 4/4), with swing.
+- **Synth tracks:** built-in bass, lead, pad and chiptune instruments made with the synthesis engine. Notes go on a grid whose rows follow the chosen key and scale, with note length and volume. Controls: oscillator, envelope, filter and distortion.
+- **Drum tracks:** synthesised kick, snare, hats, toms, clap and cymbals. Each hit is a step with its own volume.
+- Any library sound can be assigned to a drum pad.
+- Patterns A to D. A pattern is placed on the arrangement as a clip and can be exported as a seamless loop.
+- Changing tempo re-times patterns; nothing is stretched.
+- Edits can be undone. The grid is keyboard operable.
+- The procedural loop generator writes its parts as patterns, so every generated note can be changed.
+
+Not included: free note timing outside the grid, MIDI files or controllers, live playing, sampled instruments (piano, strings, brass), effects beyond the synth controls.
 
 ## Audio Editor
 
@@ -83,6 +98,7 @@ One approved, genuine provider. Jobs run in the background with honest status; f
 | AC-11 | Arranges clips on ≥ 4 tracks                     | E2E                                  | M5        |
 | AC-12 | Volume, pan, mute, solo                          | mix tests on rendered output         | M5        |
 | AC-13 | Loop regions audition                            | sample-accurate test + listening     | M5        |
+| AC-18 | Builds synth and drum patterns, hears and arranges them | determinism test, E2E, listening | M5 |
 | AC-14 | Valid, playable WAV, OGG, FLAC                   | decode check + playback              | M3, M5    |
 | AC-15 | Plays in Godot (WAV, OGG)                        | headless import script + manual play | M3        |
 | AC-16 | Recovers from missing files and provider failure | fault-injection tests                | M3, M4    |

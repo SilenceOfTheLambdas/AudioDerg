@@ -62,8 +62,11 @@ Stable Audio 3 trial (V9; V11 only if it fails), contract, jobs, credentials, on
 
 ## M5 — Music Studio
 
-Loop generator, arrangement, clip editing, mixer, loop region, mixdown.
-**Exit:** AC-10 to AC-14.
+Arrangement, clip editing, mixer, loop region, mixdown, [pattern editor](../product/mvp-specification.md#pattern-editor) and loop generator.
+Suggested order: synth instruments and note grid; drum tracks and library pads; arrangement and mixer; loop generator writing patterns.
+**Exit:** AC-10 to AC-14 and AC-18.
+
+Ideas for later, not planned: piano and other sampled instruments (needs CC0 or licensed recordings), electric piano, organ and plucked strings by synthesis, MIDI controllers, effects, per-step chance, stem export and calm/intense loop variants.
 
 ## M6 — Production readiness
 

@@ -38,6 +38,29 @@ struct Clip {
 }
 ```
 
+## Patterns
+
+Proposed. Patterns are stored in musical steps, not frames, so they follow the tempo.
+
+```rust
+struct Pattern {
+    id: PatternId,
+    name: String,
+    bars: u8,                         // 1..=4
+    swing: f32,
+    parts: Vec<Part>,
+}
+
+struct Part {
+    instrument: Instrument,           // synth recipe, drum voice or asset on a pad
+    notes: Vec<Note>,
+}
+
+struct Note { step: u16, length: u16, pitch: i8, velocity: f32 }  // drums ignore pitch and length
+```
+
+A clip then refers to either an asset or a pattern. Pattern audio is rendered from the project tempo, cached, and rendered again when the pattern or tempo changes. Release tails wrap to the start so loops are seamless.
+
 ## Rules
 
 - Ranges are half-open: `[start, start + length)`.

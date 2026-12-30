@@ -35,7 +35,7 @@ Independent game developers need sound effects and music but often lack audio pr
 | ---- | --------- | ------------------------------------------------------------------------------------------------------ |
 | PR-1 | Projects  | Create, open, save, recent list, relative paths, versioned schema, missing-file recovery.              |
 | PR-2 | Sound FX  | Procedural and AI modes; six categories; presets; seeded variations; compare, edit, save.              |
-| PR-3 | Music     | Procedural loops; multitrack arrangement; clip editing; mix; loop region; export.                      |
+| PR-3 | Music     | Procedural loops; synth and drum patterns; multitrack arrangement; clip editing; mix; loop region; export.                      |
 | PR-4 | Editor    | Waveform, zoom, selection, trim, split, gain, fades, reverse, peak normalise, loop points, undo/redo.  |
 | PR-5 | Library   | Import, preview, categories, collections, tags, search, favourites, rename, history, metadata.         |
 | PR-6 | Export    | WAV, OGG Vorbis, FLAC; rate, depth, channels, naming, normalisation, presets.                          |
@@ -61,4 +61,4 @@ The MVP acceptance criteria in [mvp-specification.md](mvp-specification.md#accep
 
 ## Out of scope for the MVP
 
-Full DAW, piano roll, MIDI, plugin hosting, adaptive music, engine plugins, recording from a microphone, batch automation, stem separation, time-stretching, effect racks, collaboration, cloud sync, Windows and macOS builds.
+Full DAW, free-form piano roll (step patterns are in scope), MIDI, sampled instruments, plugin hosting, adaptive music, engine plugins, recording from a microphone, batch automation, stem separation, time-stretching, effect racks, collaboration, cloud sync, Windows and macOS builds.

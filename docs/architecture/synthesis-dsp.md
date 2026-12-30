@@ -83,7 +83,7 @@ Rule-based and seeded, using the same primitives.
 1. Mood selects scale bias, tempo range, drum density and instrument patches.
 2. A chord progression is chosen by weighted transitions over scale degrees.
 3. Bass follows chord roots on a rhythmic pattern; drums from generated step patterns; melody by constrained random walk on chord and scale tones with motif repetition.
-4. Each part renders to its own buffer of exactly `bars` length; release tails wrap to the start so the loop is seamless.
+4. Each part is written as an editable [pattern](arrangement-model.md#patterns), which renders to its own buffer of exactly `bars` length; release tails wrap to the start so the loop is seamless.
 
 No transcriptions of existing works are encoded. Rule-based output can coincidentally resemble existing music; the docs say so and make no uniqueness guarantee.
 
