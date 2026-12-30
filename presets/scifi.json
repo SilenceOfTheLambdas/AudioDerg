@@ -1,0 +1,361 @@
+[
+  {
+    "id": "scifi.laser",
+    "name": "Laser shot",
+    "category": "scifi",
+    "version": 1,
+    "duration": 0.35,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/drive/amount",
+        "at": [0, 3]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/2/gain",
+        "at": [0, 0.6]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/2/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/0/pitch/1/1",
+        "scale": 0.25
+      }
+    ],
+    "layers": [
+      {
+        "source": "square",
+        "gain": 0.5,
+        "freq": 1400,
+        "env": [0.01, 0.5, 0.3, 0.3],
+        "pitch": [[0, 12], [1, -24]],
+        "filter": {
+          "kind": "low",
+          "cutoff": 6000,
+          "q": 1.2
+        },
+        "drive": {
+          "kind": "soft",
+          "amount": 1.0
+        }
+      },
+      {
+        "source": "saw",
+        "gain": 0.3,
+        "freq": 705,
+        "env": [0.01, 0.3, 0.3, 0.4],
+        "pitch": [[0, 7], [1, -19]]
+      },
+      {
+        "source": "white",
+        "gain": 0.25,
+        "length": 0.2,
+        "env": [0.02, 0.9, 0, 0.1],
+        "filter": {
+          "kind": "high",
+          "cutoff": 3000,
+          "q": 0.707
+        }
+      }
+    ]
+  },
+  {
+    "id": "scifi.warp",
+    "name": "Warp jump",
+    "category": "scifi",
+    "version": 1,
+    "duration": 1.6,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/filter/q",
+        "at": [1, 7]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/0/lfo/pitch",
+        "at": [0, 2.5]
+      },
+      {
+        "p": "/layers/2/gain",
+        "at": [0.1, 0.9]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/2/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/0/lfo/rate",
+        "scale": 0.4
+      }
+    ],
+    "layers": [
+      {
+        "source": "saw",
+        "gain": 0.4,
+        "freq": 90,
+        "env": [0.5, 0.2, 0.8, 0.25],
+        "pitch": [[0, -7], [0.75, 19], [1, 24]],
+        "lfo": {
+          "rate": 14,
+          "pitch": 0.8
+        },
+        "filter": {
+          "kind": "low",
+          "cutoff": 900,
+          "q": 3,
+          "sweep": [[0, 0], [0.75, 3]]
+        }
+      },
+      {
+        "source": "sine",
+        "gain": 0.5,
+        "freq": 60,
+        "env": [0.3, 0.3, 0.6, 0.3],
+        "pitch": [[0, 0], [1, 24]]
+      },
+      {
+        "source": "pink",
+        "gain": 0.5,
+        "env": [0.7, 0.1, 0.8, 0.2],
+        "filter": {
+          "kind": "band",
+          "cutoff": 700,
+          "q": 1.5,
+          "sweep": [[0, -1], [0.8, 3]]
+        }
+      }
+    ]
+  },
+  {
+    "id": "scifi.shield",
+    "name": "Shield hum",
+    "category": "scifi",
+    "version": 1,
+    "duration": 2.0,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/lfo/amp",
+        "at": [0.1, 0.9]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/2/gain",
+        "at": [0, 0.5]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/2/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/0/lfo/rate",
+        "scale": 0.3
+      }
+    ],
+    "layers": [
+      {
+        "source": "triangle",
+        "gain": 0.45,
+        "freq": 180,
+        "env": [0.15, 0.1, 0.9, 0.25],
+        "lfo": {
+          "rate": 9,
+          "amp": 0.5,
+          "pitch": 0.2
+        }
+      },
+      {
+        "source": "sine",
+        "gain": 0.3,
+        "freq": 543,
+        "env": [0.2, 0.1, 0.8, 0.3],
+        "lfo": {
+          "rate": 6.3,
+          "pitch": 0.4
+        }
+      },
+      {
+        "source": "white",
+        "gain": 0.15,
+        "env": [0.2, 0.1, 0.8, 0.3],
+        "filter": {
+          "kind": "band",
+          "cutoff": 2400,
+          "q": 6
+        },
+        "lfo": {
+          "rate": 11,
+          "amp": 0.8
+        }
+      }
+    ]
+  },
+  {
+    "id": "scifi.scanner",
+    "name": "Scanner sweep",
+    "category": "scifi",
+    "version": 1,
+    "duration": 0.9,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/lfo/rate",
+        "at": [8, 40]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/1/gain",
+        "at": [0, 0.4]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/0/pitch/1/1",
+        "scale": 0.3
+      }
+    ],
+    "layers": [
+      {
+        "source": "sine",
+        "gain": 0.55,
+        "freq": 620,
+        "env": [0.05, 0.1, 0.8, 0.3],
+        "pitch": [[0, 0], [0.5, 12], [1, 0]],
+        "lfo": {
+          "rate": 24,
+          "amp": 0.6
+        }
+      },
+      {
+        "source": "square",
+        "gain": 0.12,
+        "freq": 1243,
+        "env": [0.1, 0.2, 0.6, 0.3],
+        "pitch": [[0, 0], [0.5, 12], [1, 0]],
+        "filter": {
+          "kind": "low",
+          "cutoff": 5000,
+          "q": 0.707
+        }
+      }
+    ]
+  }
+]

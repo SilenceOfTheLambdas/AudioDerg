@@ -2,7 +2,7 @@
 // Run with `npm run test:native`, which builds the binary with that server first.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -114,4 +114,39 @@ test("settings persist across launches", { timeout: 60_000 }, async () => {
   const again = await launch();
   await label(again.browser, "Expand sidebar").waitForExist();
   await again.quit();
+});
+
+test("generate, play, pause and loop on the real audio stack", {
+  timeout: 60_000,
+  skip: !!process.env.AUDIODERG_NO_AUDIO,
+}, async () => {
+  // Muted before the app starts, so the test makes no noise.
+  const settings = join(config, "settings.json");
+  writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), volume: 0 }));
+  const app = await launch();
+  const { browser } = app;
+  await browser.$('//nav//button[contains(., "Sound FX") or @aria-label="Sound FX Studio"]').click();
+  await button(browser, "Generate").waitForEnabled();
+  const position = async () => (await browser.$('[data-testid="position"]').getText()).trim();
+  const enabled = (name) => label(browser, name).waitForEnabled({ timeout: 5_000 });
+
+  await label(browser, "Loop").click();
+  const started = Date.now();
+  await button(browser, "Generate").click();
+  await label(browser, "Variation 8").waitForExist();
+  console.log(`8 variations on screen after ${Date.now() - started} ms`);
+  await enabled("Pause");
+  await browser.waitUntil(async () => (await position()) !== "00:00:00.000", { timeout: 5_000 });
+  await label(browser, "Pause").click();
+  await enabled("Play");
+  const held = await position();
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(await position(), held, "paused audio does not move");
+  await label(browser, "Stop").click();
+  await browser.waitUntil(async () => (await position()) === "00:00:00.000", { timeout: 5_000 });
+  await label(browser, "Variation 2").click();
+  await enabled("Pause");
+  assert.equal(await browser.$('footer [role="alert"]').isExisting(), false);
+  await browser.saveScreenshot(join(shots, "sfx.png"));
+  await app.quit();
 });

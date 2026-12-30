@@ -1,0 +1,353 @@
+[
+  {
+    "id": "environment.wind",
+    "name": "Wind",
+    "category": "environment",
+    "version": 1,
+    "duration": 6.0,
+    "macros": {
+      "intensity": 50,
+      "texture": 35,
+      "randomness": 40
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/lfo/amp",
+        "at": [0.2, 0.95]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/1/gain",
+        "at": [0, 0.6]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/1/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/0/lfo/rate",
+        "scale": 0.5
+      },
+      {
+        "p": "/layers/1/lfo/rate",
+        "scale": 0.5
+      }
+    ],
+    "layers": [
+      {
+        "source": "pink",
+        "gain": 0.8,
+        "env": [0.25, 0.1, 0.9, 0.25],
+        "filter": {
+          "kind": "band",
+          "cutoff": 500,
+          "q": 1.4
+        },
+        "lfo": {
+          "rate": 0.23,
+          "amp": 0.6
+        }
+      },
+      {
+        "source": "white",
+        "gain": 0.2,
+        "env": [0.3, 0.1, 0.9, 0.3],
+        "filter": {
+          "kind": "band",
+          "cutoff": 1600,
+          "q": 4
+        },
+        "lfo": {
+          "rate": 0.41,
+          "amp": 0.9
+        }
+      }
+    ]
+  },
+  {
+    "id": "environment.rain",
+    "name": "Rain",
+    "category": "environment",
+    "version": 1,
+    "duration": 5.0,
+    "macros": {
+      "intensity": 55,
+      "texture": 40,
+      "randomness": 30
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/gain",
+        "at": [0.08, 0.5]
+      },
+      {
+        "p": "/layers/1/gain",
+        "at": [0.15, 0.7]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/2/gain",
+        "at": [0, 0.9]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/1/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/2/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/2/repeat",
+        "scale": 0.3
+      }
+    ],
+    "layers": [
+      {
+        "source": "white",
+        "gain": 0.25,
+        "env": [0.1, 0.1, 0.95, 0.1],
+        "filter": {
+          "kind": "high",
+          "cutoff": 1800,
+          "q": 0.707
+        }
+      },
+      {
+        "source": "pink",
+        "gain": 0.4,
+        "env": [0.1, 0.1, 0.95, 0.1],
+        "filter": {
+          "kind": "low",
+          "cutoff": 2500,
+          "q": 0.707
+        }
+      },
+      {
+        "source": "white",
+        "gain": 0.5,
+        "env": [0.1, 0.1, 0.95, 0.1],
+        "filter": {
+          "kind": "band",
+          "cutoff": 4800,
+          "q": 7
+        },
+        "repeat": 23
+      }
+    ]
+  },
+  {
+    "id": "environment.machine-room",
+    "name": "Machine room",
+    "category": "environment",
+    "version": 1,
+    "duration": 5.0,
+    "macros": {
+      "intensity": 45,
+      "texture": 45,
+      "randomness": 25
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/filter/cutoff",
+        "at": [150, 1400]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/2/gain",
+        "at": [0.1, 1.0]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/2/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/0/lfo/rate",
+        "scale": 0.3
+      }
+    ],
+    "layers": [
+      {
+        "source": "saw",
+        "gain": 0.25,
+        "freq": 55,
+        "env": [0.1, 0.1, 0.95, 0.1],
+        "filter": {
+          "kind": "low",
+          "cutoff": 420,
+          "q": 1.5
+        },
+        "lfo": {
+          "rate": 7.5,
+          "amp": 0.25
+        }
+      },
+      {
+        "source": "sine",
+        "gain": 0.3,
+        "freq": 110.6,
+        "env": [0.1, 0.1, 0.95, 0.1]
+      },
+      {
+        "source": "brown",
+        "gain": 0.6,
+        "env": [0.1, 0.1, 0.95, 0.1],
+        "filter": {
+          "kind": "low",
+          "cutoff": 900,
+          "q": 0.707
+        }
+      }
+    ]
+  },
+  {
+    "id": "environment.drone",
+    "name": "Deep drone",
+    "category": "environment",
+    "version": 1,
+    "duration": 6.0,
+    "macros": {
+      "intensity": 50,
+      "texture": 40,
+      "randomness": 30
+    },
+    "intensity": [
+      {
+        "p": "/layers/2/gain",
+        "at": [0, 0.35]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/2/filter/q",
+        "at": [0.7, 6]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/2/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/2/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/1/lfo/rate",
+        "scale": 0.5
+      }
+    ],
+    "layers": [
+      {
+        "source": "sine",
+        "gain": 0.45,
+        "freq": 55,
+        "env": [0.25, 0.1, 0.9, 0.3]
+      },
+      {
+        "source": "triangle",
+        "gain": 0.3,
+        "freq": 82.7,
+        "env": [0.35, 0.1, 0.9, 0.3],
+        "lfo": {
+          "rate": 0.17,
+          "pitch": 0.15,
+          "amp": 0.5
+        }
+      },
+      {
+        "source": "saw",
+        "gain": 0.15,
+        "freq": 110.9,
+        "env": [0.4, 0.1, 0.9, 0.35],
+        "filter": {
+          "kind": "low",
+          "cutoff": 500,
+          "q": 2,
+          "sweep": [[0, -1], [0.5, 1], [1, -1]]
+        }
+      }
+    ]
+  }
+]

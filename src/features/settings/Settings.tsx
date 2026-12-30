@@ -2,12 +2,18 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { useStore } from "../../lib/store.ts";
 import { FolderField } from "../projects/FolderField.tsx";
+import { AudioSettings } from "./AudioSettings.tsx";
 
 const SHORTCUTS = [
   ["New project", "Ctrl+N"],
   ["Open project", "Ctrl+O"],
   ["Save project", "Ctrl+S"],
   ["Switch workspace", "Ctrl+1 … Ctrl+7"],
+  ["Generate sounds", "Ctrl+Enter"],
+  ["Play or pause", "Space"],
+  ["Stop", "Shift+Space"],
+  ["Loop", "L"],
+  ["Audition variation", "1 … 9"],
 ];
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -71,10 +77,11 @@ export function Settings() {
           ))}
         </dl>
       </Section>
-      <Section title="Audio and AI providers">
-        <p className="text-text-muted">
-          Audio device settings arrive in Milestone 2, providers in Milestone 4.
-        </p>
+      <Section title="Audio">
+        <AudioSettings />
+      </Section>
+      <Section title="AI providers">
+        <p className="text-text-muted">Providers arrive in Milestone 4.</p>
       </Section>
       <Section title="About">
         <p>

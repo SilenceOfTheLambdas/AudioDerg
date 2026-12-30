@@ -8,4 +8,16 @@ uiScale: number, sidebarCollapsed: boolean, inspectorCollapsed: boolean, reopenL
 /**
  * Where "New project" starts. Empty means the platform default.
  */
-projectFolder: string, };
+projectFolder: string, 
+/**
+ * Output device id. Empty follows the system default.
+ */
+audioDevice: string, 
+/**
+ * Frames per audio buffer.
+ */
+bufferSize: number, 
+/**
+ * Output volume, 0 to 1.
+ */
+volume: number, };

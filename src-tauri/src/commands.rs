@@ -9,6 +9,8 @@ use ad_project::{AppStore, Project};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::audio::Audio;
+
 pub struct Session {
     pub store: AppStore,
     pub project: Mutex<Option<Project>>,
@@ -116,8 +118,18 @@ pub fn forget_recent(session: State<'_, Session>, path: String) -> Result<AppSta
 }
 
 #[tauri::command(async)]
-pub fn update_settings(session: State<'_, Session>, settings: AppSettings) -> Result<AppState> {
+pub fn update_settings(
+    session: State<'_, Session>,
+    audio: State<'_, Audio>,
+    settings: AppSettings,
+) -> Result<AppState> {
     session.store.save_settings(settings)?;
+    // Read back, so the engine gets the validated values.
+    let saved = session.store.settings();
+    audio
+        .engine
+        .configure(saved.audio_device, saved.buffer_size);
+    audio.engine.set_volume(saved.volume);
     session.state()
 }
 

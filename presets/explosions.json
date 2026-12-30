@@ -1,0 +1,342 @@
+[
+  {
+    "id": "explosions.small",
+    "name": "Small blast",
+    "category": "explosions",
+    "version": 1,
+    "duration": 0.9,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/drive/amount",
+        "at": [0, 5]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/0/filter/q",
+        "at": [0.5, 3]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      }
+    ],
+    "layers": [
+      {
+        "source": "white",
+        "gain": 0.7,
+        "env": [0.005, 0.35, 0.15, 0.6],
+        "filter": {
+          "kind": "low",
+          "cutoff": 5000,
+          "q": 0.8,
+          "sweep": [[0, 0], [1, -3.5]]
+        },
+        "drive": {
+          "kind": "soft",
+          "amount": 2.0
+        }
+      },
+      {
+        "source": "sine",
+        "gain": 0.8,
+        "freq": 95,
+        "length": 0.6,
+        "env": [0.005, 0.8, 0, 0.19],
+        "pitch": [[0, 12], [0.3, -7], [1, -12]]
+      }
+    ]
+  },
+  {
+    "id": "explosions.large",
+    "name": "Large explosion",
+    "category": "explosions",
+    "version": 1,
+    "duration": 2.8,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/drive/amount",
+        "at": [0, 6]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/3/gain",
+        "at": [0, 1.0]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/3/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/2/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/3/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/3/repeat",
+        "scale": 0.4
+      }
+    ],
+    "layers": [
+      {
+        "source": "brown",
+        "gain": 0.9,
+        "env": [0.005, 0.25, 0.35, 0.65],
+        "filter": {
+          "kind": "low",
+          "cutoff": 2400,
+          "q": 0.8,
+          "sweep": [[0, 0], [1, -3]]
+        },
+        "drive": {
+          "kind": "soft",
+          "amount": 2.5
+        }
+      },
+      {
+        "source": "sine",
+        "gain": 0.8,
+        "freq": 62,
+        "length": 0.55,
+        "env": [0.005, 0.7, 0.1, 0.25],
+        "pitch": [[0, 10], [0.2, -5], [1, -14]]
+      },
+      {
+        "source": "white",
+        "gain": 0.6,
+        "length": 0.25,
+        "env": [0.005, 0.7, 0, 0.25],
+        "filter": {
+          "kind": "low",
+          "cutoff": 7000,
+          "q": 0.707,
+          "sweep": [[0, 0], [1, -4]]
+        }
+      },
+      {
+        "source": "pink",
+        "gain": 0.4,
+        "delay": 0.2,
+        "env": [0.1, 0.3, 0.4, 0.5],
+        "filter": {
+          "kind": "band",
+          "cutoff": 900,
+          "q": 1.2
+        },
+        "repeat": 11
+      }
+    ]
+  },
+  {
+    "id": "explosions.distant",
+    "name": "Distant boom",
+    "category": "explosions",
+    "version": 1,
+    "duration": 2.5,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/gain",
+        "at": [0.45, 1.3]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/0/filter/cutoff",
+        "at": [180, 1100]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      }
+    ],
+    "layers": [
+      {
+        "source": "brown",
+        "gain": 0.9,
+        "env": [0.06, 0.3, 0.3, 0.6],
+        "filter": {
+          "kind": "low",
+          "cutoff": 420,
+          "q": 0.8,
+          "sweep": [[0, 0], [1, -1.5]]
+        }
+      },
+      {
+        "source": "sine",
+        "gain": 0.6,
+        "freq": 48,
+        "env": [0.04, 0.5, 0.1, 0.4],
+        "pitch": [[0, 4], [1, -7]]
+      }
+    ]
+  },
+  {
+    "id": "explosions.energy",
+    "name": "Energy burst",
+    "category": "explosions",
+    "version": 1,
+    "duration": 1.2,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/lfo/pitch",
+        "at": [0, 8]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/0/drive/amount",
+        "at": [0, 5]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/2/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/1/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/0/lfo/rate",
+        "scale": 0.4
+      }
+    ],
+    "layers": [
+      {
+        "source": "saw",
+        "gain": 0.45,
+        "freq": 130,
+        "env": [0.005, 0.5, 0.2, 0.45],
+        "pitch": [[0, 19], [0.35, -5], [1, -17]],
+        "lfo": {
+          "rate": 31,
+          "pitch": 3
+        },
+        "drive": {
+          "kind": "crush",
+          "amount": 2.0
+        },
+        "filter": {
+          "kind": "low",
+          "cutoff": 5200,
+          "q": 2,
+          "sweep": [[0, 0], [1, -2.5]]
+        }
+      },
+      {
+        "source": "white",
+        "gain": 0.55,
+        "env": [0.005, 0.3, 0.15, 0.5],
+        "filter": {
+          "kind": "band",
+          "cutoff": 2200,
+          "q": 1.5,
+          "sweep": [[0, 1], [1, -2]]
+        }
+      },
+      {
+        "source": "sine",
+        "gain": 0.6,
+        "freq": 70,
+        "length": 0.5,
+        "env": [0.005, 0.8, 0, 0.19],
+        "pitch": [[0, 12], [1, -12]]
+      }
+    ]
+  }
+]

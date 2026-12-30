@@ -1,6 +1,6 @@
 # Testing and acceptance strategy
 
-Status: unit, persistence, UI, layout and native tests exist for Milestone 1; audio layers arrive with their features. Criteria and evidence are listed in the [MVP specification](../product/mvp-specification.md#acceptance-criteria).
+Status: unit, persistence, golden, real-time safety, UI, layout and native tests exist; codec, provider and Godot layers arrive with their features. Criteria and evidence are listed in the [MVP specification](../product/mvp-specification.md#acceptance-criteria).
 
 ## Layers
 

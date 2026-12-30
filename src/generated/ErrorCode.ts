@@ -3,4 +3,4 @@
 /**
  * Stable codes the UI can branch on.
  */
-export type ErrorCode = "input.invalid" | "project.not_found" | "project.exists" | "project.locked" | "project.too_new" | "project.damaged" | "project.none_open" | "io.failed" | "database.failed";
+export type ErrorCode = "input.invalid" | "project.not_found" | "project.exists" | "project.locked" | "project.too_new" | "project.damaged" | "project.none_open" | "io.failed" | "database.failed" | "audio.unavailable";

@@ -1,0 +1,169 @@
+//! Everything that runs inside the audio callback. No device needed to test it.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, AtomicU64, Ordering::Relaxed};
+
+use ad_core::TransportStatus;
+use rtrb::{Consumer, Producer};
+
+/// Fade length for start, stop and clip changes: 5 ms.
+const RAMP_FRAMES: f32 = 240.0;
+
+pub enum Command {
+    /// Play a mono 48 kHz buffer from the start.
+    Play(Arc<[f32]>),
+    Pause,
+    Resume,
+    Stop,
+    Loop(bool),
+    Volume(f32),
+}
+
+/// What the callback publishes for everyone else.
+#[derive(Default)]
+pub struct Status {
+    status: AtomicU8,
+    position: AtomicU64,
+    length: AtomicU64,
+}
+
+impl Status {
+    pub fn get(&self) -> (TransportStatus, u64, u64) {
+        let status = match self.status.load(Relaxed) {
+            1 => TransportStatus::Playing,
+            2 => TransportStatus::Paused,
+            _ => TransportStatus::Stopped,
+        };
+        (
+            status,
+            self.position.load(Relaxed),
+            self.length.load(Relaxed),
+        )
+    }
+}
+
+pub struct Mixer {
+    commands: Consumer<Command>,
+    /// Buffers go back to the control thread to be freed there.
+    retired: Producer<Arc<[f32]>>,
+    status: Arc<Status>,
+    clip: Option<Arc<[f32]>>,
+    /// Waits for the current clip to fade out.
+    next: Option<Arc<[f32]>>,
+    position: usize,
+    state: TransportStatus,
+    looping: bool,
+    /// Fade level, 0 to 1.
+    level: f32,
+    volume: f32,
+    volume_target: f32,
+}
+
+impl Mixer {
+    pub fn new(
+        commands: Consumer<Command>,
+        retired: Producer<Arc<[f32]>>,
+        status: Arc<Status>,
+        volume: f32,
+        looping: bool,
+    ) -> Self {
+        Self {
+            commands,
+            retired,
+            status,
+            clip: None,
+            next: None,
+            position: 0,
+            state: TransportStatus::Stopped,
+            looping,
+            level: 0.0,
+            volume,
+            volume_target: volume,
+        }
+    }
+
+    fn retire(&mut self, buffer: Option<Arc<[f32]>>) {
+        if let Some(buffer) = buffer
+            && let Err(rtrb::PushError::Full(buffer)) = self.retired.push(buffer)
+        {
+            // Cannot happen while the control thread drains before each
+            // command. Leaking is still better than freeing on this thread.
+            std::mem::forget(buffer);
+        }
+    }
+
+    fn apply_commands(&mut self) {
+        while let Ok(command) = self.commands.pop() {
+            match command {
+                Command::Play(clip) => {
+                    let replaced = self.next.replace(clip);
+                    self.retire(replaced);
+                    self.state = TransportStatus::Playing;
+                }
+                Command::Pause if self.state == TransportStatus::Playing => {
+                    self.state = TransportStatus::Paused;
+                }
+                Command::Resume if self.state == TransportStatus::Paused => {
+                    self.state = TransportStatus::Playing;
+                }
+                Command::Pause | Command::Resume => {}
+                Command::Stop => {
+                    let dropped = self.next.take();
+                    self.retire(dropped);
+                    self.state = TransportStatus::Stopped;
+                }
+                Command::Loop(on) => self.looping = on,
+                Command::Volume(volume) => self.volume_target = volume.clamp(0.0, 1.0),
+            }
+        }
+    }
+
+    /// Fill an interleaved stereo block.
+    pub fn render(&mut self, out: &mut [f32]) {
+        self.apply_commands();
+        let step = 1.0 / RAMP_FRAMES;
+        for frame in out.as_chunks_mut::<2>().0 {
+            // Swap or rewind only once silent, so nothing clicks.
+            if self.level == 0.0 {
+                if let Some(next) = self.next.take() {
+                    let old = self.clip.replace(next);
+                    self.retire(old);
+                    self.position = 0;
+                } else if self.state == TransportStatus::Stopped {
+                    self.position = 0;
+                }
+            }
+            let audible = self.state == TransportStatus::Playing && self.next.is_none();
+            self.level = if audible {
+                (self.level + step).min(1.0)
+            } else {
+                (self.level - step).max(0.0)
+            };
+            self.volume += (self.volume_target - self.volume).clamp(-step, step);
+
+            let mut sample = 0.0;
+            if let Some(clip) = &self.clip
+                && self.level > 0.0
+                && self.position < clip.len()
+            {
+                sample = clip[self.position] * self.level * self.volume;
+                self.position += 1;
+                if self.position == clip.len() {
+                    if self.looping && self.state == TransportStatus::Playing {
+                        self.position = 0;
+                    } else {
+                        self.state = TransportStatus::Stopped;
+                        self.level = 0.0;
+                    }
+                }
+            } else if self.clip.as_ref().is_none_or(|c| self.position >= c.len()) {
+                self.level = 0.0;
+            }
+            frame.fill(sample);
+        }
+        self.status.status.store(self.state as u8, Relaxed);
+        self.status.position.store(self.position as u64, Relaxed);
+        let length = self.clip.as_ref().map_or(0, |c| c.len());
+        self.status.length.store(length as u64, Relaxed);
+    }
+}

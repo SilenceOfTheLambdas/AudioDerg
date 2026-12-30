@@ -1,0 +1,252 @@
+[
+  {
+    "id": "interface.click",
+    "name": "Click",
+    "category": "interface",
+    "version": 1,
+    "duration": 0.05,
+    "macros": {
+      "intensity": 60,
+      "texture": 30,
+      "randomness": 20
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/gain",
+        "at": [0.3, 0.9]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/1/gain",
+        "at": [0, 0.7]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/filter/cutoff",
+        "scale": 0.2
+      }
+    ],
+    "layers": [
+      {
+        "source": "sine",
+        "gain": 0.6,
+        "freq": 1800,
+        "env": [0.02, 0.7, 0, 0.2]
+      },
+      {
+        "source": "white",
+        "gain": 0.3,
+        "length": 0.3,
+        "env": [0.02, 0.9, 0, 0.09],
+        "filter": {
+          "kind": "high",
+          "cutoff": 4000,
+          "q": 0.707
+        }
+      }
+    ]
+  },
+  {
+    "id": "interface.confirm",
+    "name": "Confirm",
+    "category": "interface",
+    "version": 1,
+    "duration": 0.3,
+    "macros": {
+      "intensity": 55,
+      "texture": 40,
+      "randomness": 15
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/gain",
+        "at": [0.3, 0.8]
+      },
+      {
+        "p": "/layers/1/gain",
+        "at": [0.3, 0.8]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/1/env/2",
+        "at": [0.1, 0.8]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      }
+    ],
+    "layers": [
+      {
+        "source": "triangle",
+        "gain": 0.55,
+        "freq": 660,
+        "length": 0.45,
+        "env": [0.03, 0.5, 0.4, 0.3]
+      },
+      {
+        "source": "triangle",
+        "gain": 0.55,
+        "freq": 990,
+        "delay": 0.4,
+        "env": [0.03, 0.4, 0.4, 0.4]
+      }
+    ]
+  },
+  {
+    "id": "interface.error",
+    "name": "Error",
+    "category": "interface",
+    "version": 1,
+    "duration": 0.35,
+    "macros": {
+      "intensity": 55,
+      "texture": 35,
+      "randomness": 15
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/gain",
+        "at": [0.2, 0.6]
+      },
+      {
+        "p": "/layers/1/gain",
+        "at": [0.2, 0.6]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/0/filter/cutoff",
+        "at": [700, 6000]
+      },
+      {
+        "p": "/layers/1/filter/cutoff",
+        "at": [700, 6000]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/1/filter/cutoff",
+        "scale": 0.2
+      }
+    ],
+    "layers": [
+      {
+        "source": "square",
+        "gain": 0.35,
+        "freq": 220,
+        "length": 0.42,
+        "env": [0.03, 0.2, 0.8, 0.2],
+        "filter": {
+          "kind": "low",
+          "cutoff": 2200,
+          "q": 0.707
+        }
+      },
+      {
+        "source": "square",
+        "gain": 0.35,
+        "freq": 165,
+        "delay": 0.5,
+        "env": [0.03, 0.2, 0.8, 0.3],
+        "filter": {
+          "kind": "low",
+          "cutoff": 2200,
+          "q": 0.707
+        }
+      }
+    ]
+  },
+  {
+    "id": "interface.hover",
+    "name": "Hover blip",
+    "category": "interface",
+    "version": 1,
+    "duration": 0.08,
+    "macros": {
+      "intensity": 50,
+      "texture": 35,
+      "randomness": 20
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/gain",
+        "at": [0.2, 0.8]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/0/pitch/1/1",
+        "at": [0, 9]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      }
+    ],
+    "layers": [
+      {
+        "source": "sine",
+        "gain": 0.45,
+        "freq": 1150,
+        "env": [0.15, 0.4, 0.3, 0.4],
+        "pitch": [[0, -2], [1, 3]]
+      }
+    ]
+  }
+]

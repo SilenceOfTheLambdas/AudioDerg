@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: M0 complete. M1 built and passing locally on 2026-12-30; CI has not yet run ([findings](../project/spike-findings.md)).
+Status: M0 complete ([findings](../project/spike-findings.md)). M1 and M2 built and passing locally on 2026-12-30; CI has not yet run, and the M2 sounds still need a listening review.
 
 ```mermaid
 flowchart LR
@@ -41,6 +41,10 @@ Workspace and CI; shell, tokens and navigation; create/open/save/recent projects
 
 DSP primitives, recipes, six categories of presets, seeded variations, engine audition.
 **Exit:** AC-3, AC-4.
+
+**Result:** 24 presets, seeded variations and audition in a first Sound FX Studio. AC-4 passes on golden hashes, identical in debug and release builds. AC-3 passes: engine and native tests also pass with networking removed (`unshare -rn`). The slowest preset renders 8 × 2 s in 0.27 s on one thread (NR-5 asks under 1 s). Time to audible (NR-3) has not been measured in the app. Still open: a listening review of every preset (risk R7).
+
+Carried to M3: waveforms, A/B comparison, the advanced layer editor, saving variations. Carried from the playback design: seek and scrub, underrun counts, and resuming by itself after a lost device.
 
 ## M3 — Sound FX workflow
 

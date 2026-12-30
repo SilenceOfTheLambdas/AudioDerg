@@ -1,6 +1,6 @@
 # Synthesis and DSP architecture
 
-Status: proposed.
+Status: sound effects built in Milestone 2; the music generator, edit rendering and export are still proposed.
 
 ## Recipe
 
@@ -66,6 +66,15 @@ Each preset declares how the four macros move its underlying parameters (target,
 **Guarantee:** same recipe and `engine_version` produce identical samples on the same platform. Cross-platform identity is a goal to be tested when other platforms arrive.
 
 `engine_version` increments whenever output changes. Old engines are not retained: the rendered file is stored as the asset, so saved sounds never change, and the UI says when regenerating would differ.
+
+## As built in Milestone 2
+
+- Output is mono. Layer pan and stereo width are not implemented.
+- Envelope, delay and length values are fractions of the sound, so a preset keeps its shape at any duration.
+- A preset's intensity and texture rules are JSON pointers with a linear range. Pitch shifts every oscillator and filter together.
+- Oversampling is a light two-point average, not a filtered 2× stage.
+- A non-finite sample is replaced with silence, not reported as an error. Tests check that no factory preset produces one.
+- Every render gets 2 ms fades at both ends.
 
 ## Music generator
 

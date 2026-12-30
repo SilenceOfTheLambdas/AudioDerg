@@ -4,6 +4,8 @@ import { Button } from "../design-system/Button.tsx";
 import { Overview } from "../features/overview/Overview.tsx";
 import { NewProjectDialog, OpenProjectDialog } from "../features/projects/ProjectDialogs.tsx";
 import { Settings } from "../features/settings/Settings.tsx";
+import { SoundStudio } from "../features/sfx/SoundStudio.tsx";
+import { useSfx } from "../features/sfx/store.ts";
 import { ipc } from "../lib/ipc.ts";
 import { useStore, type Workspace } from "../lib/store.ts";
 import { Inspector } from "./Inspector.tsx";
@@ -13,7 +15,6 @@ import { Toolbar } from "./Toolbar.tsx";
 import { Transport } from "./Transport.tsx";
 
 const PLANNED: Partial<Record<Workspace, string>> = {
-  "Sound FX Studio": "Procedural sound generation arrives in Milestones 2 and 3.",
   "Music Studio": "Loops and multitrack arrangement arrive in Milestone 5.",
   "Audio Editor": "Waveform editing arrives in Milestone 3.",
   "Asset Library": "Importing and organising audio arrives in Milestone 3.",
@@ -23,6 +24,7 @@ const PLANNED: Partial<Record<Workspace, string>> = {
 function WorkspaceView({ workspace }: { workspace: Workspace }) {
   if (workspace === "Overview") return <Overview />;
   if (workspace === "Settings") return <Settings />;
+  if (workspace === "Sound FX Studio") return <SoundStudio />;
   return (
     <div className="flex h-full items-center justify-center p-6 text-center text-text-muted">
       {PLANNED[workspace]}
@@ -61,6 +63,10 @@ export function App() {
   useEffect(() => {
     void run(ipc.appState);
   }, [run]);
+
+  useEffect(() => {
+    void useSfx.getState().connect();
+  }, []);
 
   const scale = app?.settings.uiScale;
   useEffect(() => {

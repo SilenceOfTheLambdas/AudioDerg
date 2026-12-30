@@ -3,6 +3,12 @@
 //! `cargo test` writes TypeScript copies of these into `src/generated/`.
 
 mod error;
+mod sound;
+
+pub use sound::{
+    AudioDevice, GenerateRequest, Generation, PresetInfo, TransportState, TransportStatus,
+    VariationInfo,
+};
 
 pub use error::{AppError, ErrorCode, Result};
 
@@ -11,6 +17,7 @@ use ts_rs::TS;
 
 pub const APP_NAME: &str = "AudioDerg";
 pub const PROJECT_EXTENSION: &str = "adproj";
+pub const BUFFER_SIZES: [u32; 4] = [256, 512, 1024, 2048];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -44,6 +51,12 @@ pub struct AppSettings {
     pub reopen_last_project: bool,
     /// Where "New project" starts. Empty means the platform default.
     pub project_folder: String,
+    /// Output device id. Empty follows the system default.
+    pub audio_device: String,
+    /// Frames per audio buffer.
+    pub buffer_size: u32,
+    /// Output volume, 0 to 1.
+    pub volume: f32,
 }
 
 impl Default for AppSettings {
@@ -54,6 +67,9 @@ impl Default for AppSettings {
             inspector_collapsed: false,
             reopen_last_project: true,
             project_folder: String::new(),
+            audio_device: String::new(),
+            buffer_size: 512,
+            volume: 0.8,
         }
     }
 }
@@ -66,6 +82,14 @@ impl AppSettings {
         } else {
             1.0
         };
+        self.volume = if self.volume.is_finite() {
+            self.volume.clamp(0.0, 1.0)
+        } else {
+            0.8
+        };
+        if !BUFFER_SIZES.contains(&self.buffer_size) {
+            self.buffer_size = 512;
+        }
         self
     }
 }

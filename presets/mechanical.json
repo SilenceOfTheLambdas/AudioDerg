@@ -1,0 +1,359 @@
+[
+  {
+    "id": "mechanical.switch",
+    "name": "Heavy switch",
+    "category": "mechanical",
+    "version": 1,
+    "duration": 0.18,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/gain",
+        "at": [0.4, 1.1]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/0/filter/q",
+        "at": [6, 1]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/1/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/2/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/2/delay",
+        "scale": 0.3
+      }
+    ],
+    "layers": [
+      {
+        "source": "white",
+        "gain": 0.8,
+        "length": 0.15,
+        "env": [0.02, 0.9, 0, 0.08],
+        "filter": {
+          "kind": "band",
+          "cutoff": 2600,
+          "q": 3
+        }
+      },
+      {
+        "source": "square",
+        "gain": 0.3,
+        "freq": 190,
+        "delay": 0.18,
+        "length": 0.3,
+        "env": [0.01, 0.9, 0, 0.09],
+        "filter": {
+          "kind": "low",
+          "cutoff": 1800,
+          "q": 0.707
+        }
+      },
+      {
+        "source": "white",
+        "gain": 0.5,
+        "delay": 0.32,
+        "length": 0.2,
+        "env": [0.02, 0.9, 0, 0.08],
+        "filter": {
+          "kind": "band",
+          "cutoff": 4200,
+          "q": 4
+        }
+      }
+    ]
+  },
+  {
+    "id": "mechanical.servo",
+    "name": "Servo motor",
+    "category": "mechanical",
+    "version": 1,
+    "duration": 0.8,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/lfo/rate",
+        "at": [25, 80]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/2/gain",
+        "at": [0, 0.7]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/1/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/2/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/0/pitch/1/1",
+        "scale": 0.5
+      }
+    ],
+    "layers": [
+      {
+        "source": "saw",
+        "gain": 0.35,
+        "freq": 240,
+        "env": [0.12, 0.1, 0.85, 0.2],
+        "pitch": [[0, -5], [0.2, 2], [0.8, 2], [1, -7]],
+        "lfo": {
+          "rate": 48,
+          "pitch": 0.5
+        },
+        "filter": {
+          "kind": "band",
+          "cutoff": 1500,
+          "q": 2.5
+        }
+      },
+      {
+        "source": "square",
+        "gain": 0.2,
+        "freq": 961,
+        "env": [0.15, 0.1, 0.8, 0.2],
+        "pitch": [[0, -5], [0.2, 2], [0.8, 2], [1, -7]],
+        "filter": {
+          "kind": "low",
+          "cutoff": 3500,
+          "q": 0.707
+        }
+      },
+      {
+        "source": "pink",
+        "gain": 0.25,
+        "env": [0.1, 0.1, 0.8, 0.2],
+        "filter": {
+          "kind": "high",
+          "cutoff": 1200,
+          "q": 0.707
+        }
+      }
+    ]
+  },
+  {
+    "id": "mechanical.ratchet",
+    "name": "Ratchet",
+    "category": "mechanical",
+    "version": 1,
+    "duration": 0.7,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/repeat",
+        "at": [9, 30]
+      },
+      {
+        "p": "/layers/1/repeat",
+        "at": [9, 30]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/0/filter/q",
+        "at": [10, 1.5]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      }
+    ],
+    "layers": [
+      {
+        "source": "white",
+        "gain": 0.9,
+        "env": [0.01, 0.1, 1, 0.05],
+        "filter": {
+          "kind": "band",
+          "cutoff": 3200,
+          "q": 4
+        },
+        "repeat": 18
+      },
+      {
+        "source": "triangle",
+        "gain": 0.3,
+        "freq": 420,
+        "env": [0.01, 0.1, 1, 0.05],
+        "repeat": 18
+      }
+    ]
+  },
+  {
+    "id": "mechanical.clank",
+    "name": "Metal clank",
+    "category": "mechanical",
+    "version": 1,
+    "duration": 0.9,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/3/gain",
+        "at": [0.2, 1.0]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/2/gain",
+        "at": [0.02, 0.45]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/3/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/2/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/3/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/1/env/1",
+        "scale": 0.3
+      }
+    ],
+    "layers": [
+      {
+        "source": "sine",
+        "gain": 0.35,
+        "freq": 523,
+        "env": [0.002, 0.9, 0, 0.08]
+      },
+      {
+        "source": "sine",
+        "gain": 0.28,
+        "freq": 1367,
+        "env": [0.002, 0.6, 0, 0.08]
+      },
+      {
+        "source": "sine",
+        "gain": 0.2,
+        "freq": 2281,
+        "env": [0.002, 0.4, 0, 0.08]
+      },
+      {
+        "source": "white",
+        "gain": 0.7,
+        "length": 0.06,
+        "env": [0.02, 0.9, 0, 0.08],
+        "filter": {
+          "kind": "high",
+          "cutoff": 1800,
+          "q": 0.707
+        }
+      }
+    ]
+  }
+]

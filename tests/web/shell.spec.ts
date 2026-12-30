@@ -23,9 +23,25 @@ async function mockBackend(page: Page, open: boolean) {
         inspectorCollapsed: false,
         reopenLastProject: true,
         projectFolder: "/home/dev/Documents/AudioDerg",
+        audioDevice: "",
+        bufferSize: 512,
+        volume: 0.8,
       },
     };
-    Object.assign(window, { __TAURI_INTERNALS__: { invoke: async () => structuredClone(state) } });
+    const preset = { durationSecs: 0.5, intensity: 60, texture: 40, randomness: 25 };
+    const invoke = async (command: string, args?: { request: { variations: number } }) => {
+      if (command === "list_presets") {
+        return [{ id: "scifi.laser", name: "Laser", category: "scifi", ...preset }];
+      }
+      if (command === "generate") {
+        const variation = { durationSecs: 0.5, peakDb: -6, limitedDb: 0 };
+        const request = args?.request;
+        return { id: 1, request, variations: Array(request?.variations).fill(variation) };
+      }
+      if (command === "audio_devices") return [{ id: "a", name: "Built-in Audio Analog Stereo" }];
+      return structuredClone(state);
+    };
+    Object.assign(window, { __TAURI_INTERNALS__: { invoke, transformCallback: () => 1 } });
   }, open);
 }
 
@@ -47,6 +63,17 @@ for (const [width, height] of [
         await page.screenshot({ path: `test-results/shots/${width}-${open ? "project" : "empty"}.png` });
       });
     }
+
+    test("sound studio", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Sound FX Studio" }).click();
+      await page.getByRole("button", { name: "Generate" }).click();
+      await expect(page.getByRole("button", { name: "Variation 8" })).toBeInViewport();
+      const main = page.getByRole("main");
+      expect(await main.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0);
+      await page.screenshot({ path: `test-results/shots/${width}-sfx.png` });
+    });
 
     test("settings and the new project dialog", async ({ page }) => {
       await mockBackend(page, true);

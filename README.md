@@ -2,7 +2,7 @@
 
 A local-first desktop workstation for making game audio: procedural sound effects and music, optional AI generation, non-destructive editing and game-ready export.
 
-**Status: early development.** Today you can create, open and save projects. It cannot make or play sound yet; see the [roadmap](docs/roadmap/roadmap.md).
+**Status: early development.** Today you can create, open and save projects, and generate and audition procedural sound effects. Sounds cannot be saved or exported yet; see the [roadmap](docs/roadmap/roadmap.md).
 
 ## Set up (Fedora)
 
@@ -32,7 +32,7 @@ cargo test --workspace                                # also regenerates src/gen
 npm run test:native                                   # builds, then drives the real app
 ```
 
-The native test opens real windows. It uses a temporary settings directory, not yours.
+The native test opens real windows. It uses a temporary settings directory, not yours. Its playback test uses your sound server with the volume at zero; set `AUDIODERG_NO_AUDIO=1` to skip it where there is none.
 
 ## Layout
 
@@ -40,6 +40,9 @@ The native test opens real windows. It uses a temporary settings directory, not 
 | --- | --- |
 | `crates/ad-core` | Types shared by Rust and the UI |
 | `crates/ad-project` | Project folders, database, settings |
+| `crates/ad-dsp` | Deterministic synthesis and factory presets |
+| `crates/ad-engine` | Audio output and transport |
+| `presets` | Factory preset data (CC0) |
 | `src-tauri` | Desktop app and the commands the UI may call |
 | `src` | React UI |
 | `docs` | [Plans, design and decisions](docs/README.md) |

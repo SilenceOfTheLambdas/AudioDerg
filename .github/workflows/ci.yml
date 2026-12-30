@@ -32,6 +32,7 @@ jobs:
         run: >
           dnf install -y git gcc gcc-c++ make clang pkgconf webkit2gtk4.1-devel openssl-devel curl wget file
           libappindicator-gtk3-devel librsvg2-devel libxdo-devel dbus-devel rustup nodejs npm
+          alsa-lib-devel pipewire-devel pulseaudio-libs-devel
           xorg-x11-server-Xvfb dbus-daemon
       - uses: actions/checkout@v4
       - run: rustup-init -y --profile minimal -c clippy -c rustfmt
@@ -44,7 +45,10 @@ jobs:
         run: |
           git config --global --add safe.directory "$PWD"
           test -z "$(git status --porcelain src/generated)"
+      # The container has no sound server, so the playback test is skipped.
       - run: dbus-run-session -- xvfb-run -a npm run test:native
+        env:
+          AUDIODERG_NO_AUDIO: "1"
 
   licences:
     runs-on: ubuntu-latest

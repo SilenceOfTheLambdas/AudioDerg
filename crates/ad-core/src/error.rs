@@ -23,6 +23,8 @@ pub enum ErrorCode {
     Io,
     #[serde(rename = "database.failed")]
     Database,
+    #[serde(rename = "audio.unavailable")]
+    Audio,
 }
 
 #[derive(Debug, Clone, Serialize, TS, thiserror::Error)]

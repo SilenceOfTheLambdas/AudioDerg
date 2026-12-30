@@ -1,0 +1,309 @@
+[
+  {
+    "id": "impacts.thud",
+    "name": "Body thud",
+    "category": "impacts",
+    "version": 1,
+    "duration": 0.35,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/gain",
+        "at": [0.5, 1.2]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/1/filter/cutoff",
+        "at": [250, 2200]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/filter/cutoff",
+        "scale": 0.2
+      }
+    ],
+    "layers": [
+      {
+        "source": "sine",
+        "gain": 0.9,
+        "freq": 110,
+        "env": [0.005, 0.8, 0, 0.15],
+        "pitch": [[0, 9], [0.25, -5], [1, -9]]
+      },
+      {
+        "source": "brown",
+        "gain": 0.6,
+        "length": 0.5,
+        "env": [0.01, 0.9, 0, 0.09],
+        "filter": {
+          "kind": "low",
+          "cutoff": 700,
+          "q": 0.707
+        }
+      }
+    ]
+  },
+  {
+    "id": "impacts.punch",
+    "name": "Punch",
+    "category": "impacts",
+    "version": 1,
+    "duration": 0.25,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/drive/amount",
+        "at": [0, 4]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/1/gain",
+        "at": [0.15, 1.0]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/filter/cutoff",
+        "scale": 0.2
+      }
+    ],
+    "layers": [
+      {
+        "source": "sine",
+        "gain": 0.8,
+        "freq": 150,
+        "env": [0.005, 0.7, 0, 0.2],
+        "pitch": [[0, 14], [0.2, -3], [1, -12]],
+        "drive": {
+          "kind": "soft",
+          "amount": 1.5
+        }
+      },
+      {
+        "source": "white",
+        "gain": 0.6,
+        "length": 0.35,
+        "env": [0.01, 0.9, 0, 0.09],
+        "filter": {
+          "kind": "band",
+          "cutoff": 1400,
+          "q": 1.2,
+          "sweep": [[0, 1], [1, -1]]
+        }
+      }
+    ]
+  },
+  {
+    "id": "impacts.metal-hit",
+    "name": "Metal hit",
+    "category": "impacts",
+    "version": 1,
+    "duration": 0.8,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/0/drive/amount",
+        "at": [0, 3]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/3/gain",
+        "at": [0.2, 1.2]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/3/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/2/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/0/filter/cutoff",
+        "scale": 0.2
+      },
+      {
+        "p": "/layers/3/filter/cutoff",
+        "scale": 0.2
+      }
+    ],
+    "layers": [
+      {
+        "source": "square",
+        "gain": 0.25,
+        "freq": 311,
+        "env": [0.002, 0.7, 0, 0.2],
+        "filter": {
+          "kind": "band",
+          "cutoff": 1900,
+          "q": 5
+        },
+        "drive": {
+          "kind": "hard",
+          "amount": 1.0
+        }
+      },
+      {
+        "source": "sine",
+        "gain": 0.3,
+        "freq": 829,
+        "env": [0.002, 0.9, 0, 0.09]
+      },
+      {
+        "source": "sine",
+        "gain": 0.22,
+        "freq": 1933,
+        "env": [0.002, 0.5, 0, 0.09]
+      },
+      {
+        "source": "white",
+        "gain": 0.8,
+        "length": 0.08,
+        "env": [0.01, 0.9, 0, 0.09],
+        "filter": {
+          "kind": "high",
+          "cutoff": 2500,
+          "q": 0.707
+        }
+      }
+    ]
+  },
+  {
+    "id": "impacts.wood",
+    "name": "Wood knock",
+    "category": "impacts",
+    "version": 1,
+    "duration": 0.22,
+    "macros": {
+      "intensity": 60,
+      "texture": 40,
+      "randomness": 35
+    },
+    "intensity": [
+      {
+        "p": "/layers/2/gain",
+        "at": [0.3, 1.2]
+      }
+    ],
+    "texture": [
+      {
+        "p": "/layers/2/filter/q",
+        "at": [5, 0.8]
+      }
+    ],
+    "jitter": [
+      {
+        "p": "/layers/0/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/1/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/2/gain",
+        "scale": 0.15
+      },
+      {
+        "p": "/layers/0/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/1/freq",
+        "scale": 0.12
+      },
+      {
+        "p": "/layers/2/filter/cutoff",
+        "scale": 0.2
+      }
+    ],
+    "layers": [
+      {
+        "source": "sine",
+        "gain": 0.7,
+        "freq": 240,
+        "env": [0.003, 0.6, 0, 0.2],
+        "pitch": [[0, 5], [0.1, 0]]
+      },
+      {
+        "source": "triangle",
+        "gain": 0.4,
+        "freq": 617,
+        "env": [0.003, 0.35, 0, 0.2]
+      },
+      {
+        "source": "pink",
+        "gain": 0.8,
+        "length": 0.15,
+        "env": [0.01, 0.9, 0, 0.09],
+        "filter": {
+          "kind": "band",
+          "cutoff": 1100,
+          "q": 2.5
+        }
+      }
+    ]
+  }
+]

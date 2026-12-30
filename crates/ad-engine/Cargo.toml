@@ -1,0 +1,19 @@
+[package]
+name = "ad-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ad-core = { version = "0.1.0", path = "../ad-core" }
+cpal = { version = "0.18.2", features = ["pipewire", "pulseaudio", "realtime-dbus"] }
+rtrb = "0.4.1"
+
+[dev-dependencies]
+assert_no_alloc = "1.1.2"
+rtrb = "0.4.1"

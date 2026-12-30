@@ -1,8 +1,36 @@
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Button } from "../design-system/Button.tsx";
+import { useSfx } from "../features/sfx/store.ts";
 import { useStore } from "../lib/store.ts";
 
+function SoundDetails() {
+  const { generation, selected, presets } = useSfx();
+  const variation = generation?.variations[selected];
+  if (!generation || !variation) return null;
+  const { request } = generation;
+  const rows = [
+    ["Preset", presets.find((p) => p.id === request.presetId)?.name ?? request.presetId],
+    ["Variation", `${selected + 1} of ${generation.variations.length}`],
+    ["Seed", request.seed],
+    ["Duration", `${variation.durationSecs.toFixed(2)} s`],
+    ["Peak", `${variation.peakDb.toFixed(1)} dBFS`],
+    ["Peak guard", variation.limitedDb > 0 ? `−${variation.limitedDb.toFixed(1)} dB` : "Not needed"],
+  ];
+  return (
+    <dl className="space-y-2 overflow-auto p-3 break-words">
+      {rows.map(([term, value]) => (
+        <div key={term}>
+          <dt className="text-text-muted">{term}</dt>
+          <dd className="select-text">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function Inspector() {
+  const workspace = useStore((s) => s.workspace);
+  const hasSound = useSfx((s) => s.generation !== null) && workspace === "Sound FX Studio";
   const { app, changeSettings } = useStore();
   const collapsed = app?.settings.inspectorCollapsed ?? false;
   const project = app?.project;
@@ -24,7 +52,9 @@ export function Inspector() {
         <h2 className="font-semibold">Inspector</h2>
         {toggle}
       </div>
-      {project ? (
+      {hasSound ? (
+        <SoundDetails />
+      ) : project ? (
         <dl className="space-y-2 overflow-auto p-3 break-words">
           <dt className="text-text-muted">Project</dt>
           <dd className="select-text">{project.name}</dd>
