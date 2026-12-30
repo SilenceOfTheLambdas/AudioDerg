@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { useStore } from "../../lib/store.ts";
+import { AgentAccess } from "../mcp/Access.tsx";
 import { FolderField } from "../projects/FolderField.tsx";
 import { AudioSettings } from "./AudioSettings.tsx";
 
@@ -71,6 +72,9 @@ export function Settings() {
         >
           Save folder
         </Button>
+      </Section>
+      <Section title="Agent access (MCP)">
+        <AgentAccess />
       </Section>
       <Section title="Shortcuts">
         <dl className="grid grid-cols-[12rem_1fr] gap-y-1">

@@ -2,6 +2,8 @@
 
 **Status: Milestones 1 to 3 and 5 built (2026-12-30).** See the [roadmap](roadmap/roadmap.md).
 
+[Connect an agent with MCP](mcp.md)
+
 ## Index
 
 | #   | Deliverable                 | Document                                                                       |

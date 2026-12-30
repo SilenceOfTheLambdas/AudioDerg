@@ -54,6 +54,11 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 }
 
 export const ipc = {
+  grantMcp: (projectId: string, edit: boolean, receive: (message: McpCall) => void) =>
+    call<object>("grant_mcp", { projectId, edit, channel: new Channel<McpCall>(receive) }),
+  revokeMcp: () => call<null>("revoke_mcp"),
+  mcpReply: (id: number, result: object) => call<null>("mcp_reply", { id, result }),
+  describe: (target: PlayTarget) => call<Report>("describe_sound", { target }),
   appState: () => call<AppState>("app_state"),
   createProject: (parent: string, name: string) => call<AppState>("create_project", { parent, name }),
   openProject: (path: string) => call<AppState>("open_project", { path }),
@@ -73,8 +78,8 @@ export const ipc = {
     call<Peaks>("waveform", { target, start, end, buckets }),
   soundGraph: (request: GenerateRequest, variation: number) =>
     call<Graph>("sound_graph", { request, variation }),
-  saveVariation: (generation: number, index: number, name: string) =>
-    call<Asset>("save_variation", { generation, index, name }),
+  saveVariation: (generation: number, index: number, name: string, expectedProject?: string) =>
+    call<Asset>("save_variation", { generation, index, name, expectedProject }),
   watchDrops: (onReport: (report: ImportReport) => void) =>
     call<null>("watch_drops", { channel: new Channel<ImportReport>(onReport) }),
   pickAudioFiles: () => call<string[]>("pick_audio_files"),
@@ -115,4 +120,45 @@ export const ipc = {
   testTone: () => call<null>("test_tone"),
   watchTransport: (onState: (state: TransportState) => void) =>
     call<null>("watch_transport", { channel: new Channel<TransportState>(onState) }),
+};
+
+// Validated by the native MCP listener before delivery.
+export type McpCall = {
+  id: number;
+  name: string;
+  args: {
+    revision?: number;
+    nodeId?: number;
+    key?: string;
+    value?: number;
+    offset?: number;
+    label?: string;
+    assetId?: string;
+    before?: string;
+    after?: string;
+    seed?: number;
+    design?: string;
+    presetId?: string;
+    intensity?: number;
+    texture?: number;
+    durationSecs?: number;
+    pitchSemitones?: number;
+    lowpassHz?: number;
+    highpassHz?: number;
+    gain?: number;
+    fadeIn?: number;
+    fadeOut?: number;
+    reverse?: boolean;
+    roomMix?: number;
+    name?: string;
+  };
+};
+export type Report = {
+  summary: string;
+  frames: number;
+  durationMs: number;
+  centroidHz: number | null;
+  peakDbFS: number | null;
+  flatness: number | null;
+  sideEnergyFraction: number | null;
 };

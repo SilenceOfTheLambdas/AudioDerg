@@ -1,5 +1,6 @@
 //! Audio files: decoding, non-destructive edits, waveform peaks and export.
 
+mod analysis;
 mod compose;
 mod decode;
 mod edit;
@@ -9,6 +10,7 @@ mod resample;
 mod scene;
 mod song;
 
+pub use analysis::describe;
 pub use compose::{Line, add_loop, compose};
 pub use decode::{MAX_BYTES, MAX_SECONDS, decode};
 pub use edit::apply;

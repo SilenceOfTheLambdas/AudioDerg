@@ -590,3 +590,151 @@ test("render synth designs, breed, save and open the editable graph", { timeout:
   await browser.$('//ul[@aria-label="Assets"]//button[contains(., "Bred drone")]').waitForExist();
   await app.quit();
 });
+
+test("local MCP grant, render comparison, stale edits, library save and revocation", {
+  timeout: 120_000,
+}, async () => {
+  const { createInterface } = await import("node:readline");
+  const prefs = join(config, "settings.json");
+  writeFileSync(prefs, JSON.stringify({ ...JSON.parse(readFileSync(prefs, "utf8")), volume: 0 }));
+  const app = await launch();
+  const { browser } = app;
+  const settings = () => browser.$('nav [aria-label="Settings"]').click();
+  await browser.$('nav [aria-label="Asset Library"]').click();
+  // Wait for this import to finish even if an earlier test imported the same fixture.
+  const rows = async () => (await browser.$$('ul[aria-label="Assets"] > li')).length;
+  const count = await rows();
+  await label(browser, "File path to import").setValue(resolve("tests/fixtures/tone.mp3"));
+  await button(browser, "Import path").click();
+  await browser.waitUntil(async () => (await rows()) === count + 1, { timeout: 15000 });
+  await settings();
+  await button(browser, "Enable MCP").waitForExist();
+  const connect = async (writable) => {
+    if (writable) await browser.$('//label[contains(., "creating and editing")]/input').click();
+    await button(browser, "Enable MCP").click();
+    await button(browser, "Show configuration").waitForExist();
+    await button(browser, "Show configuration").click();
+    const config = JSON.parse(await label(browser, "MCP configuration").getValue()).mcpServers.audioderg;
+    await button(browser, "Hide configuration").click();
+    assert.equal(config.command, resolve(BINARY));
+    assert.equal(config.args[0], "--mcp");
+    const child = spawn(BINARY, config.args, {
+      env: { ...process.env, AUDIODERG_MCP_TOKEN: config.env.AUDIODERG_MCP_TOKEN },
+    });
+    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+    let id = 0;
+    const request = async (method, params) => {
+      child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params })}\n`);
+      const response = JSON.parse((await lines.next()).value);
+      assert.equal(response.id, id);
+      assert.ok(!response.error, JSON.stringify(response.error));
+      return response.result;
+    };
+    const call = async (name, args = {}, fails = false) => {
+      const result = await request("tools/call", { name, arguments: args });
+      assert.equal(!!result.isError, fails, `${name}: ${result.content[0].text.slice(0, 160)}`);
+      return result.structuredContent;
+    };
+    const hello = await request("initialize", {
+      protocolVersion: "2025-11-25",
+      clientInfo: { name: "native-test", version: "1" },
+      capabilities: {},
+    });
+    assert.equal(hello.serverInfo.name, "audioderg");
+    child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+    const { tools } = await request("tools/list", {});
+    assert.ok(tools.some((tool) => tool.name === "create_sound"));
+    return { call, close: () => child.stdin.end() };
+  };
+  const reader = await connect(false);
+  try {
+    const session = await reader.call("inspect_session");
+    assert.equal(session.access, "inspect");
+    assert.equal(session.project, "Native Check");
+    const tone = session.assets.find((a) => a.name.startsWith("tone"));
+    assert.ok(tone);
+    const report = await reader.call("describe_sound", { assetId: tone.id });
+    assert.equal(report.frames, tone.frames);
+    assert.ok(report.centroidHz > 0);
+    assert.ok(!JSON.stringify(session).includes(projects));
+    assert.ok(session.presets.some((p) => p.id === "scifi.laser"));
+    await reader.call(
+      "create_sound",
+      { presetId: "scifi.laser", seed: 42, revision: session.revision },
+      true,
+    );
+    await button(browser, "Revoke access").click();
+    await reader.call("inspect_session", {}, true);
+  } finally {
+    reader.close();
+  }
+  const writer = await connect(true);
+  const { call } = writer;
+  try {
+    const start = await call("inspect_session");
+    assert.equal(start.access, "edit");
+    const shot = await call("create_sound", {
+      presetId: "scifi.laser",
+      seed: 7,
+      durationSecs: 0.3,
+      revision: start.revision,
+    });
+    await label(browser, "Waveform of the sound").waitForExist();
+    const original = await call("describe_sound", { label: "zap" });
+    assert.equal(original.frames, 14400);
+    assert.ok(original.centroidHz > 0);
+    await call("edit_sound", { revision: start.revision, lowpassHz: 900 }, true);
+    const dark = await call("edit_sound", { revision: shot.revision, lowpassHz: 900 });
+    const changed = await call("describe_sound", { label: "dark" });
+    const comparison = await call("compare_sounds", { before: "zap", after: "dark" });
+    assert.ok(comparison.sameLength);
+    assert.ok(comparison.delta.centroidHz < 0, JSON.stringify(comparison));
+    console.log("MCP laser centroid (Hz)", original.centroidHz, changed.centroidHz);
+    if (!process.env.AUDIODERG_NO_AUDIO) {
+      await call("preview_sound", { revision: dark.revision });
+      await call("stop_playback");
+    }
+    const saved = await call("save_variation", { name: "Dark laser", revision: dark.revision });
+    assert.equal(saved.frames, original.frames);
+    const library = await call("describe_sound", { assetId: saved.assetId });
+    assert.equal(library.frames, saved.frames);
+    await call("undo_sound", { revision: dark.revision });
+    assert.equal((await call("describe_sound")).centroidHz, original.centroidHz);
+    const session = await call("inspect_session");
+    assert.equal(session.totalAssets, start.totalAssets + 1);
+    const out = session.sound.graph.nodes.find((n) => n.module.type === "output");
+    await call(
+      "set_parameter",
+      { revision: session.revision, nodeId: out.id, key: "gain", value: 500 },
+      true,
+    );
+    const adjusted = await call("set_parameter", {
+      revision: session.revision,
+      nodeId: out.id,
+      key: "gain",
+      value: 0.2,
+    });
+    assert.equal(
+      (await call("inspect_session")).sound.graph.nodes.find((n) => n.id === out.id).module.gain,
+      0.2,
+    );
+    const sampled = await call("create_sound", {
+      revision: adjusted.revision,
+      assetId: saved.assetId,
+      seed: 8,
+    });
+    assert.equal((await call("describe_sound")).frames, saved.frames);
+    await button(browser, "Auto-play").click();
+    await addModule(browser, "Echo").click();
+    await call("edit_sound", { revision: sampled.revision, gain: 0.4 }, true);
+    await settings();
+    await browser.saveScreenshot(join(shots, "mcp.png"));
+    await browser.$('nav [aria-label="Overview"]').click();
+    await button(browser, "Close project").click();
+    await button(browser, "New project").waitForExist();
+    await call("inspect_session", {}, true);
+  } finally {
+    writer.close();
+  }
+  await app.quit();
+});

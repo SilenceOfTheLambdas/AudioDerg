@@ -13,6 +13,7 @@ use crate::audio::Audio;
 
 pub struct Session {
     pub store: AppStore,
+    pub access: crate::mcp::Access,
     pub project: Mutex<Option<Project>>,
     pub default_folder: String,
 }
@@ -40,7 +41,11 @@ impl Session {
     /// Make `project` the open one and put it at the top of the recent list.
     fn adopt(&self, project: Project) -> Result<AppState> {
         let info = project.info()?;
-        *self.project() = Some(project);
+        {
+            let mut open = self.project();
+            self.access.revoke();
+            *open = Some(project);
+        }
         self.store.remember(&info.name, &info.path)?;
         self.state()
     }
@@ -95,6 +100,7 @@ pub fn open_project(session: State<'_, Session>, path: String) -> Result<AppStat
 #[tauri::command(async)]
 pub fn close_project(session: State<'_, Session>) -> Result<AppState> {
     if let Some(project) = session.project().take() {
+        session.access.revoke();
         project.checkpoint()?;
     }
     session.state()

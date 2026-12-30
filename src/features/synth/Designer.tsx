@@ -181,7 +181,7 @@ export function Designer({ mode }: { mode: React.ReactNode }) {
         <Button variant="ghost" onClick={() => edit({ current: { ...current, seed: newSeed() } })}>
           <Dices size={15} /> New seed
         </Button>
-        <Button className="ml-auto" onClick={() => useSfx.getState().fromSynth(designSound(current))}>
+        <Button className="ml-auto" onClick={() => void useSfx.getState().openSound(designSound(current))}>
           Send to graph editor
         </Button>
       </div>

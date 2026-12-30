@@ -27,6 +27,10 @@ Open **Synth → Sound design** and choose **Riser**, **Sweep** or **Drone**. Ad
 
 **Send to graph editor** opens the selected sound in Sound FX. **Save to library** keeps the rendered audio and editable graph in the open project. Save individual sounds you want to keep before closing the project. The parents and variation list are temporary.
 
+## Connect an agent
+
+On Linux, open a project and go to **Settings → Agent access (MCP)**. Grant inspection or enable editing, then use the temporary stdio configuration with a trusted client. Agents can create and refine sounds using descriptions and measurements of the rendered audio. See the [connection guide and example prompt](docs/mcp.md).
+
 ## Check your changes
 
 ```bash

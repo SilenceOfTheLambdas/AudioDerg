@@ -44,6 +44,7 @@ dependencies = [
  "flacenc",
  "libm",
  "rubato",
+ "rustfft",
  "serde_json",
  "symphonia",
  "tempfile",
@@ -279,6 +280,7 @@ dependencies = [
  "ad-engine",
  "ad-media",
  "ad-project",
+ "getrandom 0.4.4",
  "gtk",
  "serde",
  "serde_json",
@@ -286,6 +288,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-wdio-webdriver",
+ "tempfile",
 ]
 
 [[package]]

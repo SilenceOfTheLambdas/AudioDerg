@@ -3,6 +3,7 @@ import { Button } from "../design-system/Button.tsx";
 import { Logo } from "../design-system/Logo.tsx";
 import { useEditor } from "../features/editor/store.ts";
 import { useLibrary } from "../features/library/store.ts";
+import { RevokeAgent } from "../features/mcp/Access.tsx";
 import { songFrames } from "../features/music/edit.ts";
 import { useMusic } from "../features/music/store.ts";
 import { useSfx } from "../features/sfx/store.ts";
@@ -42,6 +43,7 @@ export function Toolbar() {
       <div className="grid h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
         <div className="flex min-w-0 items-center">
           <Logo size={32} />
+          <RevokeAgent />
           <span className="mr-1 ml-3 truncate text-sm font-semibold" title={project?.path}>
             {project?.name ?? "No project"}
           </span>

@@ -496,6 +496,7 @@ pub fn save_variation(
     generation: u32,
     index: u32,
     name: String,
+    expected_project: Option<String>,
 ) -> Result<Asset> {
     let sounds = lock(&audio.sounds);
     let variation = sounds.variation(generation, index)?;
@@ -511,6 +512,11 @@ pub fn save_variation(
         samples: variation.prepared.clip.samples.clone(),
     };
     session.with_project(|p| {
+        if let Some(expected) = &expected_project
+            && p.info()?.id != *expected
+        {
+            return Err(invalid("The open project changed."));
+        }
         p.save_generated(&Generated {
             audio: &buffer,
             request,
@@ -669,4 +675,17 @@ pub fn test_tone(audio: State<'_, Audio>) -> Result<()> {
         }),
         Range::all(),
     )
+}
+
+#[tauri::command(async)]
+pub fn describe_sound(
+    audio: State<'_, Audio>,
+    session: State<'_, Session>,
+    target: PlayTarget,
+) -> Result<serde_json::Value> {
+    let prepared = audio.target(&session, &target)?;
+    Ok(ad_media::describe(
+        &prepared.clip.samples,
+        prepared.clip.channels,
+    ))
 }

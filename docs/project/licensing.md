@@ -12,7 +12,7 @@ Allow MIT, Apache-2.0, BSD, ISC, Zlib, Unicode. Review MPL-2.0 (Symphonia: file-
 
 System libraries (WebKitGTK and GTK, LGPL) are dynamically linked from the distribution. A Flatpak or AppImage that bundles them needs a separate review.
 
-MP3 is decode-only for import.
+MP3 is decode-only for import. Audio analysis uses RustFFT 6.4.1. The local MCP connection uses getrandom 0.4.4 and tempfile 3.27.0. All three offer MIT or Apache-2.0.
 
 ## Three separate things
 

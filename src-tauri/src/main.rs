@@ -1,6 +1,7 @@
 mod audio;
 mod commands;
 mod library;
+mod mcp;
 mod scene;
 mod song;
 #[cfg(target_os = "linux")]
@@ -12,6 +13,17 @@ use ad_project::AppStore;
 use tauri::Manager;
 
 fn main() {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().as_deref() == Some(std::ffi::OsStr::new("--mcp")) {
+        if let Some(path) = args.next() {
+            if let Err(e) = mcp::serve(std::path::Path::new(&path)) {
+                eprintln!("MCP: {e}");
+            }
+        } else {
+            eprintln!("Use the MCP configuration from AudioDerg Settings.");
+        }
+        return;
+    }
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     // Never part of a normal build. Even then it listens only when
     // TAURI_WEBDRIVER_PORT is set.
@@ -35,6 +47,7 @@ fn main() {
             app.manage(library::Drops::default());
             app.manage(commands::Session {
                 store,
+                access: mcp::Access::default(),
                 project: Mutex::new(None),
                 default_folder: documents
                     .map(|d| d.join(ad_core::APP_NAME).to_string_lossy().into_owned())
@@ -56,6 +69,10 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            mcp::grant_mcp,
+            mcp::revoke_mcp,
+            mcp::mcp_reply,
+            audio::describe_sound,
             commands::app_state,
             commands::create_project,
             commands::open_project,

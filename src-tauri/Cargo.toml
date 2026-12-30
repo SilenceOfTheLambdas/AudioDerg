@@ -10,6 +10,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+tempfile = "3.27.0"
+getrandom = "0.4.4"
 ad-core = { version = "0.1.0", path = "../crates/ad-core" }
 ad-dsp = { version = "0.1.0", path = "../crates/ad-dsp" }
 ad-engine = { version = "0.1.0", path = "../crates/ad-engine" }

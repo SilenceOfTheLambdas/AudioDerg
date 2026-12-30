@@ -77,16 +77,18 @@ Approved on 2026-12-30, before M6. Each stage gives something to try.
 4. **Beat systems** — even-spacing rhythms per lane, per-step loudness, chance, rolls and timing, a beat map with variations, chord and arpeggio tools, fills and live pads.
 5. **Fedora package** — RPM with menu entry; check the icon in the menu, taskbar and window on KDE.
 
-## Planned feature — local MCP server
+## Local MCP server
 
-Connect an external agent to the running application through the Model Context Protocol (MCP). The agent interprets user prompts and operates AudioDerg’s existing procedural tools. Synthesis, rendering and analysis stay local and work without an embedded model. This feature is unscheduled.
+Connect an external agent to the running application through the Model Context Protocol (MCP). The agent interprets user prompts and operates AudioDerg’s existing procedural tools. Synthesis, rendering and analysis stay local and work without an embedded model. Implemented for Linux. See the [connection guide](../mcp.md).
 
 - **Control the session.** Read the active project, selection and editable parameters. Create a seeded sound from a preset or graph, edit an existing sound non-destructively, render, preview, stop, undo and save a variation. Show changes in the UI and reject stale edits if the user changed the sound.
 - **Describe the rendered audio.** For agents without audio input, return a short listening guide and structured JSON for the same render. Include duration, attack and decay, pitch contour when reliable, brightness over time, tonal versus noisy energy, stereo width, peak level and clipping. Give units, time ranges and confidence for estimates. Mark silence or ambiguous pitch explicitly. Derive descriptions from the samples, even for imported or edited audio.
 - **Compare revisions.** Return changes relative to a named render so an agent can refine a sound. An example response might read “A sharp click leads into a low buzz that slides from 180 to 80 Hz. The high end fades in the first 120 ms. The tail lasts 300 ms longer than the previous version.”
-- **Keep the user in control.** Default to off. Let the user grant and revoke access to the current project, distinguish inspection from edits and disclose what the connected client receives. Require confirmation for destructive actions or external writes. Keep raw audio and arbitrary filesystem access out of analysis responses.
+- **Keep the user in control.** Default to off. Let the user grant and revoke access to the current project, distinguish inspection from edits and disclose what the connected client receives. Destructive actions and external writes are unavailable through MCP. Keep raw audio and arbitrary filesystem access out of analysis responses.
 
 **Acceptance test.** With audio input disabled, ask an agent to “make a short laser zap, then make it darker without changing its length.” Verify that the agent can inspect both renders, confirm a lower spectral centroid and equal frame count, save a separate variation and undo the edit. Check analysis against known tones, noise, silence and clipped fixtures. Verify that revoking access stops further commands.
+
+**Local evidence.** The stdio client in `tests/native/app.test.mjs` drove the running desktop with a temporary project. At seed 7, a 900 Hz low-pass lowered the measured centroid of the 300 ms laser from 2,143.99 Hz to 937.88 Hz. Both renders had 14,400 frames. The test saved the filtered copy and undid the edit. It also checked imported audio, per-node controls, read-only denial, stale revisions, revocation and project closure. The client issues tool calls directly. An external agent interpreting the prompt remains untested.
 
 ## M6 — Production readiness
 

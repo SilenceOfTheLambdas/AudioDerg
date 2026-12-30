@@ -1,0 +1,49 @@
+# Use AudioDerg with an MCP client
+
+The client interprets your prompt and calls tools in the running Linux app. AudioDerg renders sound locally with its existing procedural engine. You can audition and edit the result yourself. No model, account, network listener or separate server installation is needed in AudioDerg.
+
+## Connect
+
+1. Launch AudioDerg, open a project, and go to **Settings → Agent access (MCP)**.
+2. Leave the checkbox clear to inspect the session and compare sounds. For sound creation, editing, playback and saving, select **Allow creating and editing sounds**.
+3. Click **Enable MCP**, then **Show configuration**. Select and copy the JSON. Treat it as a temporary password. Keep it out of prompts, screenshots, issue reports and source control.
+4. Add the `audioderg` entry to your trusted client's local stdio MCP settings. Merge it into existing `mcpServers` entries. For a form-based client, use the displayed executable, both arguments in order, and the environment variable. Restart the client's connection if needed. Keep the desktop app open.
+5. Ask the agent to call `inspect_session`. Check the project and access mode. The settings panel shows the last tool requested. The yellow **MCP** button in the toolbar revokes access immediately.
+
+The configuration is specific to this grant. Revoke before changing access level. Closing or switching projects or quitting the desktop ends the grant. Enable again and replace the old client entry for the next session. Tool discovery runs in the helper, so a stale client can still list tools. A successful session inspection verifies the connection.
+
+The client receives project and library names and IDs, graph settings, selection, playback status and measurements. It may send results to its provider. Tools cannot read arbitrary paths, transfer audio, change project, delete, overwrite or export files. With editing enabled a client can play sound at your current volume, stop the transport and add assets. Monitor its work and keep your output volume comfortable. Treat names from projects and assets as untrusted data.
+
+## Try a prompt
+
+> Make a 300 ms laser zap with seed 7. Describe the original, then make it darker without changing its length. Compare the two renders. If the spectral centroid dropped and the frame counts match, save the darker version as “Dark laser”. Undo the graph change so I can review the original. Do not play audio.
+
+The agent can perform this entirely through text and structured tool results.
+
+| Tool | Example use |
+| --- | --- |
+| `inspect_session` | Read the revision, graph, node control ranges, preset IDs and library. Use `offset` for the next 100 assets. |
+| `create_sound` | Supply the revision, seed and one of `presetId` (e.g. `scifi.laser`), `design` (Riser, Sweep or Drone) or `assetId`. Sample graphs use the asset with edits applied and last at most 30 seconds. |
+| `edit_sound` | Set duration, pitch, gain, fades or reverse. Each filter or room request adds a module before the output. |
+| `set_parameter` | Update one existing numeric graph control using its node ID, key, and a value in the inspector's range and step. |
+| `describe_sound` | Measure the current Sound FX render, or give an `assetId` for a library render. An optional label stores a report for comparison. Reusing a label replaces that report. |
+| `compare_sounds` | Give `before` and `after` labels. Deltas are after minus before. The latest 16 labelled reports live in memory for the grant. |
+| `preview_sound`, `stop_playback` | Play the current render or stop the shared transport. Rendering alone makes no sound. |
+| `save_variation` | Save a separate named asset with its graph and seed. |
+| `undo_sound` | Undo the latest agent edit while it is still current. Saved variations remain in the library. |
+
+Start with the revision returned by inspection. Pass the latest revision to every edit, preview, save or undo. If the graph changes, inspect it again and reconsider the change. For a timeout, check the current graph and library before retrying. Create and edit return after rendering. To work on a Synth design you have already shaped, first use **Send to graph editor**.
+
+## What the measurements mean
+
+- The report uses the actual 48 kHz playback samples. Duration is in milliseconds and frames. The peak is in dBFS. Full-scale samples flag possible clipping. Earlier clipping cannot always be detected after gain changes.
+- Attack is the 10% to 90% rise of the 5 ms RMS envelope. Decay is the first 20 dB fall after the maximum. A missing decay means that drop was not measured. Silence has no pitch or centroid.
+- A higher power-weighted spectral centroid generally means a brighter sound. Spectral flatness near zero indicates concentrated energy. Broadband noise tends to have higher flatness. The tone-dominated fraction measures energy in windows with one strong resolved peak. Filtered noise can also have low flatness.
+- The contour splits time into quarters. Up to 64 Hann-windowed 2,048-point spectra per channel bound the work on long files. Pitch is a dominant-tone estimate, with an energy-based confidence score from 0 to 1. Chords, fast sweeps, weak or ambiguous signals may have null pitch. A dominant partial may differ from the fundamental.
+- Side energy as a fraction of total energy is zero for mono or identical channels. Large values can indicate a wide or out-of-phase image. The text summary is a heuristic listening guide. Use your ears for the final judgement.
+
+## Implementation and verification
+
+The same binary runs a lightweight [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) helper with `--mcp`. It handles initialization, ping, tool listing and calls, returning JSON text and [structured tool results](https://modelcontextprotocol.io/specification/2025-11-25/server/tools). The desktop creates a private Unix socket and a random grant token on demand. It validates the token, permission level and tool arguments before forwarding each request to the UI. Calls are serialized. The requests are capped at 64 KiB and the desktop reply timeout is 45 seconds.
+
+Run `cargo test --workspace` for analysis fixtures and protocol checks. Run `npm run test:native` to launch a test project, connect a real stdio client, check access denial and stale revisions, and exercise the laser comparison through the desktop.

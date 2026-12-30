@@ -78,14 +78,15 @@ type Sfx = {
   save: (index: number) => Promise<void>;
   varyAgain: (asset: Asset) => Promise<void>;
 
+  /** Load a complete graph without auto-playing it. */
+  openSound: (sound: Sound) => Promise<void>;
   /** Start the graph from a preset, or from a plain tone with an empty id. */
-  fromSynth: (sound: Sound) => void;
   startFrom: (presetId: string) => Promise<void>;
   /** Turn the variation in front, or the preset as set, into a graph. */
   openInGraph: () => Promise<void>;
   edit: (change: (sound: Sound) => Sound, options?: EditOptions) => void;
   editGraph: (change: (graph: Graph) => Graph, options?: EditOptions) => void;
-  undo: () => void;
+  undo: (audible?: boolean) => Promise<void>;
   redo: () => void;
   pick: (picked: Picked) => void;
   /** Delete the selected module or wire. */
@@ -190,7 +191,7 @@ export const useSfx = create<Sfx>((set, get) => {
     // What the quick view made does not belong to this graph.
     const generation = get().mode === "graph" ? get().generation : null;
     set({ mode: "graph", generation, picked: null, fit: get().fit + 1 });
-    void render(1, audible);
+    return render(1, audible);
   }
 
   return {
@@ -336,13 +337,14 @@ export const useSfx = create<Sfx>((set, get) => {
       });
     },
 
-    fromSynth: (sound) => {
+    openSound: (sound) => {
       const { mode, generation, selected } = get();
       if (mode === "quick" && generation) lastQuick = { request: generation.request, selected };
       clearTimeout(hearing);
       set({ generation: null });
-      load(sound, false);
+      const ready = load(sound, false);
       useStore.getState().show("Sound FX Studio");
+      return ready;
     },
     startFrom: async (presetId) => {
       const preset = get().presets.find((p) => p.id === presetId);
@@ -378,13 +380,14 @@ export const useSfx = create<Sfx>((set, get) => {
         const graph = change(sound.graph);
         return graph === sound.graph ? sound : { ...sound, graph };
       }, options),
-    undo: () => {
+    undo: async (audible = true) => {
       const { sound, past, future } = get();
       const previous = past.at(-1);
       if (!sound || !previous) return;
       lastTag = "";
       set({ sound: previous, past: past.slice(0, -1), future: [sound, ...future] });
-      void render();
+      clearTimeout(hearing);
+      await render(1, audible);
     },
     redo: () => {
       const { sound, past, future } = get();
@@ -411,3 +414,5 @@ export const useSfx = create<Sfx>((set, get) => {
 /** Undo and redo act on the graph while it is in front. */
 export const editingGraph = () =>
   useStore.getState().workspace === "Sound FX Studio" && useSfx.getState().mode === "graph";
+
+export const isGenerating = () => rendering || useSfx.getState().busy;
