@@ -252,25 +252,37 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   // A library sound inside the graph.
   await addModule(browser, "Sample").click();
   await until(async () => (await count('[aria-label="Sample"] rect')) > 0);
-  // Drag a wire from it into the filter. The driver's pointer is scripted, and
-  // a scripted pointer cannot be captured.
-  await browser.execute(() => {
-    Element.prototype.setPointerCapture = () => {};
-  });
+  // Fit the graph before hit-testing its scaled ports. Measure and dispatch
+  // in one frame so a layout update cannot shift the target mid-drag.
+  await label(browser, "Show all").click();
   const wires = () => count("[data-wire]");
   const joined = await wires();
-  const middle = async (element) => {
-    const { x, y } = await element.getLocation();
-    const { width, height } = await element.getSize();
-    return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
-  };
-  await browser
-    .action("pointer")
-    .move(await middle(label(browser, "Drag a wire from Sample")))
-    .down()
-    .move({ duration: 100, ...(await middle(label(browser, "Filter 1"))) })
-    .up()
-    .perform();
+  await browser.execute(() => {
+    const canvas = document.querySelector('[data-testid="canvas"]');
+    const center = (name) => {
+      const element = canvas.querySelector(`[aria-label="${name}"]`);
+      const rect = element.getBoundingClientRect();
+      const clientX = rect.left + rect.width / 2;
+      const clientY = rect.top + rect.height / 2;
+      const hit = document.elementFromPoint(clientX, clientY);
+      if (!element.contains(hit)) throw new Error(`${name} obscured at ${clientX}, ${clientY}`);
+      return { clientX, clientY };
+    };
+    const from = center("Drag a wire from Sample");
+    const to = center("Filter 1");
+    // WebKit cannot capture a synthetic pointer. Deliver its captured
+    // events to the canvas and restore native capture immediately.
+    const send = (target, type, point, buttons) =>
+      target.dispatchEvent(new PointerEvent(type, { ...point, buttons, bubbles: true, pointerId: 1 }));
+    canvas.setPointerCapture = () => {};
+    try {
+      send(document.elementFromPoint(from.clientX, from.clientY), "pointerdown", from, 1);
+      send(canvas, "pointermove", to, 1);
+      send(canvas, "pointerup", to, 0);
+    } finally {
+      delete canvas.setPointerCapture;
+    }
+  });
   await until(async () => (await wires()) === joined + 1);
   await assertNoAlerts(browser);
   await browser.saveScreenshot(join(shots, "graph-sample.png"));

@@ -46,7 +46,7 @@ jobs:
           git config --global --add safe.directory "$PWD"
           test -z "$(git status --porcelain src/generated)"
       # The container has no sound server, so the playback test is skipped.
-      - run: dbus-run-session -- xvfb-run -a npm run test:native
+      - run: dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" npm run test:native
         env:
           AUDIODERG_NO_AUDIO: "1"
 
