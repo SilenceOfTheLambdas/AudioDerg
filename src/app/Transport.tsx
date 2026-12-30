@@ -1,12 +1,13 @@
 import { Pause, Play, Repeat, Square, Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../design-system/Button.tsx";
+import { useEditor } from "../features/editor/store.ts";
+import { useLibrary } from "../features/library/store.ts";
 import { useSfx } from "../features/sfx/store.ts";
+import { timecode } from "../lib/format.ts";
 import { useStore } from "../lib/store.ts";
-
-function timecode(seconds: number) {
-  return new Date(Math.round(seconds * 1000)).toISOString().slice(11, 23);
-}
+import { useTransport } from "../lib/transport.ts";
+import { current, togglePlay } from "./playback.ts";
 
 function Volume() {
   const { app, changeSettings } = useStore();
@@ -38,17 +39,22 @@ function Volume() {
 }
 
 export function Transport() {
-  const { transport, generation, togglePlay, pause, stop, toggleLoop } = useSfx();
-  const { status, looping, positionSecs, error } = transport;
-  const empty = generation === null;
-  const why = empty ? "Generate a sound first" : undefined;
+  const { state, pause, stop, toggleLoop } = useTransport();
+  const { status, looping, positionSecs, error } = state;
+  // Re-render when what Play refers to may have changed.
+  useStore((s) => s.workspace);
+  useSfx((s) => s.generation);
+  useLibrary((s) => `${s.selectedId} ${s.library.assets.length}`);
+  useEditor((s) => s.assetId);
+  const empty = current() === null;
+  const why = empty ? "Nothing to play yet" : undefined;
   return (
     <footer className="flex h-12 shrink-0 items-center gap-1 border-t border-border bg-panel px-3">
       <Button
         variant="ghost"
         aria-label="Play"
         title={why ?? "Play (Space)"}
-        disabled={empty || status === "playing"}
+        disabled={status !== "paused" && (empty || status === "playing")}
         onClick={() => void togglePlay()}
       >
         <Play size={15} />

@@ -143,6 +143,7 @@ fn tone(source: Source, freq: f64) -> Layer {
     Layer {
         source,
         gain: 0.5,
+        pan: 0.0,
         freq,
         delay: 0.0,
         length: 1.0,
@@ -228,4 +229,40 @@ fn the_peak_guard_reports_what_it_removed() {
         out.peak,
         out.limited_db
     );
+}
+
+#[test]
+fn panning_makes_stereo_and_keeps_the_centre_level() {
+    let mono = render(&recipe(vec![tone(Source::Sine, 440.0)]));
+    let mut layer = tone(Source::Sine, 440.0);
+    layer.pan = -1.0;
+    let left = render(&recipe(vec![layer]));
+    assert_eq!((mono.channels, left.channels), (1, 2));
+    assert_eq!(left.samples.len(), mono.samples.len() * 2);
+    for (frame, m) in left.samples.chunks(2).zip(&mono.samples) {
+        assert_eq!((frame[0], frame[1]), (*m, 0.0));
+    }
+}
+
+#[test]
+fn edited_layers_replace_the_presets_and_are_clamped() -> Result {
+    let presets = ad_dsp::presets()?;
+    let preset = &presets[0];
+    let macros = preset.default_macros();
+    let mut layers = preset.layers(macros)?;
+    layers.truncate(1);
+    layers[0].gain = 1e9;
+    let recipe = preset.custom_recipe(7, 0, 0.2, macros, &layers)?;
+    assert_eq!(recipe.layers.len(), 1);
+    assert!(recipe.layers[0].gain <= 4.8);
+    assert_eq!(
+        render(&recipe),
+        render(&preset.custom_recipe(7, 0, 0.2, macros, &layers)?)
+    );
+    assert_ne!(
+        render(&recipe),
+        render(&preset.custom_recipe(7, 1, 0.2, macros, &layers)?)
+    );
+    assert!(preset.custom_recipe(7, 0, 0.2, macros, &[]).is_err());
+    Ok(())
 }

@@ -3,6 +3,8 @@ import { Button } from "../../design-system/Button.tsx";
 import { inputClass } from "../../design-system/Field.tsx";
 import { ipc } from "../../lib/ipc.ts";
 import { useStore } from "../../lib/store.ts";
+import { AssetRow } from "../library/Library.tsx";
+import { useLibrary } from "../library/store.ts";
 import { RecentList } from "../projects/RecentList.tsx";
 
 export function Overview() {
@@ -10,6 +12,8 @@ export function Overview() {
   const project = app?.project;
   const saved = project?.description ?? "";
   const [description, setDescription] = useState(saved);
+  const recent = useLibrary((s) => s.library.assets).slice(0, 5);
+  const pickAndImport = useLibrary((s) => s.pickAndImport);
   useEffect(() => setDescription(saved), [saved]);
 
   if (!project) {
@@ -27,7 +31,7 @@ export function Overview() {
     );
   }
   return (
-    <div className="flex max-w-2xl flex-col gap-4 p-6">
+    <div className="flex max-w-4xl flex-col gap-4 p-6">
       <div>
         <label htmlFor="description" className="mb-1 block text-text-muted">
           Description
@@ -47,12 +51,20 @@ export function Overview() {
       <div className="flex gap-2">
         <Button onClick={() => show("Sound FX Studio")}>New sound</Button>
         <Button onClick={() => show("Music Studio")}>New loop</Button>
-        <Button disabled title="Importing arrives in Milestone 3">
-          Import audio
-        </Button>
+        <Button onClick={() => void pickAndImport()}>Import audio</Button>
         <div className="flex-1" />
         <Button onClick={() => void run(ipc.closeProject)}>Close project</Button>
       </div>
+      {recent.length > 0 && (
+        <section>
+          <h2 className="mb-2 font-semibold">Recent sounds</h2>
+          <ul className="space-y-1">
+            {recent.map((asset) => (
+              <AssetRow key={asset.id} asset={asset} />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

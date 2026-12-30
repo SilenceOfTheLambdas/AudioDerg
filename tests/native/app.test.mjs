@@ -2,12 +2,14 @@
 // Run with `npm run test:native`, which builds the binary with that server first.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { remote } from "webdriverio";
+import { checkInGodot } from "../godot/check.mjs";
 
 const BINARY = process.env.AUDIODERG_BIN ?? "target/debug/audioderg";
 const work = mkdtempSync(join(tmpdir(), "audioderg-e2e-"));
@@ -149,4 +151,97 @@ test("generate, play, pause and loop on the real audio stack", {
   assert.equal(await browser.$('footer [role="alert"]').isExisting(), false);
   await browser.saveScreenshot(join(shots, "sfx.png"));
   await app.quit();
+});
+
+test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => {
+  const settings = join(config, "settings.json");
+  const muted = { ...JSON.parse(readFileSync(settings, "utf8")), volume: 0 };
+  writeFileSync(settings, JSON.stringify(muted));
+  let app = await launch();
+  let { browser } = app;
+  const count = async (selector) => (await browser.$$(selector)).length;
+  const until = (check) => browser.waitUntil(check, { timeout: 15_000 });
+  const rows = 'ul[aria-label="Assets"] > li';
+  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+
+  await workspace("Sound FX Studio");
+  await button(browser, "Generate").waitForEnabled();
+  await button(browser, "Generate").click();
+  await button(browser, "Save to library").waitForEnabled();
+  await button(browser, "Save to library").click();
+  await button(browser, "Saved").waitForExist();
+  await browser.saveScreenshot(join(shots, "saved.png"));
+
+  await workspace("Asset Library");
+  await label(browser, "File path to import").setValue(resolve("tests/fixtures/tone.mp3"));
+  await button(browser, "Import path").click();
+  await until(async () => (await count(rows)) === 2);
+  await browser.saveScreenshot(join(shots, "library.png"));
+
+  const sources = join(projects, "Native Check.adproj", "sources");
+  const hashes = () =>
+    readdirSync(sources)
+      .sort()
+      .map((f) =>
+        createHash("sha256")
+          .update(readFileSync(join(sources, f)))
+          .digest("hex"),
+      );
+  const before = hashes();
+
+  // Edit the generated sound: the second row, as the import is newer.
+  const second = (await browser.$$(rows))[1];
+  // This driver does not send double-clicks, so go through the inspector.
+  await second.$("button[aria-pressed]:not([aria-label])").click();
+  await button(browser, "Edit").click();
+  await browser.$('[role="toolbar"][aria-label="Edit"]').waitForExist();
+  const edits = () => count('section[aria-label="Edits"] li');
+  await button(browser, "Reverse").click();
+  await until(async () => (await edits()) === 1);
+  await label(browser, "Undo").click();
+  await until(async () => (await edits()) === 0);
+  await label(browser, "Redo").click();
+  await until(async () => (await edits()) === 1);
+  await button(browser, "Normalise").click();
+  await until(async () => (await edits()) === 2);
+  await browser.$('[role="application"]').click();
+  await browser.keys(["Home"]);
+  await browser.keys(["Shift", "End"]);
+  await button(browser, "Set loop").waitForEnabled();
+  await button(browser, "Set loop").click();
+  await button(browser, "Clear loop").waitForEnabled();
+  await browser.saveScreenshot(join(shots, "editor.png"));
+
+  const out = join(work, "exported");
+  await browser.$('//header//button[normalize-space(.)="Export"]').click();
+  const folder = await field(browser, "Folder (empty: the project's exports folder)");
+  await folder.setValue(out);
+  const results = () => browser.$('ul[aria-label="Results"]');
+  for (const [preset, extension] of [
+    ["Godot SFX", ".wav"],
+    ["Godot music loop", ".ogg"],
+    ["Archive (FLAC)", ".flac"],
+  ]) {
+    await button(browser, preset).click();
+    await browser.$('//dialog//button[@type="submit"]').click();
+    await until(
+      async () => (await results().isExisting()) && (await results().getText()).includes(extension),
+    );
+  }
+  await browser.saveScreenshot(join(shots, "export.png"));
+  await button(browser, "Close").click();
+  assert.equal(readdirSync(out).length, 3, readdirSync(out).join());
+  assert.deepEqual(hashes(), before, "editing and exporting leave the sources alone");
+  await app.quit();
+
+  app = await launch();
+  browser = app.browser;
+  await workspace("Asset Library");
+  await until(async () => (await count(rows)) === 2);
+  await workspace("Exports");
+  await until(async () => (await count("tbody tr")) === 3);
+  await app.quit();
+
+  if (process.env.GODOT) console.log(checkInGodot(process.env.GODOT, out).join("\n"));
+  else console.log("GODOT not set: Godot import not checked");
 });

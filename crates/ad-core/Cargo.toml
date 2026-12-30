@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+ad-dsp = { version = "0.1.0", path = "../ad-dsp" }
 serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.27"
 ts-rs = "12.0.1"

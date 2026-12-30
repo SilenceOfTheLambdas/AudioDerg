@@ -1,4 +1,4 @@
-//! Turns a recipe into mono samples.
+//! Turns a recipe into samples: mono, or stereo if any layer is panned.
 
 use crate::dsp::{self, DcBlocker, NoiseColour, Random, Response, Svf, derive_seed};
 use crate::recipe::{Drive, DriveKind, FilterKind, Layer, Recipe, Source};
@@ -10,7 +10,9 @@ const EDGE_SECS: f64 = 0.002;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rendered {
+    /// Interleaved.
     pub samples: Vec<f32>,
+    pub channels: u16,
     pub peak: f32,
     /// Decibels the peak guard took off, 0 if it did nothing.
     pub limited_db: f32,
@@ -128,13 +130,8 @@ fn render_layer(out: &mut [f64], layer: &Layer, seed: u64, rate: f64) {
     }
 }
 
-pub fn render(recipe: &Recipe) -> Rendered {
-    let rate = f64::from(recipe.sample_rate);
-    let mut mix = vec![0.0_f64; recipe.frames as usize];
-    for (index, layer) in recipe.layers.iter().enumerate() {
-        let seed = derive_seed(&[recipe.seed, u64::from(recipe.variation), index as u64, 1]);
-        render_layer(&mut mix, layer, seed, rate);
-    }
+/// The master chain, applied to one channel.
+fn finish(mix: &mut [f64], recipe: &Recipe, rate: f64) {
     let master = Drive {
         kind: DriveKind::Soft,
         amount: recipe.master.drive,
@@ -151,10 +148,52 @@ pub fn render(recipe: &Recipe) -> Rendered {
             *x = 0.0;
         }
     }
-    let peak = mix.iter().fold(0.0_f64, |m, x| m.max(libm::fabs(*x)));
+}
+
+pub fn render(recipe: &Recipe) -> Rendered {
+    let rate = f64::from(recipe.sample_rate);
+    let frames = recipe.frames as usize;
+    let channels = if recipe.layers.iter().any(|l| l.pan != 0.0) {
+        2
+    } else {
+        1
+    };
+    let mut mix = vec![vec![0.0_f64; frames]; channels];
+    let mut layer_buffer = vec![0.0_f64; if channels == 2 { frames } else { 0 }];
+    for (index, layer) in recipe.layers.iter().enumerate() {
+        let seed = derive_seed(&[recipe.seed, u64::from(recipe.variation), index as u64, 1]);
+        if let [mono] = mix.as_mut_slice() {
+            render_layer(mono, layer, seed, rate);
+            continue;
+        }
+        layer_buffer.fill(0.0);
+        render_layer(&mut layer_buffer, layer, seed, rate);
+        // Balance law: centred layers keep the level they have in mono.
+        let pan = layer.pan.clamp(-1.0, 1.0);
+        for (side, weight) in mix
+            .iter_mut()
+            .zip([(1.0 - pan).min(1.0), (1.0 + pan).min(1.0)])
+        {
+            for (out, x) in side.iter_mut().zip(&layer_buffer) {
+                *out += x * weight;
+            }
+        }
+    }
+    for side in &mut mix {
+        finish(side, recipe, rate);
+    }
+    let peak = mix
+        .iter()
+        .flatten()
+        .fold(0.0_f64, |m, x| m.max(libm::fabs(*x)));
     let scale = if peak > CEILING { CEILING / peak } else { 1.0 };
+    let samples = (0..frames)
+        .flat_map(|i| mix.iter().map(move |side| side[i]))
+        .map(|x| (x * scale) as f32)
+        .collect();
     Rendered {
-        samples: mix.iter().map(|x| (x * scale) as f32).collect(),
+        samples,
+        channels: channels as u16,
         peak: (peak * scale) as f32,
         limited_db: (-20.0 * libm::log10(scale)) as f32,
     }

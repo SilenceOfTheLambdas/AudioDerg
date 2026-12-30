@@ -16,7 +16,7 @@ pub struct PresetInfo {
     pub randomness: f64,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS, PartialEq)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct GenerateRequest {
@@ -29,6 +29,10 @@ pub struct GenerateRequest {
     pub randomness: f64,
     pub seed: u32,
     pub variations: u32,
+    /// Hand-edited layers. They replace the preset's, and intensity and
+    /// texture then have no effect.
+    #[serde(default)]
+    pub layers: Option<Vec<ad_dsp::Layer>>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -78,4 +82,13 @@ pub struct TransportState {
 pub struct AudioDevice {
     pub id: String,
     pub name: String,
+}
+
+/// Something that can be played or drawn.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+#[ts(export)]
+pub enum PlayTarget {
+    Variation { generation: u32, index: u32 },
+    Asset { id: String },
 }

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/ad-core", "crates/ad-dsp", "crates/ad-engine", "crates/ad-project", "src-tauri"]
+members = ["crates/ad-core", "crates/ad-dsp", "crates/ad-engine", "crates/ad-media", "crates/ad-project", "src-tauri"]
 exclude = ["spikes"]
 
 [workspace.package]
@@ -17,5 +17,8 @@ unsafe_code = "forbid"
 unwrap_used = "warn"
 
 # Synthesis in an unoptimised build is too slow to use.
+[profile.dev.package.ad-media]
+opt-level = 3
+
 [profile.dev.package.ad-dsp]
 opt-level = 3

@@ -9,9 +9,51 @@ use rtrb::{Consumer, Producer};
 /// Fade length for start, stop and clip changes: 5 ms.
 const RAMP_FRAMES: f32 = 240.0;
 
+/// A prepared 48 kHz buffer, mono or interleaved stereo.
+pub struct Clip {
+    pub samples: Vec<f32>,
+    pub channels: u16,
+}
+
+impl Clip {
+    pub fn frames(&self) -> usize {
+        self.samples.len() / usize::from(self.channels.max(1))
+    }
+}
+
+/// Which part of a clip to play, in frames.
+#[derive(Clone, Copy)]
+pub struct Range {
+    pub from: usize,
+    /// One past the last frame.
+    pub until: usize,
+    /// Where looping jumps back from and to. `None` loops the whole range.
+    pub cycle: Option<(usize, usize)>,
+}
+
+impl Range {
+    pub fn all() -> Self {
+        Self {
+            from: 0,
+            until: usize::MAX,
+            cycle: None,
+        }
+    }
+
+    /// Force the positions inside a clip of `frames` frames.
+    fn within(self, frames: usize) -> Self {
+        let until = self.until.min(frames);
+        let from = self.from.min(until);
+        let cycle = self
+            .cycle
+            .map(|(a, b)| (a, b.min(until)))
+            .filter(|(a, b)| a < b);
+        Self { from, until, cycle }
+    }
+}
+
 pub enum Command {
-    /// Play a mono 48 kHz buffer from the start.
-    Play(Arc<[f32]>),
+    Play(Arc<Clip>, Range),
     Pause,
     Resume,
     Stop,
@@ -45,11 +87,12 @@ impl Status {
 pub struct Mixer {
     commands: Consumer<Command>,
     /// Buffers go back to the control thread to be freed there.
-    retired: Producer<Arc<[f32]>>,
+    retired: Producer<Arc<Clip>>,
     status: Arc<Status>,
-    clip: Option<Arc<[f32]>>,
+    clip: Option<Arc<Clip>>,
+    range: Range,
     /// Waits for the current clip to fade out.
-    next: Option<Arc<[f32]>>,
+    next: Option<(Arc<Clip>, Range)>,
     position: usize,
     state: TransportStatus,
     looping: bool,
@@ -62,7 +105,7 @@ pub struct Mixer {
 impl Mixer {
     pub fn new(
         commands: Consumer<Command>,
-        retired: Producer<Arc<[f32]>>,
+        retired: Producer<Arc<Clip>>,
         status: Arc<Status>,
         volume: f32,
         looping: bool,
@@ -72,6 +115,7 @@ impl Mixer {
             retired,
             status,
             clip: None,
+            range: Range::all(),
             next: None,
             position: 0,
             state: TransportStatus::Stopped,
@@ -82,7 +126,7 @@ impl Mixer {
         }
     }
 
-    fn retire(&mut self, buffer: Option<Arc<[f32]>>) {
+    fn retire(&mut self, buffer: Option<Arc<Clip>>) {
         if let Some(buffer) = buffer
             && let Err(rtrb::PushError::Full(buffer)) = self.retired.push(buffer)
         {
@@ -95,8 +139,9 @@ impl Mixer {
     fn apply_commands(&mut self) {
         while let Ok(command) = self.commands.pop() {
             match command {
-                Command::Play(clip) => {
-                    let replaced = self.next.replace(clip);
+                Command::Play(clip, range) => {
+                    let range = range.within(clip.frames());
+                    let replaced = self.next.replace((clip, range)).map(|(clip, _)| clip);
                     self.retire(replaced);
                     self.state = TransportStatus::Playing;
                 }
@@ -108,7 +153,7 @@ impl Mixer {
                 }
                 Command::Pause | Command::Resume => {}
                 Command::Stop => {
-                    let dropped = self.next.take();
+                    let dropped = self.next.take().map(|(clip, _)| clip);
                     self.retire(dropped);
                     self.state = TransportStatus::Stopped;
                 }
@@ -125,12 +170,13 @@ impl Mixer {
         for frame in out.as_chunks_mut::<2>().0 {
             // Swap or rewind only once silent, so nothing clicks.
             if self.level == 0.0 {
-                if let Some(next) = self.next.take() {
+                if let Some((next, range)) = self.next.take() {
                     let old = self.clip.replace(next);
                     self.retire(old);
-                    self.position = 0;
+                    self.range = range;
+                    self.position = range.from;
                 } else if self.state == TransportStatus::Stopped {
-                    self.position = 0;
+                    self.position = self.range.from;
                 }
             }
             let audible = self.state == TransportStatus::Playing && self.next.is_none();
@@ -141,29 +187,43 @@ impl Mixer {
             };
             self.volume += (self.volume_target - self.volume).clamp(-step, step);
 
-            let mut sample = 0.0;
+            let mut sample = [0.0; 2];
             if let Some(clip) = &self.clip
                 && self.level > 0.0
-                && self.position < clip.len()
+                && self.position < self.range.until
             {
-                sample = clip[self.position] * self.level * self.volume;
+                let gain = self.level * self.volume;
+                sample = match clip.channels {
+                    2 => [
+                        clip.samples[self.position * 2] * gain,
+                        clip.samples[self.position * 2 + 1] * gain,
+                    ],
+                    _ => [clip.samples[self.position] * gain; 2],
+                };
                 self.position += 1;
-                if self.position == clip.len() {
-                    if self.looping && self.state == TransportStatus::Playing {
-                        self.position = 0;
+                let looping = self.looping && self.state == TransportStatus::Playing;
+                let (back, turn) = self
+                    .range
+                    .cycle
+                    .unwrap_or((self.range.from, self.range.until));
+                if looping && self.position == turn {
+                    self.position = back;
+                } else if self.position == self.range.until {
+                    if looping {
+                        self.position = back;
                     } else {
                         self.state = TransportStatus::Stopped;
                         self.level = 0.0;
                     }
                 }
-            } else if self.clip.as_ref().is_none_or(|c| self.position >= c.len()) {
+            } else if self.position >= self.range.until {
                 self.level = 0.0;
             }
-            frame.fill(sample);
+            *frame = sample;
         }
         self.status.status.store(self.state as u8, Relaxed);
         self.status.position.store(self.position as u64, Relaxed);
-        let length = self.clip.as_ref().map_or(0, |c| c.len());
+        let length = self.clip.as_ref().map_or(0, |c| c.frames());
         self.status.length.store(length as u64, Relaxed);
     }
 }

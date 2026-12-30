@@ -8,7 +8,7 @@ mod preset;
 mod recipe;
 mod render;
 
-pub use preset::{Category, Macros, Preset, PresetError, presets};
+pub use preset::{Category, MAX_LAYERS, Macros, Preset, PresetError, presets};
 pub use recipe::{Drive, DriveKind, Filter, FilterKind, Layer, Lfo, Master, Recipe, Source};
 pub use render::{Rendered, render};
 

@@ -63,3 +63,14 @@ export const useStore = create<Store>((set, get) => ({
     return get().run(() => ipc.updateSettings({ ...settings, ...changes }));
   },
 }));
+
+/** Run something whose failure should show in the error banner. */
+export async function guard(command: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await command();
+    return true;
+  } catch (error) {
+    useStore.setState({ error: toAppError(error) });
+    return false;
+  }
+}

@@ -1,5 +1,6 @@
 mod audio;
 mod commands;
+mod library;
 
 use std::sync::Mutex;
 
@@ -27,6 +28,7 @@ fn main() {
                 settings.buffer_size,
                 settings.volume,
             )));
+            app.manage(library::Drops::default());
             app.manage(commands::Session {
                 store,
                 project: Mutex::new(None),
@@ -36,6 +38,11 @@ fn main() {
             });
             app.state::<commands::Session>().reopen_last();
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                library::dropped(window.app_handle(), paths.clone());
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_state,
@@ -49,7 +56,25 @@ fn main() {
             commands::pick_folder,
             audio::list_presets,
             audio::generate,
-            audio::play_variation,
+            audio::play,
+            audio::preset_layers,
+            audio::save_variation,
+            audio::waveform,
+            library::watch_drops,
+            library::pick_audio_files,
+            library::import_files,
+            library::library,
+            library::update_asset,
+            library::set_edits,
+            library::split_asset,
+            library::delete_asset,
+            library::relink_asset,
+            library::recover_orphans,
+            library::create_collection,
+            library::delete_collection,
+            library::export_assets,
+            library::export_history,
+            library::reveal_export,
             audio::pause_playback,
             audio::resume_playback,
             audio::stop_playback,

@@ -1,27 +1,67 @@
-//! Sound generation and playback commands. Generated audio lives in memory only.
+//! Sound generation, waveforms and playback. Generated audio lives in memory
+//! until it is saved.
 
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use ad_core::{
-    AppError, AudioDevice, ErrorCode, GenerateRequest, Generation, PresetInfo, Result,
-    TransportState, VariationInfo,
+    AppError, Asset, AudioDevice, EditOp, ErrorCode, GenerateRequest, Generation, Layer, Peaks,
+    PlayTarget, PresetInfo, Result, TransportState, VariationInfo,
 };
-use ad_dsp::{Macros, Preset, Rendered};
-use ad_engine::Engine;
+use ad_dsp::{Macros, Preset, Recipe, Rendered};
+use ad_engine::{Clip, Engine, Range};
+use ad_media::{Audio as Buffer, Pyramid};
+use ad_project::Generated;
 use tauri::State;
 use tauri::ipc::Channel;
 
+use crate::commands::Session;
+
 const MAX_VARIATIONS: u32 = 16;
+/// Decoded assets kept ready: about 3.5 minutes of stereo.
+const CACHE_SAMPLES: usize = 20_000_000;
+
+/// Audio ready to be played and drawn.
+struct Prepared {
+    clip: Arc<Clip>,
+    peaks: Pyramid,
+}
+
+impl Prepared {
+    fn new(audio: Buffer) -> Arc<Self> {
+        let peaks = Pyramid::new(&audio);
+        let clip = Arc::new(Clip {
+            samples: audio.samples,
+            channels: audio.channels,
+        });
+        Arc::new(Self { clip, peaks })
+    }
+}
+
+struct Variation {
+    prepared: Arc<Prepared>,
+    recipe: Recipe,
+}
+
+/// Asset id, the edits it was rendered with, and the result.
+type Cached = (String, Vec<EditOp>, Arc<Prepared>);
 
 pub struct Audio {
     pub engine: Engine,
     sounds: Mutex<Sounds>,
+    /// Most recently used last.
+    cache: Mutex<VecDeque<Cached>>,
 }
 
 #[derive(Default)]
 struct Sounds {
     generation: u32,
-    buffers: Vec<Arc<[f32]>>,
+    request: Option<GenerateRequest>,
+    variations: Vec<Variation>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 impl Audio {
@@ -29,11 +69,48 @@ impl Audio {
         Self {
             engine,
             sounds: Mutex::default(),
+            cache: Mutex::default(),
         }
     }
 
-    fn sounds(&self) -> MutexGuard<'_, Sounds> {
-        self.sounds.lock().unwrap_or_else(|e| e.into_inner())
+    fn asset(&self, session: &Session, id: &str) -> Result<Arc<Prepared>> {
+        let edits = session.with_project(|p| p.asset(id))?.edits;
+        let mut cache = lock(&self.cache);
+        if let Some(at) = cache.iter().position(|(i, e, _)| i == id && *e == edits)
+            && let Some(entry) = cache.remove(at)
+        {
+            let prepared = entry.2.clone();
+            cache.push_back(entry);
+            return Ok(prepared);
+        }
+        let prepared = Prepared::new(session.with_project(|p| p.render_asset(id))?);
+        cache.retain(|(i, ..)| i != id);
+        cache.push_back((id.into(), edits, prepared.clone()));
+        while cache.len() > 1
+            && cache
+                .iter()
+                .map(|(.., p)| p.clip.samples.len())
+                .sum::<usize>()
+                > CACHE_SAMPLES
+        {
+            cache.pop_front();
+        }
+        Ok(prepared)
+    }
+
+    fn target(&self, session: &Session, target: &PlayTarget) -> Result<Arc<Prepared>> {
+        match target {
+            PlayTarget::Asset { id } => self.asset(session, id),
+            PlayTarget::Variation { generation, index } => {
+                let sounds = lock(&self.sounds);
+                sounds
+                    .variations
+                    .get(*index as usize)
+                    .filter(|_| sounds.generation == *generation)
+                    .map(|v| v.prepared.clone())
+                    .ok_or_else(gone)
+            }
+        }
     }
 }
 
@@ -41,8 +118,30 @@ fn invalid(message: &str) -> AppError {
     AppError::new(ErrorCode::InvalidInput, message)
 }
 
+fn gone() -> AppError {
+    invalid("That sound is no longer in memory.")
+}
+
 fn presets() -> Result<Vec<Preset>> {
     ad_dsp::presets().map_err(|e| invalid("The factory presets could not be read.").detail(e))
+}
+
+fn preset(id: &str) -> Result<Preset> {
+    presets()?
+        .into_iter()
+        .find(|p| p.id() == id)
+        .ok_or_else(|| invalid("That preset does not exist."))
+}
+
+fn unusable(error: ad_dsp::PresetError) -> AppError {
+    invalid("That preset could not be used.").detail(error)
+}
+
+fn category_name(preset: &Preset) -> String {
+    serde_json::to_value(preset.category())
+        .ok()
+        .and_then(|v| v.as_str().map(String::from))
+        .unwrap_or_default()
 }
 
 #[tauri::command(async)]
@@ -54,10 +153,7 @@ pub fn list_presets() -> Result<Vec<PresetInfo>> {
             PresetInfo {
                 id: p.id().into(),
                 name: p.name().into(),
-                category: serde_json::to_value(p.category())
-                    .ok()
-                    .and_then(|v| v.as_str().map(String::from))
-                    .unwrap_or_default(),
+                category: category_name(p),
                 duration_secs: p.duration_secs(),
                 intensity: macros.intensity,
                 texture: macros.texture,
@@ -67,8 +163,20 @@ pub fn list_presets() -> Result<Vec<PresetInfo>> {
         .collect())
 }
 
+/// What the layer editor starts from.
+#[tauri::command(async)]
+pub fn preset_layers(preset_id: String, intensity: f64, texture: f64) -> Result<Vec<Layer>> {
+    let preset = preset(&preset_id)?;
+    let macros = Macros {
+        intensity,
+        texture,
+        ..preset.default_macros()
+    };
+    preset.layers(macros).map_err(unusable)
+}
+
 /// Render on as many cores as can be spared for it.
-fn render_all(recipes: &[ad_dsp::Recipe]) -> Vec<Rendered> {
+fn render_all(recipes: &[Recipe]) -> Vec<Rendered> {
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     let threads = cores.saturating_sub(2).clamp(1, recipes.len().max(1));
     let per_thread = recipes.len().div_ceil(threads).max(1);
@@ -88,10 +196,7 @@ pub fn generate(audio: State<'_, Audio>, request: GenerateRequest) -> Result<Gen
     if !(1..=MAX_VARIATIONS).contains(&request.variations) {
         return Err(invalid("Choose between 1 and 16 variations."));
     }
-    let preset = presets()?
-        .into_iter()
-        .find(|p| p.id() == request.preset_id)
-        .ok_or_else(|| invalid("That preset does not exist."))?;
+    let preset = preset(&request.preset_id)?;
     let macros = Macros {
         pitch: request.pitch,
         intensity: request.intensity,
@@ -99,45 +204,120 @@ pub fn generate(audio: State<'_, Audio>, request: GenerateRequest) -> Result<Gen
         randomness: request.randomness,
     };
     let recipes = (0..request.variations)
-        .map(|v| preset.recipe(u64::from(request.seed), v, request.duration_secs, macros))
+        .map(|v| {
+            let (seed, duration) = (u64::from(request.seed), request.duration_secs);
+            match &request.layers {
+                Some(layers) => preset.custom_recipe(seed, v, duration, macros, layers),
+                None => preset.recipe(seed, v, duration, macros),
+            }
+        })
         .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(|e| invalid("That preset could not be used.").detail(e))?;
+        .map_err(unusable)?;
 
     // Held while rendering, so only one generation runs at a time.
-    let mut sounds = audio.sounds();
+    let mut sounds = lock(&audio.sounds);
+    let mut info = Vec::new();
     let mut variations = Vec::new();
-    let mut buffers = Vec::new();
-    for rendered in render_all(&recipes) {
-        variations.push(VariationInfo {
-            duration_secs: rendered.samples.len() as f64 / f64::from(ad_dsp::SAMPLE_RATE),
+    for (rendered, recipe) in render_all(&recipes).into_iter().zip(recipes) {
+        let frames = rendered.samples.len() / usize::from(rendered.channels);
+        info.push(VariationInfo {
+            duration_secs: frames as f64 / f64::from(ad_dsp::SAMPLE_RATE),
             peak_db: 20.0 * f64::from(rendered.peak.max(1e-6)).log10(),
             limited_db: f64::from(rendered.limited_db),
         });
-        buffers.push(Arc::from(rendered.samples));
+        let prepared = Prepared::new(Buffer {
+            channels: rendered.channels,
+            rate: ad_dsp::SAMPLE_RATE,
+            samples: rendered.samples,
+        });
+        variations.push(Variation { prepared, recipe });
     }
     audio.engine.stop();
     sounds.generation += 1;
-    sounds.buffers = buffers;
+    sounds.request = Some(request.clone());
+    sounds.variations = variations;
     Ok(Generation {
         id: sounds.generation,
         request,
-        variations,
+        variations: info,
+    })
+}
+
+/// Keep a generated variation in the project's library.
+#[tauri::command(async)]
+pub fn save_variation(
+    audio: State<'_, Audio>,
+    session: State<'_, Session>,
+    generation: u32,
+    index: u32,
+    name: String,
+) -> Result<Asset> {
+    let sounds = lock(&audio.sounds);
+    let (Some(variation), Some(request)) = (sounds.variations.get(index as usize), &sounds.request)
+    else {
+        return Err(gone());
+    };
+    if sounds.generation != generation {
+        return Err(gone());
+    }
+    let category = category_name(&preset(&request.preset_id)?);
+    let buffer = Buffer {
+        channels: variation.prepared.clip.channels,
+        rate: ad_dsp::SAMPLE_RATE,
+        samples: variation.prepared.clip.samples.clone(),
+    };
+    let recipe = serde_json::to_value(&variation.recipe)
+        .map_err(|e| invalid("The recipe could not be stored.").detail(e))?;
+    session.with_project(|p| {
+        p.save_generated(&Generated {
+            audio: &buffer,
+            request,
+            variation: index,
+            recipe,
+            engine_version: ad_dsp::ENGINE_VERSION,
+            name: &name,
+            category: &category,
+        })
     })
 }
 
 #[tauri::command(async)]
-pub fn play_variation(audio: State<'_, Audio>, generation: u32, index: usize) -> Result<()> {
-    let buffer = {
-        let sounds = audio.sounds();
-        sounds
-            .buffers
-            .get(index)
-            .filter(|_| sounds.generation == generation)
-            .cloned()
+pub fn waveform(
+    audio: State<'_, Audio>,
+    session: State<'_, Session>,
+    target: PlayTarget,
+    start: u32,
+    end: Option<u32>,
+    buckets: u32,
+) -> Result<Peaks> {
+    let prepared = audio.target(&session, &target)?;
+    let end = end.map_or(usize::MAX, |e| e as usize);
+    Ok(prepared.peaks.query(
+        &prepared.clip.samples,
+        start as usize,
+        end,
+        buckets as usize,
+    ))
+}
+
+/// Play `from..until` (the whole sound by default). `cycle` is what looping
+/// repeats, when that is not the whole range.
+#[tauri::command(async)]
+pub fn play(
+    audio: State<'_, Audio>,
+    session: State<'_, Session>,
+    target: PlayTarget,
+    from: Option<u32>,
+    until: Option<u32>,
+    cycle: Option<(u32, u32)>,
+) -> Result<()> {
+    let prepared = audio.target(&session, &target)?;
+    let range = Range {
+        from: from.map_or(0, |f| f as usize),
+        until: until.map_or(usize::MAX, |u| u as usize),
+        cycle: cycle.map(|(a, b)| (a as usize, b as usize)),
     };
-    audio
-        .engine
-        .play(buffer.ok_or_else(|| invalid("That sound is no longer in memory."))?)
+    audio.engine.play(prepared.clip.clone(), range)
 }
 
 #[tauri::command(async)]
@@ -177,8 +357,14 @@ pub fn audio_devices() -> Result<Vec<AudioDevice>> {
 #[tauri::command(async)]
 pub fn test_tone(audio: State<'_, Audio>) -> Result<()> {
     let rate = ad_engine::SAMPLE_RATE as f32;
-    let tone: Vec<f32> = (0..ad_engine::SAMPLE_RATE / 2)
+    let samples = (0..ad_engine::SAMPLE_RATE / 2)
         .map(|i| (i as f32 * 440.0 * std::f32::consts::TAU / rate).sin() * 0.125)
         .collect();
-    audio.engine.play(tone.into())
+    audio.engine.play(
+        Arc::new(Clip {
+            samples,
+            channels: 1,
+        }),
+        Range::all(),
+    )
 }

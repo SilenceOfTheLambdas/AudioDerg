@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ad_core::TransportStatus;
-use ad_engine::{Command, Mixer, Status};
+use ad_engine::{Clip, Command, Mixer, Range, Status};
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
 use rtrb::{Consumer, Producer, RingBuffer};
 
@@ -11,7 +11,7 @@ static ALLOCATOR: AllocDisabler = AllocDisabler;
 
 struct Rig {
     commands: Producer<Command>,
-    retired: Consumer<Arc<[f32]>>,
+    retired: Consumer<Arc<Clip>>,
     status: Arc<Status>,
     mixer: Mixer,
 }
@@ -46,8 +46,19 @@ impl Rig {
     }
 }
 
-fn flat(len: usize, value: f32) -> Arc<[f32]> {
-    vec![value; len].into()
+fn mono(samples: Vec<f32>) -> Arc<Clip> {
+    Arc::new(Clip {
+        samples,
+        channels: 1,
+    })
+}
+
+fn flat(len: usize, value: f32) -> Arc<Clip> {
+    mono(vec![value; len])
+}
+
+fn play(clip: Arc<Clip>) -> Command {
+    Command::Play(clip, Range::all())
 }
 
 fn biggest_step(x: &[f32]) -> f32 {
@@ -66,11 +77,11 @@ fn silent_until_told_to_play() {
 #[test]
 fn plays_the_buffer_exactly_then_stops() {
     let mut rig = Rig::new();
-    let clip: Arc<[f32]> = (0..2000).map(|i| (i as f32 * 0.01).sin() * 0.5).collect();
-    rig.send(Command::Play(clip.clone()));
+    let clip = mono((0..2000).map(|i| (i as f32 * 0.01).sin() * 0.5).collect());
+    rig.send(play(clip.clone()));
     let out = rig.run(3000);
     // After the 5 ms fade in, output is the source sample for sample.
-    assert_eq!(out[240..2000], clip[240..2000]);
+    assert_eq!(out[240..2000], clip.samples[240..2000]);
     assert!(out[2000..].iter().all(|&s| s == 0.0));
     assert_eq!(rig.status.get().0, TransportStatus::Stopped);
 }
@@ -78,7 +89,7 @@ fn plays_the_buffer_exactly_then_stops() {
 #[test]
 fn stop_pause_and_replace_do_not_click() {
     let mut rig = Rig::new();
-    rig.send(Command::Play(flat(48_000, 0.8)));
+    rig.send(play(flat(48_000, 0.8)));
     let mut out = rig.run(1000);
     rig.send(Command::Pause);
     out.extend(rig.run(1000));
@@ -90,7 +101,7 @@ fn stop_pause_and_replace_do_not_click() {
     );
     rig.send(Command::Resume);
     out.extend(rig.run(1000));
-    rig.send(Command::Play(flat(48_000, -0.8)));
+    rig.send(play(flat(48_000, -0.8)));
     out.extend(rig.run(1000));
     assert!(
         out.last().is_some_and(|&s| s == -0.8),
@@ -110,7 +121,7 @@ fn stop_pause_and_replace_do_not_click() {
 fn loops_seamlessly() {
     let mut rig = Rig::new();
     rig.send(Command::Loop(true));
-    rig.send(Command::Play(flat(500, 0.5)));
+    rig.send(play(flat(500, 0.5)));
     let out = rig.run(5000);
     assert!(out[240..].iter().all(|&s| s == 0.5));
     assert_eq!(rig.status.get().0, TransportStatus::Playing);
@@ -123,16 +134,16 @@ fn loops_seamlessly() {
 fn volume_scales_the_output() {
     let mut rig = Rig::new();
     rig.send(Command::Volume(0.25));
-    rig.send(Command::Play(flat(4000, 0.8)));
+    rig.send(play(flat(4000, 0.8)));
     assert_eq!(rig.run(1000)[999], 0.2);
 }
 
 #[test]
 fn many_quick_plays_return_every_buffer() {
     let mut rig = Rig::new();
-    let clips: Vec<Arc<[f32]>> = (0..50).map(|_| flat(100, 0.1)).collect();
+    let clips: Vec<Arc<Clip>> = (0..50).map(|_| flat(100, 0.1)).collect();
     for clip in &clips {
-        rig.send(Command::Play(clip.clone()));
+        rig.send(play(clip.clone()));
         rig.run(10);
         while rig.retired.pop().is_ok() {}
     }
@@ -141,4 +152,49 @@ fn many_quick_plays_return_every_buffer() {
     while rig.retired.pop().is_ok() {}
     // Only the one still loaded in the mixer keeps a second reference.
     assert_eq!(clips.iter().filter(|c| Arc::strong_count(c) > 1).count(), 1);
+}
+
+#[test]
+fn stereo_keeps_its_sides() {
+    let mut rig = Rig::new();
+    let samples = (0..1000).flat_map(|_| [0.5, -0.25]).collect();
+    rig.send(play(Arc::new(Clip {
+        samples,
+        channels: 2,
+    })));
+    let mut out = vec![0.0; 1200];
+    assert_no_alloc(|| rig.mixer.render(&mut out));
+    assert_eq!(&out[1000..1002], &[0.5, -0.25]);
+    assert_eq!(rig.status.get().2, 1000);
+}
+
+#[test]
+fn plays_and_loops_only_the_chosen_range() {
+    let mut rig = Rig::new();
+    let clip = mono((0..5000).map(|i| i as f32 / 10_000.0).collect());
+    rig.send(Command::Play(
+        clip.clone(),
+        Range {
+            from: 1000,
+            until: 2000,
+            cycle: None,
+        },
+    ));
+    let out = rig.run(1500);
+    assert_eq!(out[240..1000], clip.samples[1240..2000]);
+    assert!(out[1000..].iter().all(|&s| s == 0.0));
+
+    // With a cycle: the lead-in plays once, then the cycle repeats.
+    rig.send(Command::Loop(true));
+    rig.send(Command::Play(
+        clip.clone(),
+        Range {
+            from: 0,
+            until: 5000,
+            cycle: Some((600, 900)),
+        },
+    ));
+    let out = rig.run(1500);
+    assert_eq!(out[900..1200], clip.samples[600..900]);
+    assert_eq!(out[1200..1500], clip.samples[600..900]);
 }

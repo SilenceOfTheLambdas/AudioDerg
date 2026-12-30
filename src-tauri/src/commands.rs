@@ -58,7 +58,7 @@ impl Session {
         }
     }
 
-    fn with_project<T>(&self, action: impl FnOnce(&mut Project) -> Result<T>) -> Result<T> {
+    pub fn with_project<T>(&self, action: impl FnOnce(&mut Project) -> Result<T>) -> Result<T> {
         match self.project().as_mut() {
             Some(project) => action(project),
             None => Err(AppError::new(ErrorCode::NoProject, "No project is open.")),

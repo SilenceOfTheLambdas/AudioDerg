@@ -22,7 +22,7 @@ App-level data follows XDG: settings and recent projects in the config directory
 
 ## Schema
 
-The schema arrives by migration as features need it. Migration 1 (Milestone 1) creates only `setting (key, value)`. The tables below are the design for Milestones 3 and 5.
+The schema arrives by migration as features need it. Migration 1 (Milestone 1) creates `setting (key, value)`; migration 2 (Milestone 3) adds the source, generation, asset, tag, collection and export tables. The arrangement tables are the design for Milestone 5.
 
 IDs are UUIDv7 text; times are UTC ISO-8601.
 

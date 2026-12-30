@@ -9,6 +9,8 @@ use crate::dsp::{Random, derive_seed};
 use crate::recipe::{Layer, Master, Recipe};
 use crate::{ENGINE_VERSION, MAX_DURATION_SECS, MIN_DURATION_SECS, SAMPLE_RATE};
 
+pub const MAX_LAYERS: usize = 8;
+
 const FILES: [&str; 6] = [
     include_str!("../../../presets/scifi.json"),
     include_str!("../../../presets/mechanical.json"),
@@ -169,6 +171,53 @@ impl Preset {
             texture: d.texture,
             randomness: d.randomness,
         }
+    }
+
+    /// The layers as the macros set them, before variation and pitch: what a
+    /// layer editor starts from.
+    pub fn layers(&self, macros: Macros) -> Result<Vec<Layer>, PresetError> {
+        let neutral = Macros {
+            pitch: 0.0,
+            randomness: 0.0,
+            ..macros
+        };
+        Ok(self.recipe(0, 0, self.definition.duration, neutral)?.layers)
+    }
+
+    /// Like [`Preset::recipe`], with hand-edited layers in place of the
+    /// preset's. Randomness then scatters pitch, level, cutoff and length.
+    pub fn custom_recipe(
+        &self,
+        seed: u64,
+        variation: u32,
+        duration_secs: f64,
+        macros: Macros,
+        layers: &[Layer],
+    ) -> Result<Recipe, PresetError> {
+        if layers.is_empty() || layers.len() > MAX_LAYERS {
+            return Err(PresetError(format!("use 1 to {MAX_LAYERS} layers")));
+        }
+        let mut recipe = self.recipe(seed, variation, duration_secs, macros)?;
+        let strength = recipe.macros.randomness / 100.0;
+        let ratio = libm::pow(2.0, recipe.macros.pitch / 12.0);
+        recipe.layers = layers
+            .iter()
+            .enumerate()
+            .map(|(index, layer)| {
+                let mut layer = layer.clone().clamped();
+                let mut random =
+                    Random::new(derive_seed(&[seed, u64::from(variation), index as u64, 2]));
+                let mut scatter = |amount: f64| 1.0 + amount * strength * random.bipolar();
+                layer.freq *= scatter(0.15) * ratio;
+                layer.gain *= scatter(0.2);
+                layer.length *= scatter(0.15);
+                if let Some(filter) = &mut layer.filter {
+                    filter.cutoff *= scatter(0.25) * ratio;
+                }
+                layer
+            })
+            .collect();
+        Ok(recipe)
     }
 
     /// Resolve one variation into a complete recipe.

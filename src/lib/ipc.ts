@@ -2,11 +2,24 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { AppError } from "../generated/AppError.ts";
 import type { AppSettings } from "../generated/AppSettings.ts";
 import type { AppState } from "../generated/AppState.ts";
+import type { Asset } from "../generated/Asset.ts";
+import type { AssetDetails } from "../generated/AssetDetails.ts";
 import type { AudioDevice } from "../generated/AudioDevice.ts";
+import type { EditOp } from "../generated/EditOp.ts";
+import type { ExportRecord } from "../generated/ExportRecord.ts";
+import type { ExportSettings } from "../generated/ExportSettings.ts";
 import type { GenerateRequest } from "../generated/GenerateRequest.ts";
 import type { Generation } from "../generated/Generation.ts";
+import type { ImportReport } from "../generated/ImportReport.ts";
+import type { Layer } from "../generated/Layer.ts";
+import type { Library } from "../generated/Library.ts";
+import type { Peaks } from "../generated/Peaks.ts";
+import type { PlayTarget } from "../generated/PlayTarget.ts";
 import type { PresetInfo } from "../generated/PresetInfo.ts";
 import type { TransportState } from "../generated/TransportState.ts";
+
+/** Frames; anything left out means the whole sound. */
+export type PlayRange = { from?: number; until?: number; cycle?: [number, number] };
 
 /** Anything thrown across the bridge, as the shared error shape. */
 export function toAppError(error: unknown): AppError {
@@ -36,7 +49,31 @@ export const ipc = {
   pickFolder: () => call<string | null>("pick_folder"),
   listPresets: () => call<PresetInfo[]>("list_presets"),
   generate: (request: GenerateRequest) => call<Generation>("generate", { request }),
-  playVariation: (generation: number, index: number) => call<null>("play_variation", { generation, index }),
+  play: (target: PlayTarget, range: PlayRange = {}) => call<null>("play", { target, ...range }),
+  waveform: (target: PlayTarget, start: number, end: number | null, buckets: number) =>
+    call<Peaks>("waveform", { target, start, end, buckets }),
+  presetLayers: (presetId: string, intensity: number, texture: number) =>
+    call<Layer[]>("preset_layers", { presetId, intensity, texture }),
+  saveVariation: (generation: number, index: number, name: string) =>
+    call<Asset>("save_variation", { generation, index, name }),
+  watchDrops: (onReport: (report: ImportReport) => void) =>
+    call<null>("watch_drops", { channel: new Channel<ImportReport>(onReport) }),
+  pickAudioFiles: () => call<string[]>("pick_audio_files"),
+  importFiles: (paths: string[]) => call<ImportReport>("import_files", { paths }),
+  library: () => call<Library>("library"),
+  updateAsset: (id: string, details: AssetDetails) => call<Asset>("update_asset", { id, details }),
+  setEdits: (id: string, edits: EditOp[], loopPoints: [number, number] | null) =>
+    call<Asset>("set_edits", { id, edits, loopPoints }),
+  splitAsset: (id: string, at: number) => call<null>("split_asset", { id, at }),
+  deleteAsset: (id: string) => call<null>("delete_asset", { id }),
+  relinkAsset: (id: string) => call<boolean>("relink_asset", { id }),
+  recoverOrphans: () => call<number>("recover_orphans"),
+  createCollection: (name: string) => call<null>("create_collection", { name }),
+  deleteCollection: (id: string) => call<null>("delete_collection", { id }),
+  exportAssets: (ids: string[], settings: ExportSettings) =>
+    call<ExportRecord[]>("export_assets", { ids, settings }),
+  exportHistory: () => call<ExportRecord[]>("export_history"),
+  revealExport: (id: string) => call<null>("reveal_export", { id }),
   pause: () => call<null>("pause_playback"),
   resume: () => call<null>("resume_playback"),
   stop: () => call<null>("stop_playback"),

@@ -1,0 +1,118 @@
+import { create } from "zustand";
+import type { Asset } from "../../generated/Asset.ts";
+import type { AssetDetails } from "../../generated/AssetDetails.ts";
+import type { ImportReport } from "../../generated/ImportReport.ts";
+import type { Library } from "../../generated/Library.ts";
+import { ipc } from "../../lib/ipc.ts";
+import { guard, useStore } from "../../lib/store.ts";
+
+export type Filters = {
+  search: string;
+  kind: string;
+  origin: string;
+  category: string;
+  favourite: boolean;
+  collection: string;
+};
+
+export const NO_FILTERS: Filters = {
+  search: "",
+  kind: "",
+  origin: "",
+  category: "",
+  favourite: false,
+  collection: "",
+};
+
+/** Every word of the search must appear in the name or a tag. */
+export function matches(asset: Asset, filters: Filters) {
+  const text = [asset.name, ...asset.tags].join(" ").toLowerCase();
+  return (
+    filters.search
+      .toLowerCase()
+      .split(/\s+/)
+      .every((word) => text.includes(word)) &&
+    (!filters.kind || asset.kind === filters.kind) &&
+    (!filters.origin || asset.origin === filters.origin) &&
+    (!filters.category || asset.category === filters.category) &&
+    (!filters.favourite || asset.favourite) &&
+    (!filters.collection || asset.collections.includes(filters.collection))
+  );
+}
+
+export function details(asset: Asset): AssetDetails {
+  const { name, kind, category, favourite, tags, collections } = asset;
+  const { licence, attribution, licenceUrl, termsNote } = asset;
+  return { name, kind, category, favourite, tags, collections, licence, attribution, licenceUrl, termsNote };
+}
+
+type LibraryStore = {
+  library: Library;
+  selectedId: string | null;
+  filters: Filters;
+  lastImport: ImportReport | null;
+  /** Forget everything and read the open project's library. */
+  reset: (projectOpen: boolean) => Promise<void>;
+  refresh: () => Promise<void>;
+  select: (id: string | null) => void;
+  filter: (changes: Partial<Filters>) => void;
+  imported: (report: ImportReport) => Promise<void>;
+  importPaths: (paths: string[]) => Promise<void>;
+  pickAndImport: () => Promise<void>;
+  update: (id: string, changes: Partial<AssetDetails>) => Promise<void>;
+  remove: (id: string) => Promise<void>;
+  relink: (id: string) => Promise<void>;
+};
+
+const EMPTY: Library = { assets: [], collections: [], orphans: 0 };
+
+export const useLibrary = create<LibraryStore>((set, get) => ({
+  library: EMPTY,
+  selectedId: null,
+  filters: NO_FILTERS,
+  lastImport: null,
+  reset: async (projectOpen) => {
+    set({ library: EMPTY, selectedId: null, filters: NO_FILTERS, lastImport: null });
+    if (projectOpen) await get().refresh();
+  },
+  refresh: async () => {
+    await guard(async () => set({ library: await ipc.library() }));
+  },
+  select: (selectedId) => set({ selectedId }),
+  filter: (changes) => set({ filters: { ...get().filters, ...changes } }),
+  imported: async (report) => {
+    set({ lastImport: report });
+    await get().refresh();
+    const first = report.imported[0];
+    if (first) set({ selectedId: first, filters: NO_FILTERS });
+    useStore.getState().show("Asset Library");
+  },
+  importPaths: async (paths) => {
+    if (paths.length === 0) return;
+    await guard(async () => get().imported(await ipc.importFiles(paths)));
+  },
+  pickAndImport: async () => {
+    if (!useStore.getState().app?.project) return;
+    await guard(async () => get().importPaths(await ipc.pickAudioFiles()));
+  },
+  update: async (id, changes) => {
+    const asset = get().library.assets.find((a) => a.id === id);
+    if (!asset) return;
+    await guard(() => ipc.updateAsset(id, { ...details(asset), ...changes }));
+    await get().refresh();
+  },
+  remove: async (id) => {
+    await guard(async () => {
+      await ipc.stop();
+      await ipc.deleteAsset(id);
+    });
+    set({ selectedId: null });
+    await get().refresh();
+  },
+  relink: async (id) => {
+    await guard(() => ipc.relinkAsset(id));
+    await get().refresh();
+  },
+}));
+
+export const selectedAsset = (s: LibraryStore) => s.library.assets.find((a) => a.id === s.selectedId);

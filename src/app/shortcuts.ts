@@ -1,19 +1,43 @@
 import { useEffect } from "react";
+import { useEditor } from "../features/editor/store.ts";
+import { useExport } from "../features/export/store.ts";
+import { useLibrary } from "../features/library/store.ts";
 import { useSfx } from "../features/sfx/store.ts";
 import { useStore, WORKSPACES } from "../lib/store.ts";
+import { useTransport } from "../lib/transport.ts";
+import { current, togglePlay } from "./playback.ts";
 
 const TEXT_FIELD = 'input:not([type="range"]):not([type="checkbox"]), textarea, select';
 /** Space already means something on these. */
 const PRESSABLE = 'button, input[type="checkbox"]';
 
-function withCtrl(key: string): boolean {
+/** The asset the current workspace is showing, if any. */
+export function focusedAsset() {
+  const { workspace } = useStore.getState();
+  if (workspace === "Audio Editor") return useEditor.getState().assetId;
+  return workspace === "Asset Library" || workspace === "Overview" ? useLibrary.getState().selectedId : null;
+}
+
+function withCtrl(event: KeyboardEvent): boolean {
+  const key = event.key.toLowerCase();
   const { show, openDialog, save, workspace } = useStore.getState();
+  const typing = event.target instanceof Element && event.target.matches(TEXT_FIELD);
+  if (key === "z" && workspace === "Audio Editor" && !typing) {
+    const editor = useEditor.getState();
+    void (event.shiftKey ? editor.redo() : editor.undo());
+    return true;
+  }
+  if (event.shiftKey) return false;
   const target = WORKSPACES[Number(key) - 1];
   if (target) show(target);
   else if (key === "n") openDialog("new");
   else if (key === "o") openDialog("open");
   else if (key === "s") void save();
-  else if (key === "Enter" && workspace === "Sound FX Studio") void useSfx.getState().generate();
+  else if (key === "i") void useLibrary.getState().pickAndImport();
+  else if (key === "e") {
+    const id = focusedAsset();
+    if (id) useExport.getState().open([id]);
+  } else if (key === "enter" && workspace === "Sound FX Studio") void useSfx.getState().generate();
   else return false;
   return true;
 }
@@ -22,16 +46,22 @@ function withCtrl(key: string): boolean {
 function single(event: KeyboardEvent): boolean {
   const focus = event.target instanceof Element ? event.target : null;
   if (focus?.matches(TEXT_FIELD)) return false;
-  const { togglePlay, stop, toggleLoop, select, generation } = useSfx.getState();
-  if (event.key === " ") {
-    if (focus?.matches(PRESSABLE) || !generation) return false;
+  const { workspace } = useStore.getState();
+  const key = event.key.toLowerCase();
+  const { stop, toggleLoop } = useTransport.getState();
+  if (key === " ") {
+    if (focus?.matches(PRESSABLE) || !current()) return false;
     void (event.shiftKey ? stop() : togglePlay());
   } else if (event.shiftKey) {
     return false;
-  } else if (event.key === "l") {
+  } else if (key === "l") {
     void toggleLoop();
-  } else if (/^[1-9]$/.test(event.key) && useStore.getState().workspace === "Sound FX Studio") {
-    void select(Number(event.key) - 1);
+  } else if (/^[1-9]$/.test(key) && workspace === "Sound FX Studio") {
+    void useSfx.getState().select(Number(key) - 1);
+  } else if (key === "a" && workspace === "Sound FX Studio") {
+    void useSfx.getState().swap();
+  } else if (key === "s" && workspace === "Audio Editor") {
+    void useEditor.getState().split();
   } else {
     return false;
   }
@@ -44,7 +74,7 @@ export function useShortcuts() {
       if (event.altKey || event.metaKey || event.repeat) return;
       // A modal dialog owns the keyboard.
       if (document.querySelector("dialog[open]")) return;
-      const handled = event.ctrlKey ? !event.shiftKey && withCtrl(event.key) : single(event);
+      const handled = event.ctrlKey ? withCtrl(event) : single(event);
       if (handled) event.preventDefault();
     };
     window.addEventListener("keydown", onKey);

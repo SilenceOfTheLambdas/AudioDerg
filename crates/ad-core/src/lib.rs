@@ -3,11 +3,17 @@
 //! `cargo test` writes TypeScript copies of these into `src/generated/`.
 
 mod error;
+mod library;
 mod sound;
 
+pub use ad_dsp::Layer;
+pub use library::{
+    Asset, AssetDetails, AssetKind, Collection, EditOp, ExportFormat, ExportRecord, ExportSettings,
+    FadeCurve, ImportReport, Library, Origin, Peaks, Rejected, SampleDepth,
+};
 pub use sound::{
-    AudioDevice, GenerateRequest, Generation, PresetInfo, TransportState, TransportStatus,
-    VariationInfo,
+    AudioDevice, GenerateRequest, Generation, PlayTarget, PresetInfo, TransportState,
+    TransportStatus, VariationInfo,
 };
 
 pub use error::{AppError, ErrorCode, Result};

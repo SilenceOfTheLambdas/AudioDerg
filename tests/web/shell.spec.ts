@@ -30,6 +30,27 @@ async function mockBackend(page: Page, open: boolean) {
     };
     const preset = { durationSecs: 0.5, intensity: 60, texture: 40, randomness: 25 };
     const invoke = async (command: string, args?: { request: { variations: number } }) => {
+      if (command === "preset_layers") {
+        return [
+          {
+            source: "saw",
+            gain: 0.5,
+            pan: 0,
+            freq: 880,
+            delay: 0,
+            length: 1,
+            env: [0, 0.2, 0.5, 0.3],
+            pitch: [
+              [0, 12],
+              [1, -12],
+            ],
+            lfo: null,
+            filter: { kind: "low", cutoff: 4000, q: 0.7, sweep: [] },
+            drive: null,
+            repeat: 0,
+          },
+        ];
+      }
       if (command === "list_presets") {
         return [{ id: "scifi.laser", name: "Laser", category: "scifi", ...preset }];
       }
@@ -38,6 +59,51 @@ async function mockBackend(page: Page, open: boolean) {
         const request = args?.request;
         return { id: 1, request, variations: Array(request?.variations).fill(variation) };
       }
+      if (command === "library") {
+        const asset = {
+          kind: "sfx",
+          category: "impacts",
+          favourite: false,
+          tags: ["metal", "door"],
+          collections: [],
+          licence: "",
+          attribution: "",
+          licenceUrl: "",
+          termsNote: "",
+          origin: "import",
+          format: "wav",
+          sampleRate: 48000,
+          channels: 2,
+          frames: 96000,
+          edits: [{ op: "gain", db: -3 }],
+          loopStart: 24000,
+          loopEnd: 72000,
+          originalFilename: "door.wav",
+          request: null,
+          variation: null,
+          createdAt: "2026-12-30T12:00:00Z",
+          missing: false,
+        };
+        return {
+          assets: ["Door slam", "Engine hum", "Menu click"].map((name, i) => ({
+            ...asset,
+            name,
+            id: String(i),
+            favourite: i === 0,
+            missing: i === 2,
+          })),
+          collections: [{ id: "c", name: "Level one" }],
+          orphans: 0,
+        };
+      }
+      if (command === "waveform") {
+        const wave = Array.from({ length: 600 }, (_, i) => {
+          const level = Math.abs(Math.sin(i / 40)) * (1 - i / 700);
+          return [-level, level];
+        }).flat();
+        return { frames: 96000, channels: [wave, wave] };
+      }
+      if (command === "export_history") return [];
       if (command === "audio_devices") return [{ id: "a", name: "Built-in Audio Analog Stereo" }];
       return structuredClone(state);
     };
@@ -59,7 +125,7 @@ for (const [width, height] of [
         await expect(page.getByRole("navigation", { name: "Workspaces" })).toBeVisible();
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         expect(overflow).toBe(0);
-        await expect(page.getByRole("button", { name: "Play" })).toBeInViewport();
+        await expect(page.getByRole("button", { name: "Play", exact: true })).toBeInViewport();
         await page.screenshot({ path: `test-results/shots/${width}-${open ? "project" : "empty"}.png` });
       });
     }
@@ -73,6 +139,44 @@ for (const [width, height] of [
       const main = page.getByRole("main");
       expect(await main.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0);
       await page.screenshot({ path: `test-results/shots/${width}-sfx.png` });
+    });
+
+    test("library, editor and export", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Asset Library" }).click();
+      await page.getByRole("button", { name: /^Door slam/ }).click();
+      const main = page.getByRole("main");
+      const overflow = () => main.evaluate((m) => m.scrollWidth - m.clientWidth);
+      expect(await overflow()).toBe(0);
+      await page.screenshot({ path: `test-results/shots/${width}-library.png` });
+      await page.getByRole("button", { name: /^Door slam/ }).dblclick();
+      await expect(page.getByRole("toolbar", { name: "Edit" })).toBeVisible();
+      const canvas = page.getByRole("application").getByRole("img");
+      const box = await canvas.boundingBox();
+      if (!box) throw new Error("no waveform");
+      await page.mouse.move(box.x + box.width * 0.6, box.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.8, box.y + 20);
+      await page.mouse.up();
+      await expect(page.getByRole("button", { name: "Trim to selection" })).toBeEnabled();
+      expect(await overflow()).toBe(0);
+      await page.screenshot({ path: `test-results/shots/${width}-editor.png` });
+      await page.keyboard.press("Control+e");
+      await expect(page.getByRole("dialog", { name: "Export Door slam" })).toBeVisible();
+      await page.screenshot({ path: `test-results/shots/${width}-export.png` });
+    });
+
+    test("layer editor", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Sound FX Studio" }).click();
+      await page.getByRole("button", { name: "Generate" }).click();
+      await page.getByRole("button", { name: /Advanced/ }).click();
+      await expect(page.getByRole("group", { name: "Layer 1" })).toBeVisible();
+      const main = page.getByRole("main");
+      expect(await main.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0);
+      await page.screenshot({ path: `test-results/shots/${width}-layers.png` });
     });
 
     test("settings and the new project dialog", async ({ page }) => {

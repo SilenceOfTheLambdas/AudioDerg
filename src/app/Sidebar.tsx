@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "../design-system/Button.tsx";
+import { useLibrary } from "../features/library/store.ts";
 import { useStore, WORKSPACES, type Workspace } from "../lib/store.ts";
 
 const ICONS: Record<Workspace, LucideIcon> = {
@@ -26,6 +27,7 @@ const ICONS: Record<Workspace, LucideIcon> = {
 export function Sidebar() {
   const { app, workspace, show, changeSettings } = useStore();
   const collapsed = app?.settings.sidebarCollapsed ?? false;
+  const { library, filters, filter } = useLibrary();
   return (
     <nav
       aria-label="Workspaces"
@@ -50,6 +52,24 @@ export function Sidebar() {
           </button>
         );
       })}
+      {!collapsed && library.collections.length > 0 && (
+        <div className="mt-2 min-h-0 overflow-auto border-t border-border pt-2">
+          <h2 className="px-2 pb-1 text-text-muted">Collections</h2>
+          {library.collections.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => {
+                filter({ collection: c.id });
+                show("Asset Library");
+              }}
+              className={`block h-7 w-full truncate rounded-md px-2 text-left hover:bg-elevated ${filters.collection === c.id ? "bg-elevated" : "text-text-muted"}`}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex-1" />
       <Button
         variant="ghost"

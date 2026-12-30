@@ -16,9 +16,10 @@ const FORMAT_VERSION: u32 = 1;
 const DIRECTORIES: [&str; 6] = ["sources", "exports", "presets", "trash", "backups", "cache"];
 
 /// Append only. Released migrations are never edited.
-const MIGRATIONS: &[M<'static>] = &[M::up(
-    "CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
-)];
+const MIGRATIONS: &[M<'static>] = &[
+    M::up("CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);"),
+    M::up(include_str!("../migrations/0002_library.sql")),
+];
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -32,13 +33,13 @@ struct Manifest {
 /// An open project. Dropping it releases the lock.
 #[derive(Debug)]
 pub struct Project {
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
     manifest: Manifest,
-    db: Connection,
+    pub(crate) db: Connection,
     _lock: File,
 }
 
-fn database_error(error: impl ToString) -> AppError {
+pub(crate) fn database_error(error: impl ToString) -> AppError {
     AppError::new(
         ErrorCode::Database,
         "The project database reported an error.",
@@ -214,6 +215,10 @@ impl Project {
             db,
             _lock: lock,
         })
+    }
+
+    pub fn name(&self) -> &str {
+        &self.manifest.name
     }
 
     pub fn path(&self) -> &Path {

@@ -2,7 +2,7 @@
 
 A local-first desktop workstation for making game audio: procedural sound effects and music, optional AI generation, non-destructive editing and game-ready export.
 
-**Status: early development.** Today you can create, open and save projects, and generate and audition procedural sound effects. Sounds cannot be saved or exported yet; see the [roadmap](docs/roadmap/roadmap.md).
+**Status: early development.** Today you can generate procedural sound effects, import audio, edit it non-destructively, organise it in a project library and export WAV, OGG or FLAC. Music tools and AI generation are not built yet; see the [roadmap](docs/roadmap/roadmap.md).
 
 ## Set up (Fedora)
 
@@ -32,7 +32,7 @@ cargo test --workspace                                # also regenerates src/gen
 npm run test:native                                   # builds, then drives the real app
 ```
 
-The native test opens real windows. It uses a temporary settings directory, not yours. Its playback test uses your sound server with the volume at zero; set `AUDIODERG_NO_AUDIO=1` to skip it where there is none.
+The native test opens real windows. It uses a temporary settings directory, not yours. Its playback test uses your sound server with the volume at zero; set `AUDIODERG_NO_AUDIO=1` to skip it where there is none. Set `GODOT` to a Godot 4 binary to also check that exported files import.
 
 ## Layout
 
@@ -42,6 +42,7 @@ The native test opens real windows. It uses a temporary settings directory, not 
 | `crates/ad-project` | Project folders, database, settings |
 | `crates/ad-dsp` | Deterministic synthesis and factory presets |
 | `crates/ad-engine` | Audio output and transport |
+| `crates/ad-media` | Decoding, edits, waveform peaks, export |
 | `presets` | Factory preset data (CC0) |
 | `src-tauri` | Desktop app and the commands the UI may call |
 | `src` | React UI |

@@ -4,6 +4,6 @@ mod engine;
 mod mixer;
 
 pub use engine::{Engine, Listener};
-pub use mixer::{Command, Mixer, Status};
+pub use mixer::{Clip, Command, Mixer, Range, Status};
 
 pub const SAMPLE_RATE: u32 = 48_000;

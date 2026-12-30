@@ -1,6 +1,6 @@
 # Synthesis and DSP architecture
 
-Status: sound effects built in Milestone 2; the music generator, edit rendering and export are still proposed.
+Status: sound effects, edit rendering and export are built; the music generator is still proposed.
 
 ## Recipe
 
@@ -69,7 +69,7 @@ Each preset declares how the four macros move its underlying parameters (target,
 
 ## As built in Milestone 2
 
-- Output is mono. Layer pan and stereo width are not implemented.
+- Output is mono unless a layer is panned (added in Milestone 3, with the layer editor). Edited layers replace the preset layers; randomness then scatters pitch, level, cutoff and length.
 - Envelope, delay and length values are fractions of the sound, so a preset keeps its shape at any duration.
 - A preset's intensity and texture rules are JSON pointers with a linear range. Pitch shifts every oscillator and filter together.
 - Oversampling is a light two-point average, not a filtered 2× stage.

@@ -1,6 +1,6 @@
 # AudioDerg — planning documents
 
-**Status: Milestone 1 built (2026-12-30).** The app creates and opens projects; it cannot make sound yet.
+**Status: Milestones 1 to 3 built (2026-12-30).** See the [roadmap](roadmap/roadmap.md).
 
 ## Index
 
@@ -50,7 +50,6 @@ Taken from the project brief and `CLAUDE.md`; not reopened by these documents.
 
 | ID  | Decision                                                                                              | Recommendation                                                                             | Needed by   |
 | --- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------- |
-| D5  | FLAC and Godot. Godot's import documentation lists WAV, Ogg Vorbis and MP3, not FLAC.                 | Keep FLAC export; prove Godot import with WAV and OGG; label the Godot preset accordingly. | Milestone 3 |
 | D6  | Clip positions stored in frames or musical ticks ([ADR-0006](decisions/0006-time-and-edit-model.md)). | Frames.                                                                                    | Milestone 5 |
 
 ### Decided on 2026-12-30
@@ -61,6 +60,7 @@ Taken from the project brief and `CLAUDE.md`; not reopened by these documents.
 | D2  | MIT licence ([ADR-0009](decisions/0009-project-licence.md)).                                                                                     |
 | D3  | Try Stable Audio 3 first; ElevenLabs stays the fallback if the trial fails ([providers](architecture/providers.md#choosing-the-first-provider)). |
 | D4  | The product is named AudioDerg (the brief called it "AudioForge Studio"). No trademark search has been done on the new name.                     |
+| D5  | FLAC export is kept although Godot does not import it; the Godot presets use WAV and OGG (decided during Milestone 3, on the recommendation). |
 
 ## Environment findings (this machine, 2026-12-30)
 

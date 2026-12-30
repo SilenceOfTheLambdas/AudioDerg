@@ -11,13 +11,13 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use rtrb::{Consumer, Producer, RingBuffer};
 
 use crate::SAMPLE_RATE;
-use crate::mixer::{Command, Mixer, Status};
+use crate::mixer::{Clip, Command, Mixer, Range, Status};
 
 /// Receives the transport state about 30 times a second while it changes.
 pub type Listener = Box<dyn Fn(TransportState) + Send>;
 
 enum Message {
-    Play(Arc<[f32]>, Sender<Result<()>>),
+    Play(Arc<Clip>, Range, Sender<Result<()>>),
     Send(Command),
     Configure { device: String, buffer_size: u32 },
     Watch(Listener),
@@ -54,12 +54,12 @@ impl Engine {
         Self { messages }
     }
 
-    /// Play a mono 48 kHz buffer, opening the device if needed.
-    pub fn play(&self, clip: Arc<[f32]>) -> Result<()> {
+    /// Play part of a 48 kHz buffer, opening the device if needed.
+    pub fn play(&self, clip: Arc<Clip>, range: Range) -> Result<()> {
         let (reply, result) = mpsc::channel();
         let gone = || AppError::new(ErrorCode::Audio, "The audio engine stopped.");
         self.messages
-            .send(Message::Play(clip, reply))
+            .send(Message::Play(clip, range, reply))
             .map_err(|_| gone())?;
         result
             .recv_timeout(Duration::from_secs(5))
@@ -121,7 +121,7 @@ fn unavailable(error: impl ToString) -> AppError {
 struct Output {
     _stream: cpal::Stream,
     commands: Producer<Command>,
-    retired: Consumer<Arc<[f32]>>,
+    retired: Consumer<Arc<Clip>>,
     status: Arc<Status>,
 }
 
@@ -209,7 +209,7 @@ impl Control {
 
     fn handle(&mut self, message: Message) {
         match message {
-            Message::Play(clip, reply) => {
+            Message::Play(clip, range, reply) => {
                 let result = match self.output {
                     Some(_) => Ok(()),
                     None => self.open().map(|output| self.output = Some(output)),
@@ -217,7 +217,7 @@ impl Control {
                 match &result {
                     Ok(()) => {
                         self.error = None;
-                        self.push(Command::Play(clip));
+                        self.push(Command::Play(clip, range));
                     }
                     Err(e) => self.error = Some(e.message.clone()),
                 }

@@ -43,7 +43,7 @@ Stereo float at 48 kHz is about 23 MB per minute. MVP decodes clips fully into a
 
 ## As built in Milestone 2
 
-- The mixer lives in `ad-engine` and plays one prepared mono buffer. It joins the shared mixer in `ad-dsp` when arrangements arrive.
+- The mixer lives in `ad-engine` and plays one prepared mono or stereo buffer, or a range of it, with an optional loop cycle. It joins the shared mixer in `ad-dsp` when arrangements arrive.
 - Play, pause, stop, loop and volume, with 5 ms ramps. No seek, scrub or underrun count.
 - The device opens on first play and stays open. cpal picks the host. A chosen device that is missing falls back to the default.
 - A lost device stops playback and shows a message; the next play reopens it. The position is not kept.

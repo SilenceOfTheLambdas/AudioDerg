@@ -2,13 +2,47 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+import { useEditor } from "../features/editor/store.ts";
+import { useExport } from "../features/export/store.ts";
+import { useLibrary } from "../features/library/store.ts";
 import { useSfx } from "../features/sfx/store.ts";
 import type { AppState } from "../generated/AppState.ts";
+import type { Asset } from "../generated/Asset.ts";
 import { useStore } from "../lib/store.ts";
 import { App } from "./App.tsx";
 
 const initial = useStore.getState();
 const initialSfx = useSfx.getState();
+const initialLibrary = useLibrary.getState();
+const initialEditor = useEditor.getState();
+const initialExport = useExport.getState();
+let assets: Asset[];
+const DOOR: Asset = {
+  id: "a1",
+  name: "Door slam",
+  kind: "sfx",
+  category: "",
+  favourite: false,
+  tags: ["metal"],
+  collections: [],
+  licence: "",
+  attribution: "",
+  licenceUrl: "",
+  termsNote: "",
+  origin: "import",
+  format: "wav",
+  sampleRate: 48000,
+  channels: 1,
+  frames: 48000,
+  edits: [],
+  loopStart: null,
+  loopEnd: null,
+  originalFilename: "door.wav",
+  request: null,
+  variation: null,
+  createdAt: "2026-12-30T00:00:00Z",
+  missing: false,
+};
 const PRESET = { durationSecs: 0.5, intensity: 60, texture: 40, randomness: 25 };
 let state: AppState;
 let calls: [string, unknown][];
@@ -16,6 +50,10 @@ let calls: [string, unknown][];
 beforeEach(() => {
   useStore.setState(initial, true);
   useSfx.setState(initialSfx, true);
+  useLibrary.setState(initialLibrary, true);
+  useEditor.setState(initialEditor, true);
+  useExport.setState(initialExport, true);
+  assets = [DOOR, { ...DOOR, id: "a2", name: "Rain loop", tags: [], origin: "procedural" }];
   calls = [];
   state = {
     version: "0.1.0",
@@ -62,8 +100,20 @@ beforeEach(() => {
       const variation = { durationSecs: request.durationSecs, peakDb: -6, limitedDb: 0 };
       return { id: 1, request, variations: Array(request.variations).fill(variation) };
     }
-    if (command === "watch_transport" || command === "play_variation") return null;
-    if (/playback|set_loop/.test(command)) return null;
+    if (command === "library") return { assets, collections: [], orphans: 0 };
+    if (command === "waveform") return { frames: 48000, channels: [[-0.5, 0.5]] };
+    if (command === "set_edits") {
+      const { id, edits } = args as { id: string; edits: Asset["edits"] };
+      assets = assets.map((a) => (a.id === id ? { ...a, edits } : a));
+    }
+    if (command === "export_assets") {
+      const { settings } = args as { settings: unknown };
+      const record = { id: "e1", assetId: "a1", assetName: "Door slam", settings };
+      return [{ ...record, path: "/tmp/x/Door slam.wav", error: null, createdAt: "" }];
+    }
+    if (/^(watch_|play$|set_loop)|playback|set_edits|save_variation/.test(command)) {
+      return command === "save_variation" ? { ...DOOR, name: "Laser 1" } : null;
+    }
     return state;
   });
 });
@@ -141,9 +191,9 @@ describe("Sound FX Studio", () => {
     // Digits belong to a focused dropdown, so leave it first.
     (document.activeElement as HTMLElement).blur();
     await user.keyboard("3");
-    expect(sent("play_variation")).toEqual([
-      { generation: 1, index: 0 },
-      { generation: 1, index: 2 },
+    expect(sent("play")).toMatchObject([
+      { target: { kind: "variation", generation: 1, index: 0 } },
+      { target: { kind: "variation", generation: 1, index: 2 } },
     ]);
     expect(screen.getByRole("complementary", { name: "Inspector" }).textContent).toContain("3 of 8");
   });
@@ -156,9 +206,77 @@ describe("Sound FX Studio", () => {
     await user.click(screen.getByRole("button", { name: "Generate" }));
     await user.click(screen.getByRole("button", { name: "Generate" }));
     expect(sent("generate")).toMatchObject([{ request: { seed: 1234 } }, { request: { seed: 1234 } }]);
-    const before = sent("play_variation").length;
+    const before = sent("play").length;
     await user.type(seed, "2l ");
-    expect(sent("play_variation")).toHaveLength(before);
+    expect(sent("play")).toHaveLength(before);
     expect(sent("set_loop")).toHaveLength(0);
+  });
+});
+
+describe("library, editor and export", () => {
+  const sent = (command: string) => calls.filter(([c]) => c === command).map(([, args]) => args);
+  const rows = () => within(screen.getByRole("list", { name: "Assets" })).getAllByRole("listitem");
+
+  async function library() {
+    state = {
+      ...state,
+      project: { id: "1", name: "Game", path: "/p/Game.adproj", description: "", createdAt: "" },
+    };
+    const user = await start();
+    await user.keyboard("{Control>}5{/Control}");
+    await screen.findByRole("list", { name: "Assets" });
+    return user;
+  }
+
+  const open = async (user: Awaited<ReturnType<typeof library>>) => {
+    await user.dblClick(screen.getByRole("button", { name: /^Door slam/ }));
+    return screen.findByRole("toolbar", { name: "Edit" });
+  };
+
+  it("searches names and tags and filters by origin", async () => {
+    const user = await library();
+    expect(rows()).toHaveLength(2);
+    await user.type(screen.getByLabelText("Search by name or tag"), "metal door");
+    expect(rows()).toHaveLength(1);
+    await user.clear(screen.getByLabelText("Search by name or tag"));
+    await user.selectOptions(screen.getByLabelText("Origin filter"), "procedural");
+    expect(rows()[0]?.textContent).toContain("Rain loop");
+  });
+
+  it("edits with undo and redo", async () => {
+    const user = await library();
+    await open(user);
+    await user.click(screen.getByRole("button", { name: "Reverse" }));
+    expect(screen.getByRole("region", { name: "Edits" }).textContent).toContain("Reverse");
+    (document.activeElement as HTMLElement).blur();
+    await user.keyboard("{Control>}z{/Control}");
+    await user.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+    expect(sent("set_edits").map((a) => (a as { edits: unknown[] }).edits)).toEqual([
+      [{ op: "reverse" }],
+      [],
+      [{ op: "reverse" }],
+    ]);
+  });
+
+  it("selects by keyboard and trims to the selection", async () => {
+    const user = await library();
+    await open(user);
+    screen.getByRole("application").focus();
+    await user.keyboard("{ArrowRight}{Shift>}{ArrowRight}{ArrowRight}{/Shift}");
+    await user.click(screen.getByRole("button", { name: "Trim to selection" }));
+    expect(sent("set_edits")).toMatchObject([{ edits: [{ op: "trim", start: 480, end: 1440 }] }]);
+  });
+
+  it("exports with a preset", async () => {
+    const user = await library();
+    await user.click(screen.getByRole("button", { name: /^Door slam/ }));
+    await user.keyboard("{Control>}e{/Control}");
+    const dialog = screen.getByRole("dialog", { name: "Export Door slam" });
+    await user.click(within(dialog).getByRole("button", { name: "Godot music loop" }));
+    await user.click(within(dialog).getByRole("button", { name: "Export" }));
+    expect(sent("export_assets")).toMatchObject([
+      { ids: ["a1"], settings: { format: "ogg", channels: 2, replace: false } },
+    ]);
+    expect(within(dialog).getByRole("list", { name: "Results" }).textContent).toContain("Door slam.wav");
   });
 });

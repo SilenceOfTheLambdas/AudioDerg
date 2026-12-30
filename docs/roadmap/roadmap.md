@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: M0 complete ([findings](../project/spike-findings.md)). M1 and M2 built and passing locally on 2026-12-30; CI has not yet run, and the M2 sounds still need a listening review.
+Status: M0 complete ([findings](../project/spike-findings.md)). M1 and M2 built and passing locally on 2026-12-30; M3 built and passing locally. CI has not yet run.
 
 ```mermaid
 flowchart LR
@@ -42,7 +42,7 @@ Workspace and CI; shell, tokens and navigation; create/open/save/recent projects
 DSP primitives, recipes, six categories of presets, seeded variations, engine audition.
 **Exit:** AC-3, AC-4.
 
-**Result:** 24 presets, seeded variations and audition in a first Sound FX Studio. AC-4 passes on golden hashes, identical in debug and release builds. AC-3 passes: engine and native tests also pass with networking removed (`unshare -rn`). The slowest preset renders 8 × 2 s in 0.27 s on one thread (NR-5 asks under 1 s). Time to audible (NR-3) has not been measured in the app. Still open: a listening review of every preset (risk R7).
+**Result:** 24 presets, seeded variations and audition in a first Sound FX Studio. AC-4 passes on golden hashes, identical in debug and release builds. AC-3 passes: engine and native tests also pass with networking removed (`unshare -rn`). The slowest preset renders 8 × 2 s in 0.27 s on one thread (NR-5 asks under 1 s). Time to audible (NR-3) has not been measured in the app. Listening review: on 2026-12-30 the user reported that all sounds good (build `569b5e2`).
 
 Carried to M3: waveforms, A/B comparison, the advanced layer editor, saving variations. Carried from the playback design: seek and scrub, underrun counts, and resuming by itself after a lost device.
 
@@ -50,6 +50,10 @@ Carried to M3: waveforms, A/B comparison, the advanced layer editor, saving vari
 
 Generator UI, waveforms, editor with undo, import, library, export, Godot validation.
 **Exit:** AC-5 to AC-8, AC-14 (single assets), AC-15, AC-16 (files). This is the first usable release candidate.
+
+**Result:** built. Automated evidence: AC-6 per-format decode tests; AC-7 source hashes unchanged (`ad-project` and native tests); AC-8 save, reopen and filter tests; AC-14 decode checks for every format, rate, depth and channel count; AC-15 Godot 4.8 imports exported WAV and OGG headless (`GODOT=… npm run test:native`); AC-16 missing-file and orphan tests. Still open: listening checks for AC-5, AC-14 and AC-15, a manual Godot scene, and hand checks of drag and drop, the file pickers, double-click to edit and "Show in folder".
+
+Choices: **Split** makes two new assets and leaves the original. **FLAC** is exported but Godot does not import it (D5). The library is a list, not virtualised. Deleted audio goes to the project `trash` folder, with no restore screen yet. Waveform summaries are computed in memory, not cached on disk.
 
 ## M4 — AI generation
 

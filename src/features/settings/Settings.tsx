@@ -14,6 +14,11 @@ const SHORTCUTS = [
   ["Stop", "Shift+Space"],
   ["Loop", "L"],
   ["Audition variation", "1 … 9"],
+  ["Compare with pinned variation", "A"],
+  ["Import audio", "Ctrl+I"],
+  ["Export selected sound", "Ctrl+E"],
+  ["Undo, redo (editor)", "Ctrl+Z, Ctrl+Shift+Z"],
+  ["Split at cursor (editor)", "S"],
 ];
 
 function Section({ title, children }: { title: string; children: ReactNode }) {

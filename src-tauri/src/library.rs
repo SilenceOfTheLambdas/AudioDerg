@@ -1,0 +1,174 @@
+//! Asset library, editing and export commands.
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use ad_core::{
+    AppError, Asset, AssetDetails, EditOp, ErrorCode, ExportRecord, ExportSettings, ImportReport,
+    Library, Rejected, Result,
+};
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+
+use crate::commands::Session;
+
+/// Where the result of files dropped on the window is reported.
+#[derive(Default)]
+pub struct Drops(Mutex<Option<Channel<ImportReport>>>);
+
+fn import(session: &Session, paths: &[PathBuf]) -> ImportReport {
+    let mut report = ImportReport::default();
+    for path in paths {
+        // One lock per file, so a long batch does not freeze everything else.
+        match session.with_project(|p| p.import(path)) {
+            Ok(asset) => report.imported.push(asset.id),
+            Err(error) => report.rejected.push(Rejected {
+                file: path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                reason: error.message,
+            }),
+        }
+    }
+    report
+}
+
+/// Called when files are dropped on the window.
+pub fn dropped(app: &AppHandle, paths: Vec<PathBuf>) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let report = import(&app.state::<Session>(), &paths);
+        let drops = app.state::<Drops>();
+        if let Some(channel) = drops.0.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            // Fails only while the window is going away.
+            let _ = channel.send(report);
+        }
+    });
+}
+
+#[tauri::command(async)]
+pub fn watch_drops(drops: State<'_, Drops>, channel: Channel<ImportReport>) {
+    *drops.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(channel);
+}
+
+#[tauri::command(async)]
+pub fn pick_audio_files(app: AppHandle) -> Vec<String> {
+    app.dialog()
+        .file()
+        .add_filter("Audio", &["wav", "flac", "ogg", "mp3"])
+        .blocking_pick_files()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|f| f.into_path().ok())
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect()
+}
+
+#[tauri::command(async)]
+pub fn import_files(session: State<'_, Session>, paths: Vec<String>) -> ImportReport {
+    let paths: Vec<PathBuf> = paths.iter().map(|p| PathBuf::from(p.trim())).collect();
+    import(&session, &paths)
+}
+
+#[tauri::command(async)]
+pub fn library(session: State<'_, Session>) -> Result<Library> {
+    session.with_project(|p| p.library())
+}
+
+#[tauri::command(async)]
+pub fn update_asset(
+    session: State<'_, Session>,
+    id: String,
+    details: AssetDetails,
+) -> Result<Asset> {
+    session.with_project(|p| p.update_details(&id, &details))
+}
+
+#[tauri::command(async)]
+pub fn set_edits(
+    session: State<'_, Session>,
+    id: String,
+    edits: Vec<EditOp>,
+    loop_points: Option<(u32, u32)>,
+) -> Result<Asset> {
+    session.with_project(|p| p.set_edits(&id, &edits, loop_points))
+}
+
+#[tauri::command(async)]
+pub fn split_asset(session: State<'_, Session>, id: String, at: u32) -> Result<()> {
+    session.with_project(|p| p.split(&id, at).map(drop))
+}
+
+#[tauri::command(async)]
+pub fn delete_asset(session: State<'_, Session>, id: String) -> Result<()> {
+    session.with_project(|p| p.delete_asset(&id))
+}
+
+/// Ask for the lost file. `false` if the user cancelled.
+#[tauri::command(async)]
+pub fn relink_asset(app: AppHandle, session: State<'_, Session>, id: String) -> Result<bool> {
+    let picked = app
+        .dialog()
+        .file()
+        .blocking_pick_file()
+        .and_then(|f| f.into_path().ok());
+    match picked {
+        Some(path) => session.with_project(|p| p.relink(&id, &path)).map(|_| true),
+        None => Ok(false),
+    }
+}
+
+#[tauri::command(async)]
+pub fn recover_orphans(session: State<'_, Session>) -> Result<u32> {
+    session.with_project(|p| p.recover_orphans())
+}
+
+#[tauri::command(async)]
+pub fn create_collection(session: State<'_, Session>, name: String) -> Result<()> {
+    session.with_project(|p| p.create_collection(&name))
+}
+
+#[tauri::command(async)]
+pub fn delete_collection(session: State<'_, Session>, id: String) -> Result<()> {
+    session.with_project(|p| p.delete_collection(&id))
+}
+
+#[tauri::command(async)]
+pub fn export_assets(
+    session: State<'_, Session>,
+    ids: Vec<String>,
+    settings: ExportSettings,
+) -> Result<Vec<ExportRecord>> {
+    ids.iter()
+        .map(|id| session.with_project(|p| p.export_asset(id, &settings)))
+        .collect()
+}
+
+#[tauri::command(async)]
+pub fn export_history(session: State<'_, Session>) -> Result<Vec<ExportRecord>> {
+    session.with_project(|p| p.exports())
+}
+
+/// Open the folder of a past export. Only paths the project recorded.
+#[tauri::command(async)]
+pub fn reveal_export(session: State<'_, Session>, id: String) -> Result<()> {
+    let record = session
+        .with_project(|p| p.exports())?
+        .into_iter()
+        .find(|e| e.id == id)
+        .ok_or_else(|| AppError::new(ErrorCode::InvalidInput, "That export is not listed."))?;
+    let folder = Path::new(&record.path)
+        .parent()
+        .filter(|f| f.is_dir())
+        .ok_or_else(|| AppError::new(ErrorCode::Io, "The export folder no longer exists."))?;
+    std::process::Command::new("xdg-open")
+        .arg(folder)
+        .spawn()
+        .map(|mut child| {
+            // Collect the exit status so no zombie is left.
+            std::thread::spawn(move || child.wait());
+        })
+        .map_err(|e| AppError::new(ErrorCode::Io, "Could not open the folder.").detail(e))
+}
