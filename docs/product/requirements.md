@@ -60,4 +60,4 @@ The MVP acceptance criteria in [mvp-specification.md](mvp-specification.md#accep
 
 ## Out of scope for the MVP
 
-Full DAW, free-form piano roll (step patterns are in scope), MIDI, sampled instruments, plugin hosting, adaptive music, engine plugins, recording from a microphone, batch automation, stem separation, time-stretching, effect racks, collaboration, cloud sync, Windows and macOS builds.
+Full DAW, note timing finer than a step (step patterns and a note editor on the same steps are in scope), MIDI, sampled instruments, plugin hosting, adaptive music, engine plugins, recording from a microphone, batch automation, stem separation, time-stretching, effect racks, collaboration, cloud sync, Windows and macOS builds.

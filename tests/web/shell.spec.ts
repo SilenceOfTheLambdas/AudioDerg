@@ -432,6 +432,10 @@ for (const [width, height] of [
 
       await page.getByRole("button", { name: "Patterns" }).click();
       await expect(page.getByRole("button", { name: "Loop pattern" })).toBeEnabled();
+      // A pattern with a melody opens on it; drums are the other half.
+      const half = page.getByRole("group", { name: "Editing" });
+      await expect(page.getByRole("application", { name: "Bass notes" })).toBeVisible();
+      await half.getByRole("button", { name: "Drums" }).click();
       const step = page.getByRole("button", { name: "Snare step 1", exact: true });
       await step.click();
       await expect(step).toHaveAttribute("aria-pressed", "true");
@@ -493,17 +497,75 @@ for (const [width, height] of [
       await expect(third).toHaveCount(0);
       await page.keyboard.press("Control+z");
       await expect(third).toBeVisible();
-      // The note grid stays put while drums are being entered.
-      await expect(page.getByRole("group", { name: "Bass notes" })).toBeVisible();
-      await page.getByRole("button", { name: "Bass", exact: true }).last().click();
-      await page.getByRole("button", { name: "G3 step 3", exact: true }).click();
-      await expect(page.getByRole("button", { name: "G3 step 3", exact: true })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
+      // The beat map belongs to the drums and goes away with them.
+      await page.getByRole("button", { name: "Beat map" }).click();
+      await half.getByRole("button", { name: "Melody" }).click();
+      await expect(pad).toHaveCount(0);
+      const grid = page.getByRole("application", { name: "Bass notes" });
+      await expect(grid).toBeVisible();
       await expect(
         page.getByRole("complementary", { name: "Inspector" }).getByText("Cutoff", { exact: true }),
       ).toBeVisible();
+      const at = (name: string, step: number) =>
+        page.getByRole("button", { name: `${name} step ${step}`, exact: true });
+      const spot = async (name: string, step: number) => {
+        const row = grid.locator(`[data-row="${name}"]`);
+        await row.scrollIntoViewIfNeeded();
+        const box = await row.boundingBox();
+        if (!box) throw new Error(`no row ${name}`);
+        const cell = box.width / 16;
+        return { x: box.x + (step - 0.5) * cell, y: box.y + box.height / 2, cell, row: box.height };
+      };
+      // Click to place, drag to move, drag the end to lengthen, click to remove.
+      let from = await spot("G3", 3);
+      await page.mouse.click(from.x, from.y);
+      await expect(at("G3", 3)).toHaveAttribute(
+        "aria-description",
+        "2 steps, velocity 80%, chance 100%, 1 hit",
+      );
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x + from.cell * 2, from.y - from.row, { steps: 4 });
+      await page.mouse.up();
+      // One row up in C minor is G sharp.
+      await expect(at("G♯3", 5)).toBeVisible();
+      await expect(at("G3", 3)).toHaveCount(0);
+      const end = await at("G♯3", 5).getByTestId("note-end").boundingBox();
+      if (!end) throw new Error("no end");
+      await page.mouse.move(end.x + 3, end.y + 5);
+      await page.mouse.down();
+      await page.mouse.move(end.x + 3 + from.cell * 2, end.y + 5, { steps: 4 });
+      await page.mouse.up();
+      await expect(at("G♯3", 5)).toHaveAttribute("aria-description", /^4 steps/);
+      from = await spot("G♯3", 5);
+      await page.mouse.click(from.x, from.y);
+      await expect(at("G♯3", 5)).toHaveCount(0);
+      // Dragging while placing makes a longer note.
+      from = await spot("C4", 9);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x + from.cell * 3, from.y, { steps: 4 });
+      await page.mouse.up();
+      await expect(at("C4", 9)).toHaveAttribute("aria-description", /^4 steps/);
+      // The keyboard does the same.
+      await grid.focus();
+      for (const key of ["ArrowRight", "Enter"]) await page.keyboard.press(key);
+      await expect(grid).toHaveAttribute("aria-description", /Cursor on/);
+      // One click places a chord from the key.
+      await page.getByLabel("Place").selectOption("chord");
+      from = await spot("C3", 13);
+      await page.mouse.click(from.x, from.y);
+      for (const name of ["C3", "D♯3", "G3"]) await expect(at(name, 13)).toBeVisible();
+      // Two bars: repeat the first into the second.
+      await page.getByLabel("Bars").selectOption("2");
+      await page.getByRole("button", { name: "Bar 1", exact: true }).click();
+      await page.getByRole("button", { name: "Repeat", exact: true }).click();
+      await expect(at("C3", 29)).toBeVisible();
+      await page.getByRole("button", { name: "Suggest a melody" }).click();
+      await expect(at("C3", 29)).toHaveCount(0);
+      await page.keyboard.press("Control+z");
+      await expect(at("C3", 29)).toBeVisible();
+      await page.getByRole("button", { name: "Suggest a melody" }).click();
       expect(await overflow()).toBe(0);
       await page.screenshot({ path: `test-results/shots/${width}-pattern.png` });
 

@@ -449,16 +449,19 @@ test("compose, build patterns, arrange, mix down and reopen", { timeout: 180_000
   await select("Add clip", asset);
   await until(async () => (await count(clips)) === 9);
 
-  // A pattern of our own: a kick and one synth note.
+  // A pattern of our own: one synth note and a kick. A new one opens on the melody.
   await button(browser, "Patterns").click();
   await button(browser, "New pattern").click();
+  await button(browser, "Add Lead").waitForExist();
+  await button(browser, "Add Lead").click();
+  await label(browser, "Lead notes").waitForExist();
+  // The middle of the row is the ninth of the sixteen steps.
+  await browser.$('[aria-label="Lead notes"] [data-row="C4"]').click();
+  await label(browser, "C4 step 9").waitForExist();
+  await browser.saveScreenshot(join(shots, "melody.png"));
+  await button(browser, "Drums").click();
   await label(browser, "Kick step 1").waitForExist();
   await label(browser, "Kick step 1").click();
-  await select("Add instrument", "synth:Lead");
-  await label(browser, "Lead notes").waitForExist();
-  const cell = (await browser.$$('[aria-label="Lead notes"] button'))[0];
-  await cell.click();
-  await until(async () => (await cell.getAttribute("aria-pressed")) === "true");
   assert.equal(await pressed("Kick step 1"), "true");
   if (!process.env.AUDIODERG_NO_AUDIO) {
     // The pattern goes round with the transport's loop off, through edits.

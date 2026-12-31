@@ -64,7 +64,7 @@ Seek approval for consequential unresolved decisions, including the final deskto
 - Multitrack arrangement supporting at least four tracks, clip movement, duplication and trimming.
 - Track gain, stereo pan, mute and solo, playhead, scrubbing and loop regions.
 - Mixed soundtrack export.
-- No requirement for a full DAW, MIDI piano roll, VST hosting or adaptive music engine in the MVP.
+- A note editor on the pattern steps is in scope (decided 2026-12-31). No requirement for a full DAW, MIDI, VST hosting or adaptive music engine in the MVP.
 
 ### Shared editing, assets and export
 

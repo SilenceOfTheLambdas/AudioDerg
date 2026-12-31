@@ -36,8 +36,9 @@ Status: proposed. Requirements come from the brief; the specific limits and beha
 
 Added on 2026-12-30 (decision D7). Synth parts matter most; the drum machine shares the same grid.
 
-- A pattern is 1 to 4 bars of steps, four to a beat (64 steps at most in 4/4), with swing.
-- **Synth tracks:** built-in bass, lead, pad and chiptune instruments made with the synthesis engine. Notes go on a grid whose rows follow the chosen key and scale, with note length and volume. Controls: oscillator, envelope, filter and distortion.
+- A pattern is 1 to 8 bars of steps, four to a beat (128 steps at most in 4/4), with swing. Melodies and drums are edited separately (**Melody** and **Drums**).
+- **Synth tracks:** built-in bass, lead, pad and chiptune instruments made with the synthesis engine. Controls: oscillator, envelope, filter and distortion.
+- **Note editor** (added 2026-12-31, D9): pitch upwards with a piano keyboard down the side, time across. Click to place a note, drag to move it, drag its end to lengthen it, click it to remove it; the keyboard does the same. Only notes of the song's key are offered unless that is turned off. One click can place a chord, a four-note chord or an octave built from the key. A bar can be copied, pasted and repeated through the pattern. **Suggest a melody** writes a starting tune by fixed, seeded rules (not AI) that suit a bass, chord or lead instrument, to be changed by hand.
 - **Drum tracks:** synthesised kick, snare, hats, toms, clap and cymbals. Each hit is a step with its own volume.
 - Any step can also have a chance of sounding (decided by the pattern's seed, so every repeat and export agrees) and be split into 2 to 4 hits.
 - **Beat map:** a pad that blends original drum grooves and writes kick, snare and closed hat steps, with a density for each and seeded variation.
@@ -48,7 +49,7 @@ Added on 2026-12-30 (decision D7). Synth parts matter most; the drum machine sha
 - Edits can be undone. The grid is keyboard operable.
 - The procedural loop generator writes its parts as patterns, so every generated note can be changed.
 
-Not included: free note timing outside the grid, MIDI files or controllers, live playing, sampled instruments (piano, strings, brass), effects beyond the synth controls.
+Not included: note timing finer than a step, MIDI files or controllers, live playing, sampled instruments (piano, strings, brass), effects beyond the synth controls.
 
 ## Synth studio
 

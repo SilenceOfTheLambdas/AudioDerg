@@ -1,5 +1,18 @@
-import { Copy, Dices, Eraser, Grid2x2, Lock, LockOpen, Plus, Repeat, Square, Trash2, X } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, useState } from "react";
+import {
+  Copy,
+  Dices,
+  Eraser,
+  Grid2x2,
+  Lock,
+  LockOpen,
+  Plus,
+  Repeat,
+  Square,
+  Trash2,
+  Wand2,
+  X,
+} from "lucide-react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { Range } from "../../design-system/Range.tsx";
 import { Segmented } from "../../design-system/Segmented.tsx";
@@ -22,13 +35,14 @@ import {
   cycleNote,
   framesPerStep,
   newId,
-  noteName,
   patternSteps,
   removePattern,
   type StepMode,
-  scalePitches,
   toggleNote,
 } from "./edit.ts";
+import { copyBar, pasteBar, repeatBar, roleOf, type Shape, suggest } from "./melody.ts";
+import { NoteRoll } from "./NoteRoll.tsx";
+import { Hit, settings, voice } from "./steps.tsx";
 import { audition, useMusic } from "./store.ts";
 
 export const DRUMS: [DrumVoice, string][] = [
@@ -68,9 +82,6 @@ function useGrid(rows: number, columns: number) {
   };
 }
 
-/** The colour of a part, the same everywhere it is drawn. */
-export const voice = (index: number) => `var(--color-voice-${(index % 5) + 1})`;
-
 function cellClass(step: number, playing: boolean) {
   const back = playing ? "bg-[#45484f]" : step % 4 === 0 ? "bg-elevated" : "bg-panel";
   return `relative min-w-6 max-w-12 flex-1 overflow-hidden rounded-[5px] hover:brightness-130 ${back}`;
@@ -83,35 +94,6 @@ type GridProps = {
   velocity: number;
   mode: StepMode;
 };
-
-/** A note's strength, and whether it rolls or is left to chance. */
-function Hit({ note, color, fill }: { note: Note; color: string; fill: CSSProperties }) {
-  const roll = note.roll ?? 1;
-  return (
-    <span
-      className="absolute inset-x-0 bottom-0 rounded-[5px]"
-      style={{
-        ...fill,
-        background:
-          roll > 1
-            ? `repeating-linear-gradient(90deg, ${color} 0 calc(${100 / roll}% - 2px), transparent calc(${100 / roll}% - 2px) ${100 / roll}%)`
-            : color,
-      }}
-    >
-      {note.chance !== undefined && (
-        <span
-          aria-hidden
-          className="absolute inset-x-0 bottom-0 text-center text-[9px] font-semibold text-bg"
-        >
-          {Math.round(note.chance * 100)}
-        </span>
-      )}
-    </span>
-  );
-}
-
-const settings = (note: Note) =>
-  `velocity ${Math.round(note.velocity * 100)}%, chance ${Math.round((note.chance ?? 1) * 100)}%, ${note.roll ?? 1} ${note.roll ? "hits" : "hit"}`;
 
 const ROW_HEADER = "sticky left-0 z-[1] flex w-44 shrink-0 items-center bg-bg";
 const SMALL = "h-6! min-w-6! px-1!";
@@ -225,92 +207,7 @@ function StepRows({ song, pattern, playing, velocity, mode, rows }: GridProps & 
   );
 }
 
-function NoteGrid({
-  song,
-  pattern,
-  playing,
-  velocity,
-  mode,
-  part,
-  index,
-  length,
-  octave,
-}: GridProps & { part: Part; index: number; length: number; octave: number }) {
-  const { edit, set } = useMusic();
-  const steps = patternSteps(pattern, song.beatsPerBar);
-  // Notes outside the scale, say after a change of key, still get a row.
-  const scale = scalePitches(song.key, song.scale, octave);
-  const low = scale[0] as number;
-  const high = scale.at(-1) as number;
-  const others = part.notes.map((n) => n.pitch).filter((p) => p >= low && p <= high && !scale.includes(p));
-  const pitches = [...new Set([...scale, ...others])].sort((a, b) => b - a);
-  const grid = useGrid(pitches.length, steps);
-  const hidden = part.notes.filter((n) => n.pitch < low || n.pitch > high).length;
-  return (
-    <>
-      {/* biome-ignore lint/a11y/useSemanticElements: a grid of toggle buttons, not a data table */}
-      <div
-        role="group"
-        aria-label={`${part.name} notes`}
-        onKeyDown={grid.onKeyDown}
-        className="w-full min-w-max space-y-0.5"
-      >
-        {pitches.map((pitch, r) => (
-          <div key={pitch} className="flex items-center gap-1">
-            <span
-              className={`sticky left-0 z-[1] w-44 shrink-0 bg-bg pr-2 text-right ${pitch % 12 === song.key ? "text-text" : "text-text-muted"}`}
-            >
-              {noteName(pitch)}
-            </span>
-            {Array.from({ length: steps }, (_, step) => step).map((step) => {
-              const note = part.notes.find((n) => n.pitch === pitch && n.step === step);
-              const held = part.notes.some(
-                (n) => n.pitch === pitch && n.step < step && step < n.step + n.length,
-              );
-              return (
-                <button
-                  key={step}
-                  type="button"
-                  aria-label={`${noteName(pitch)} step ${step + 1}`}
-                  aria-pressed={note !== undefined}
-                  aria-description={note && settings(note)}
-                  className={`h-5 ${cellClass(step, playing === step)}`}
-                  {...grid.cell(r, step)}
-                  onClick={() => {
-                    set({ part: index });
-                    const notes =
-                      mode === "notes" || !note
-                        ? toggleNote(part.notes, { step, length, pitch, velocity }, true)
-                        : cycleNote(part.notes, note, mode);
-                    void edit((s) => changePart(s, pattern.id, index, { notes }));
-                    if (!note) audition(part.instrument, pitch, velocity, length);
-                  }}
-                >
-                  {note ? (
-                    <Hit
-                      note={note}
-                      color={voice(index)}
-                      fill={{ height: "100%", opacity: 0.4 + 0.6 * note.velocity }}
-                    />
-                  ) : (
-                    held && (
-                      <span className="absolute inset-0 opacity-40" style={{ background: voice(index) }} />
-                    )
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-      {hidden > 0 && (
-        <p className="text-text-muted">{hidden} notes are above or below this range. Change the octave.</p>
-      )}
-    </>
-  );
-}
-
-function AddPart({ pattern }: { pattern: Pattern }) {
+function AddPart({ pattern, melody }: { pattern: Pattern; melody: boolean }) {
   const { presets, edit, set } = useMusic();
   const assets = useLibrary((s) => s.library.assets).filter((a) => !a.missing);
   const add = (name: string, instrument: Instrument) => {
@@ -335,63 +232,78 @@ function AddPart({ pattern }: { pattern: Pattern }) {
       }}
     >
       <option value="">Add instrument…</option>
-      <optgroup label="Synth">
-        {presets.map((p) => (
-          <option key={p.name} value={`synth:${p.name}`}>
-            {p.name}
-          </option>
-        ))}
-      </optgroup>
-      <optgroup label="Drums">
-        {DRUMS.map(([voice, name]) => (
-          <option key={voice} value={`drum:${voice}`}>
-            {name}
-          </option>
-        ))}
-      </optgroup>
-      {assets.length > 0 && (
-        <optgroup label="Library sound on a pad">
-          {assets.map((a) => (
-            <option key={a.id} value={`pad:${a.id}`}>
-              {a.name}
+      {melody ? (
+        <optgroup label="Synth">
+          {presets.map((p) => (
+            <option key={p.name} value={`synth:${p.name}`}>
+              {p.name}
             </option>
           ))}
         </optgroup>
+      ) : (
+        <>
+          <optgroup label="Drums">
+            {DRUMS.map(([voice, name]) => (
+              <option key={voice} value={`drum:${voice}`}>
+                {name}
+              </option>
+            ))}
+          </optgroup>
+          {assets.length > 0 && (
+            <optgroup label="Library sound on a pad">
+              {assets.map((a) => (
+                <option key={a.id} value={`pad:${a.id}`}>
+                  {a.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </>
       )}
     </select>
   );
 }
 
 export function PatternEditor({ song }: { song: Song }) {
-  const { patternId, part: chosen, set, edit, addPattern } = useMusic();
+  const { patternId, part: chosen, tab, barClip, presets, set, edit, addPattern } = useMusic();
   const [velocity, setVelocity] = useState(0.8);
   const [mode, setMode] = useState<StepMode>("notes");
   const [mapping, setMapping] = useState(false);
   const [length, setLength] = useState(2);
-  const [octave, setOctave] = useState<number | null>(null);
+  const [shape, setShape] = useState<Shape>("note");
+  const [keyOnly, setKeyOnly] = useState(true);
+  const [bar, setBar] = useState(0);
+  const seed = useRef(0);
   const pattern = song.patterns.find((p) => p.id === patternId);
   const position = usePlayhead(`pattern:${patternId}`);
   const looping = useTransport(
     (s) => s.state.status === "playing" && (s.loaded?.startsWith("pattern:") ?? false),
   );
   const playing = position === null ? null : Math.floor(position / framesPerStep(song.tempo));
-  const index = pattern ? Math.min(chosen, pattern.parts.length - 1) : -1;
-  const part = pattern?.parts[index];
-  // Choosing a drum leaves the note grid on the synth last worked on.
-  const [lastSynth, setLastSynth] = useState(0);
   const isSynth = (p: Part | undefined) => p?.instrument.type === "synth";
-  const synthIndex = isSynth(part)
+  const index = pattern ? Math.min(chosen, pattern.parts.length - 1) : -1;
+  // Choosing a drum leaves the melody editor on the synth last worked on.
+  const [lastSynth, setLastSynth] = useState(0);
+  const synthIndex = isSynth(pattern?.parts[index])
     ? index
     : isSynth(pattern?.parts[lastSynth])
       ? lastSynth
       : (pattern?.parts.findIndex(isSynth) ?? -1);
   const synth = pattern?.parts[synthIndex] ?? null;
   if (synth && synthIndex !== lastSynth) setLastSynth(synthIndex);
-  // Open a synth part around its own notes.
-  const lowest = synth?.notes.length ? Math.min(...synth.notes.map((n) => n.pitch)) : 60;
-  const shownOctave = octave ?? Math.max(1, Math.min(6, Math.floor((lowest - song.key) / 12) - 1));
+  // Melodies first, unless the pattern holds only drum hits.
+  const drumsOnly = synthIndex < 0 && (pattern?.parts.some((p) => p.notes.length > 0) ?? false);
+  const melody = (tab ?? (drumsOnly ? "drums" : "melody")) === "melody";
+  // The inspector shows the instrument being worked on.
+  useEffect(() => {
+    if (melody && synthIndex >= 0 && synthIndex !== index) set({ part: synthIndex });
+  }, [melody, synthIndex, index, set]);
+  const steps = song.beatsPerBar * 4;
+  const shownBar = Math.min(bar, (pattern?.bars ?? 1) - 1);
   const change = (changes: Partial<Pattern>, tag?: string) =>
     pattern && void edit((s) => changePattern(s, pattern.id, (p) => ({ ...p, ...changes })), tag);
+  const setNotes = (notes: Note[]) =>
+    pattern && void edit((s) => changePart(s, pattern.id, synthIndex, { notes }));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -412,8 +324,7 @@ export function PatternEditor({ song }: { song: Song }) {
           value={pattern?.id ?? ""}
           disabled={song.patterns.length === 0}
           onChange={(e) => {
-            set({ patternId: e.target.value, part: 0 });
-            setOctave(null);
+            set({ patternId: e.target.value, part: 0, tab: null });
           }}
         >
           {song.patterns.map((p) => (
@@ -468,11 +379,20 @@ export function PatternEditor({ song }: { song: Song }) {
                 value={pattern.bars}
                 onChange={(e) => change({ bars: Number(e.target.value) })}
               >
-                {[1, 2, 3, 4].map((n) => (
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                   <option key={n}>{n}</option>
                 ))}
               </select>
             </label>
+            <Segmented
+              label="Editing"
+              value={melody ? "melody" : "drums"}
+              options={[
+                ["melody", "Melody"],
+                ["drums", "Drums"],
+              ]}
+              onChange={(value) => set({ tab: value })}
+            />
             <Segmented
               label="Clicking a step changes"
               value={mode}
@@ -515,10 +435,12 @@ export function PatternEditor({ song }: { song: Song }) {
                 <option value={0.25}>Ghost</option>
               </select>
             </label>
-            <AddPart pattern={pattern} />
-            <Button aria-pressed={mapping} onClick={() => setMapping(!mapping)}>
-              <Grid2x2 size={14} /> Beat map
-            </Button>
+            <AddPart pattern={pattern} melody={melody} />
+            {!melody && (
+              <Button aria-pressed={mapping} onClick={() => setMapping(!mapping)}>
+                <Grid2x2 size={14} /> Beat map
+              </Button>
+            )}
             <Button
               title="Save this pattern as a seamless loop"
               onClick={() =>
@@ -538,13 +460,13 @@ export function PatternEditor({ song }: { song: Song }) {
         <p className="m-auto p-6 text-center text-text-muted">
           No patterns yet. Make one, or use Generate loop to have four written for you.
         </p>
-      ) : (
+      ) : !melody ? (
         <div className="min-h-0 flex-1 space-y-4 overflow-auto px-4 pt-1 pb-4">
-          {mapping && <BeatMap key={pattern.id} song={song} pattern={pattern} />}
+          {mapping && <BeatMap key={`map:${pattern.id}`} song={song} pattern={pattern} />}
           {pattern.parts.every((p) => p.notes.length === 0) && (
             <p className="text-text-muted">
-              Each row is an instrument and time runs from left to right. Click a square to place a note, and
-              press Loop pattern to hear them all go round.
+              Each row is a drum and time runs from left to right. Click a square to place a hit, and press
+              Loop pattern to hear them all go round.
             </p>
           )}
           <StepRows
@@ -558,6 +480,31 @@ export function PatternEditor({ song }: { song: Song }) {
               .map((p, i): [Part, number] => [p, i])
               .filter(([p]) => p.instrument.type !== "synth")}
           />
+        </div>
+      ) : !synth ? (
+        <div className="m-auto max-w-md space-y-3 p-6 text-center">
+          <p>A melody needs an instrument to play it. Choose one to start:</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {presets.map((preset) => (
+              <Button
+                key={preset.name}
+                onClick={() => {
+                  set({ part: pattern.parts.length, tab: "melody" });
+                  change({
+                    parts: [
+                      ...pattern.parts,
+                      { name: preset.name, instrument: { type: "synth", patch: preset.patch }, notes: [] },
+                    ],
+                  });
+                }}
+              >
+                Add {preset.name}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pb-3">
           <div className="flex flex-wrap items-center gap-2">
             {pattern.parts.map((p, i) =>
               p.instrument.type === "synth" ? (
@@ -565,61 +512,92 @@ export function PatternEditor({ song }: { song: Song }) {
                   // biome-ignore lint/suspicious/noArrayIndexKey: parts are identified by position
                   key={i}
                   aria-pressed={i === synthIndex}
-                  onClick={() => {
-                    set({ part: i });
-                    setOctave(null);
-                  }}
+                  style={i === synthIndex ? { color: voice(i) } : undefined}
+                  onClick={() => set({ part: i })}
                 >
                   {p.name}
                 </Button>
               ) : null,
             )}
-            {synth && (
-              <>
-                <RowActions pattern={pattern} part={synth} index={synthIndex} />
-                <label className="flex items-center gap-1 text-text-muted">
-                  Note length
-                  <select
-                    className="control"
-                    value={length}
-                    onChange={(e) => setLength(Number(e.target.value))}
-                  >
-                    <option value={1}>1 step</option>
-                    <option value={2}>2 steps</option>
-                    <option value={4}>1 beat</option>
-                    <option value={8}>2 beats</option>
-                    <option value={16}>4 beats</option>
-                  </select>
-                </label>
-                <label className="flex items-center gap-1 text-text-muted">
-                  Octave
-                  <select
-                    className="control"
-                    value={shownOctave}
-                    onChange={(e) => setOctave(Number(e.target.value))}
-                  >
-                    {[1, 2, 3, 4, 5, 6].map((n) => (
-                      <option key={n}>{n}</option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            )}
+            <RowActions pattern={pattern} part={synth} index={synthIndex} />
+            <Button
+              title="Writes a tune for this instrument in place of its notes. Ctrl+Z brings them back."
+              onClick={() => {
+                // The next tune that differs from what is there.
+                const role = roleOf(synth.name);
+                const now = JSON.stringify(synth.notes);
+                for (let tries = 0; tries < 8; tries++) {
+                  seed.current += 1;
+                  const start = seed.current + (pattern.seed ?? 0);
+                  const notes = suggest(song, role, pattern.bars, steps, start);
+                  if (JSON.stringify(notes) !== now) return setNotes(notes);
+                }
+              }}
+            >
+              <Wand2 size={14} /> Suggest a melody
+            </Button>
           </div>
-          {synth && (
-            <NoteGrid
-              key={`${pattern.id}:${synthIndex}`}
-              song={song}
-              pattern={pattern}
-              playing={playing}
-              velocity={velocity}
-              mode={mode}
-              part={synth}
-              index={synthIndex}
-              length={length}
-              octave={shownOctave}
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1 text-text-muted">
+              Place
+              <select className="control" value={shape} onChange={(e) => setShape(e.target.value as Shape)}>
+                <option value="note">Single note</option>
+                <option value="chord">Chord</option>
+                <option value="rich">Rich chord</option>
+                <option value="octave">Note and octave</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1 text-text-muted">
+              Note length
+              <select className="control" value={length} onChange={(e) => setLength(Number(e.target.value))}>
+                <option value={1}>1 step</option>
+                <option value={2}>2 steps</option>
+                <option value={4}>1 beat</option>
+                <option value={8}>2 beats</option>
+                <option value={16}>4 beats</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1 text-text-muted">
+              <input type="checkbox" checked={keyOnly} onChange={(e) => setKeyOnly(e.target.checked)} />
+              Only notes in key
+            </label>
+            <span className="ml-auto text-text-muted">Bar {shownBar + 1}:</span>
+            <Button onClick={() => set({ barClip: copyBar(synth.notes, shownBar, steps) })}>Copy</Button>
+            <Button
+              disabled={!barClip}
+              onClick={() => barClip && setNotes(pasteBar(synth.notes, barClip, shownBar, steps))}
+            >
+              Paste
+            </Button>
+            <Button
+              disabled={pattern.bars < 2}
+              title="Make every bar the same as this one"
+              onClick={() => setNotes(repeatBar(synth.notes, shownBar, pattern.bars, steps))}
+            >
+              Repeat
+            </Button>
+          </div>
+          {synth.notes.length === 0 && (
+            <p className="text-text-muted">
+              Higher rows are higher notes and time runs from left to right. Click to place a note, or press
+              Suggest a melody to have a start to change.
+            </p>
           )}
+          <NoteRoll
+            key={`${pattern.id}:${synthIndex}`}
+            song={song}
+            pattern={pattern}
+            part={synth}
+            index={synthIndex}
+            playing={playing}
+            velocity={velocity}
+            mode={mode}
+            length={length}
+            shape={shape}
+            keyOnly={keyOnly}
+            bar={shownBar}
+            onBar={setBar}
+          />
         </div>
       )}
     </div>

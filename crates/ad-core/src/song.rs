@@ -12,6 +12,7 @@ pub const MAX_TRACKS: usize = 16;
 pub const MAX_PATTERNS: usize = 64;
 /// Most hits one note can be split into.
 pub const MAX_ROLL: u8 = 4;
+pub const MAX_BARS: u8 = 8;
 
 /// Ten minutes at 48 kHz.
 pub const MAX_SONG_FRAMES: u32 = 10 * 60 * 48_000;
@@ -215,7 +216,7 @@ impl Song {
             return Err(invalid("A song holds at most 64 patterns."));
         }
         for pattern in &mut self.patterns {
-            pattern.bars = pattern.bars.clamp(1, 4);
+            pattern.bars = pattern.bars.clamp(1, MAX_BARS);
             clamp(&mut pattern.swing, 0.0, 1.0);
             if pattern.parts.len() > 16 || pattern.parts.iter().any(|p| p.notes.len() > 1024) {
                 return Err(invalid("That pattern has too many parts or notes."));
@@ -225,7 +226,7 @@ impl Song {
                     *patch = patch.clone().clamped();
                 }
                 for note in &mut part.notes {
-                    note.length = note.length.clamp(1, 64);
+                    note.length = note.length.clamp(1, 128);
                     note.pitch = note.pitch.min(127);
                     clamp(&mut note.velocity, 0.0, 1.0);
                     if let Some(chance) = &mut note.chance {

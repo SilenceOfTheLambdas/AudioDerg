@@ -33,7 +33,7 @@ Taken from the project brief and `CLAUDE.md`; not reopened by these documents.
 - Sound FX Studio, lightweight multitrack Music Studio, non-destructive editor, asset library, export to WAV, OGG Vorbis and FLAC.
 - Godot is the first validation engine.
 - Development hardware: AMD RX 6000-series GPU, 16 GB RAM. No CUDA assumption.
-- The MVP is not a full DAW: no free-form piano roll, MIDI, plugin hosting or adaptive music. A step-based pattern editor was added on 2026-12-30 (D7).
+- The MVP is not a full DAW: no MIDI, plugin hosting or adaptive music. A step-based pattern editor was added on 2026-12-30 (D7), and a note editor for its melodies on 2026-12-31 (D9).
 
 ## Assumptions
 
@@ -64,6 +64,7 @@ Taken from the project brief and `CLAUDE.md`; not reopened by these documents.
 | D5  | FLAC export is kept although Godot does not import it; the Godot presets use WAV and OGG (decided during Milestone 3, on the recommendation). |
 | D7  | Milestone 5 includes a drum machine and synth [pattern editor](product/mvp-specification.md#pattern-editor). Synths matter most. Sampled instruments are out. |
 | D8  | No AI generation. AudioDerg is a place to make audio yourself. Milestone 4 is dropped.                                                                          |
+| D9  | A note editor for melodies, with chords, bar copying and rule-based suggestions; patterns up to eight bars.                                      |
 | D9  | Redesign approved: the Signal look and the level-frill logo, then a graph sound editor, a synth generator, beat systems and packaging ([roadmap](roadmap/roadmap.md#redesign)). |
 
 ## Environment findings (this machine, 2026-12-30)

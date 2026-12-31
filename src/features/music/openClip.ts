@@ -18,7 +18,7 @@ export async function openClip(clipId: string) {
   set({ clipId, trackId: track.id });
   if (clip.source.kind === "pattern") {
     useEditing.setState({ editing: { ...at, kind: "pattern" } });
-    set({ patternId: clip.source.id, part: 0, view: "patterns" });
+    set({ patternId: clip.source.id, part: 0, tab: null, view: "patterns" });
     return;
   }
   const asset = useLibrary.getState().library.assets.find((a) => a.id === clip.source.id);

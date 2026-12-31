@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { ComposeRequest } from "../../generated/ComposeRequest.ts";
 import type { Instrument } from "../../generated/Instrument.ts";
+import type { Note } from "../../generated/Note.ts";
 import type { Part } from "../../generated/Part.ts";
 import type { PlayTarget } from "../../generated/PlayTarget.ts";
 import type { Song } from "../../generated/Song.ts";
@@ -33,6 +34,10 @@ type Music = {
   clipId: string | null;
   patternId: string | null;
   part: number;
+  /** Which half of a pattern is being edited; unset follows what it holds. */
+  tab: "melody" | "drums" | null;
+  /** A bar of notes that has been copied. */
+  barClip: Note[] | null;
   /** The loop generator is open. */
   composing: boolean;
   /** Where each pattern's beat map was left, until the app closes. */
@@ -53,6 +58,8 @@ type Music = {
         | "clipId"
         | "patternId"
         | "part"
+        | "tab"
+        | "barClip"
         | "composing"
         | "beats"
         | "beatBefore"
@@ -84,6 +91,8 @@ const clean = {
   clipId: null,
   patternId: null,
   part: 0,
+  tab: null,
+  barClip: null,
   composing: false,
   beats: {},
   beatBefore: {},
@@ -303,7 +312,7 @@ export const useMusic = create<Music>((set, get) => {
       const { song } = get();
       if (!song) return;
       const pattern = newPattern(song);
-      set({ patternId: pattern.id, part: 0, view: "patterns" });
+      set({ patternId: pattern.id, part: 0, tab: null, view: "patterns" });
       await get().edit((s) => ({ ...s, patterns: [...s.patterns, pattern] }));
     },
     duplicate: async () => {
