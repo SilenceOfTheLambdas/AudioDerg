@@ -7,7 +7,7 @@ import { useSynthSelection } from "../export/variations.ts";
 import { requestOf } from "../sfx/store.ts";
 import { breed, type Design, designSound, starters } from "./design.ts";
 
-type Family = {
+export type Family = {
   current: Design;
   a: Design;
   b: Design;

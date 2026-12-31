@@ -80,6 +80,8 @@ fn main() {
             audio::describe_sound,
             commands::app_state,
             commands::log_error,
+            commands::draft,
+            commands::save_draft,
             commands::create_project,
             commands::open_project,
             commands::close_project,

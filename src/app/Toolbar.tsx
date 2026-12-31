@@ -77,7 +77,7 @@ export function Toolbar() {
           <Button
             variant="ghost"
             aria-label="Save project"
-            title="Save project (Ctrl+S)"
+            title="Save project (Ctrl+S). Music, soundscapes and designs in progress are kept with it."
             disabled={!project}
             onClick={() => void save()}
           >

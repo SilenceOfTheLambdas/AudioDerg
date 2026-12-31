@@ -107,6 +107,7 @@ beforeEach(() => {
       };
     }
     if (command === "save_project") return null;
+    if (command === "draft" || command === "save_draft" || command === "log_error") return null;
     if (command === "list_presets") {
       return [
         { id: "scifi.laser", name: "Laser", category: "scifi", ...PRESET },

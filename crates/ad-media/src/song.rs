@@ -95,37 +95,52 @@ fn render_part(
         Instrument::Sample { asset_id } => sounds.get(asset_id).map(|a| convert_channels(a, 1)),
         _ => None,
     };
-    let mut played: HashMap<(u8, Option<u8>, u16), Voiced> = HashMap::new();
-    for note in part.notes.iter().filter(|n| u32::from(n.step) < steps) {
+    let mut played: HashMap<(u8, Option<u8>, usize), Voiced> = HashMap::new();
+    // The notes that sound this time, which is every time: see `plays`.
+    let seed = pattern.seed.unwrap_or(0);
+    let notes: Vec<Note> = part
+        .notes
+        .iter()
+        .filter(|n| u32::from(n.step) < steps && plays(seed, &part.name, n))
+        .cloned()
+        .collect();
+    for note in &notes {
         let late = if note.step % 2 == 1 {
             f64::from(pattern.swing) * 0.33
         } else {
             0.0
         };
-        let at = ((f64::from(note.step) + late) * step).round() as usize;
-        match &part.instrument {
-            Instrument::Synth { patch } => {
-                let before = (patch.glide > 0.0)
-                    .then(|| previous(&part.notes, note, steps))
-                    .flatten();
-                // Parts repeat notes a lot; loudness is linear in
-                // velocity, so one rendering serves them all.
-                let sound = played
-                    .entry((note.pitch, before, note.length))
-                    .or_insert_with(|| {
-                        let gate = (f64::from(note.length) * step).round() as usize;
-                        play_note(patch, note.pitch, before, gate, 1.0)
-                    });
-                stereo |= sound.channels > 1;
-                add(&mut out, at, &sound.samples, sound.channels, note.velocity);
-            }
-            Instrument::Drum { voice } => {
-                let hit = drum.get_or_insert_with(|| render_drum(*voice));
-                add(&mut out, at, hit, 1, note.velocity * DRUM_LEVEL);
-            }
-            Instrument::Sample { .. } => {
-                if let Some(pad) = &pad {
-                    add(&mut out, at, &pad.samples, 1, note.velocity);
+        // A roll splits the step for a hit, and the held note for a synth.
+        let hits = note.roll.unwrap_or(1).max(1);
+        let span = match part.instrument {
+            Instrument::Synth { .. } => f64::from(note.length),
+            _ => 1.0,
+        } / f64::from(hits);
+        for hit in 0..hits {
+            let along = f64::from(note.step) + late + f64::from(hit) * span;
+            let at = (along * step).round() as usize;
+            match &part.instrument {
+                Instrument::Synth { patch } => {
+                    let before = (hit == 0 && patch.glide > 0.0)
+                        .then(|| previous(&notes, note, steps))
+                        .flatten();
+                    let gate = (span * step).round() as usize;
+                    // Parts repeat notes a lot; loudness is linear in
+                    // velocity, so one rendering serves them all.
+                    let sound = played
+                        .entry((note.pitch, before, gate))
+                        .or_insert_with(|| play_note(patch, note.pitch, before, gate, 1.0));
+                    stereo |= sound.channels > 1;
+                    add(&mut out, at, &sound.samples, sound.channels, note.velocity);
+                }
+                Instrument::Drum { voice } => {
+                    let sound = drum.get_or_insert_with(|| render_drum(*voice));
+                    add(&mut out, at, sound, 1, note.velocity * DRUM_LEVEL);
+                }
+                Instrument::Sample { .. } => {
+                    if let Some(pad) = &pad {
+                        add(&mut out, at, &pad.samples, 1, note.velocity);
+                    }
                 }
             }
         }
@@ -179,12 +194,19 @@ impl PartCache {
             .iter()
             .map(|p| {
                 let key = |part: &Part| {
+                    // The seed and name only matter where something is left to chance.
+                    let chosen_by = part
+                        .notes
+                        .iter()
+                        .any(|n| n.chance.is_some())
+                        .then(|| (p.seed.unwrap_or(0), &part.name));
                     let made_from = (
                         &part.instrument,
                         &part.notes,
                         tempo,
                         p.steps(beats_per_bar),
                         p.swing,
+                        chosen_by,
                     );
                     match part.instrument {
                         Instrument::Sample { .. } => None,
@@ -287,6 +309,28 @@ impl Kept {
             total -= audio.samples.len();
         }
     }
+}
+
+/// Whether a note with a chance sounds. The same seed, part, step and pitch
+/// always answer the same, on every machine.
+fn plays(seed: u32, part: &str, note: &Note) -> bool {
+    let Some(chance) = note.chance else {
+        return true;
+    };
+    let bytes = seed
+        .to_le_bytes()
+        .into_iter()
+        .chain(part.bytes())
+        .chain(note.step.to_le_bytes())
+        .chain([note.pitch]);
+    // FNV-1a, then SplitMix64's finisher to spread neighbouring inputs.
+    let mut hash = bytes.fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    });
+    hash = (hash ^ (hash >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    hash = (hash ^ (hash >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    hash ^= hash >> 31;
+    ((hash >> 40) as f32) < chance * (1_u32 << 24) as f32
 }
 
 /// The pitch a note slides from: the nearest one that starts earlier, going

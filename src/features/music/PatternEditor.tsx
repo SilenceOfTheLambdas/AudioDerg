@@ -1,9 +1,11 @@
-import { Copy, Plus, Repeat, Square, Trash2 } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { Copy, Dices, Plus, Repeat, Square, Trash2 } from "lucide-react";
+import { type CSSProperties, type KeyboardEvent, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { Range } from "../../design-system/Range.tsx";
+import { Segmented } from "../../design-system/Segmented.tsx";
 import type { DrumVoice } from "../../generated/DrumVoice.ts";
 import type { Instrument } from "../../generated/Instrument.ts";
+import type { Note } from "../../generated/Note.ts";
 import type { Part } from "../../generated/Part.ts";
 import type { Pattern } from "../../generated/Pattern.ts";
 import type { Song } from "../../generated/Song.ts";
@@ -15,11 +17,13 @@ import { usePlayhead } from "../sfx/SoundStudio.tsx";
 import {
   changePart,
   changePattern,
+  cycleNote,
   framesPerStep,
   newId,
   noteName,
   patternSteps,
   removePattern,
+  type StepMode,
   scalePitches,
   toggleNote,
 } from "./edit.ts";
@@ -75,9 +79,39 @@ type GridProps = {
   pattern: Pattern;
   playing: number | null;
   velocity: number;
+  mode: StepMode;
 };
 
-function StepRows({ song, pattern, playing, velocity, rows }: GridProps & { rows: [Part, number][] }) {
+/** A note's strength, and whether it rolls or is left to chance. */
+function Hit({ note, color, fill }: { note: Note; color: string; fill: CSSProperties }) {
+  const roll = note.roll ?? 1;
+  return (
+    <span
+      className="absolute inset-x-0 bottom-0 rounded-[5px]"
+      style={{
+        ...fill,
+        background:
+          roll > 1
+            ? `repeating-linear-gradient(90deg, ${color} 0 calc(${100 / roll}% - 2px), transparent calc(${100 / roll}% - 2px) ${100 / roll}%)`
+            : color,
+      }}
+    >
+      {note.chance !== undefined && (
+        <span
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 text-center text-[9px] font-semibold text-bg"
+        >
+          {Math.round(note.chance * 100)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+const settings = (note: Note) =>
+  `velocity ${Math.round(note.velocity * 100)}%, chance ${Math.round((note.chance ?? 1) * 100)}%, ${note.roll ?? 1} ${note.roll ? "hits" : "hit"}`;
+
+function StepRows({ song, pattern, playing, velocity, mode, rows }: GridProps & { rows: [Part, number][] }) {
   const { edit, set, part: chosen } = useMusic();
   const steps = patternSteps(pattern, song.beatsPerBar);
   const grid = useGrid(rows.length, steps);
@@ -108,19 +142,21 @@ function StepRows({ song, pattern, playing, velocity, rows }: GridProps & { rows
                 type="button"
                 aria-label={`${part.name} step ${step + 1}`}
                 aria-pressed={note !== undefined}
+                aria-description={note && settings(note)}
                 className={`h-9 ${cellClass(step, playing === step)}`}
                 {...grid.cell(r, step)}
                 onClick={() => {
                   set({ part: index });
-                  const notes = toggleNote(part.notes, { step, length: 1, pitch: 60, velocity }, false);
+                  if (mode !== "notes" && !note) return;
+                  const notes =
+                    mode === "notes" || !note
+                      ? toggleNote(part.notes, { step, length: 1, pitch: 60, velocity }, false)
+                      : cycleNote(part.notes, note, mode);
                   void edit((s) => changePart(s, pattern.id, index, { notes }));
                 }}
               >
                 {note && (
-                  <span
-                    className="absolute inset-x-0 bottom-0 rounded-[5px]"
-                    style={{ height: `${note.velocity * 100}%`, background: voice(index) }}
-                  />
+                  <Hit note={note} color={voice(index)} fill={{ height: `${note.velocity * 100}%` }} />
                 )}
               </button>
             );
@@ -136,6 +172,7 @@ function NoteGrid({
   pattern,
   playing,
   velocity,
+  mode,
   part,
   index,
   length,
@@ -178,19 +215,29 @@ function NoteGrid({
                   type="button"
                   aria-label={`${noteName(pitch)} step ${step + 1}`}
                   aria-pressed={note !== undefined}
+                  aria-description={note && settings(note)}
                   className={`h-5 ${cellClass(step, playing === step)}`}
                   {...grid.cell(r, step)}
                   onClick={() => {
                     set({ part: index });
-                    const notes = toggleNote(part.notes, { step, length, pitch, velocity }, true);
+                    if (mode !== "notes" && !note) return;
+                    const notes =
+                      mode === "notes" || !note
+                        ? toggleNote(part.notes, { step, length, pitch, velocity }, true)
+                        : cycleNote(part.notes, note, mode);
                     void edit((s) => changePart(s, pattern.id, index, { notes }));
                   }}
                 >
-                  {(note || held) && (
-                    <span
-                      className="absolute inset-0"
-                      style={{ background: voice(index), opacity: note ? 0.4 + 0.6 * note.velocity : 0.4 }}
+                  {note ? (
+                    <Hit
+                      note={note}
+                      color={voice(index)}
+                      fill={{ height: "100%", opacity: 0.4 + 0.6 * note.velocity }}
                     />
+                  ) : (
+                    held && (
+                      <span className="absolute inset-0 opacity-40" style={{ background: voice(index) }} />
+                    )
                   )}
                 </button>
               );
@@ -260,6 +307,7 @@ function AddPart({ pattern }: { pattern: Pattern }) {
 export function PatternEditor({ song }: { song: Song }) {
   const { patternId, part: chosen, set, edit, addPattern } = useMusic();
   const [velocity, setVelocity] = useState(0.8);
+  const [mode, setMode] = useState<StepMode>("notes");
   const [length, setLength] = useState(2);
   const [octave, setOctave] = useState<number | null>(null);
   const pattern = song.patterns.find((p) => p.id === patternId);
@@ -366,6 +414,25 @@ export function PatternEditor({ song }: { song: Song }) {
                 ))}
               </select>
             </label>
+            <Segmented
+              label="Clicking a step changes"
+              value={mode}
+              options={[
+                ["notes", "Notes"],
+                ["velocity", "Velocity"],
+                ["chance", "Chance"],
+                ["roll", "Roll"],
+              ]}
+              onChange={setMode}
+            />
+            {pattern.parts.some((p) => p.notes.some((n) => n.chance !== undefined)) && (
+              <Button
+                title="Choose again which of the notes with a chance sound"
+                onClick={() => change({ seed: (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) >>> 0 })}
+              >
+                <Dices size={14} /> Reroll
+              </Button>
+            )}
             <label className="flex items-center gap-1 text-text-muted">
               Swing
               <Range
@@ -417,6 +484,7 @@ export function PatternEditor({ song }: { song: Song }) {
             pattern={pattern}
             playing={playing}
             velocity={velocity}
+            mode={mode}
             rows={pattern.parts
               .map((p, i): [Part, number] => [p, i])
               .filter(([p]) => p.instrument.type !== "synth")}
@@ -475,6 +543,7 @@ export function PatternEditor({ song }: { song: Song }) {
               pattern={pattern}
               playing={playing}
               velocity={velocity}
+              mode={mode}
               part={synth}
               index={synthIndex}
               length={length}

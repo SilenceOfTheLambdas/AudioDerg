@@ -161,6 +161,38 @@ export function compare(a: Report, b: Report) {
   };
 }
 
+/** One line about a finished request, for the person watching. */
+export function summary({ name, args }: McpCall, result: object): string {
+  if (name === "compare_sounds") {
+    const { brightness, sameLength, delta } = result as ReturnType<typeof compare>;
+    const signed = (value: number | null, unit: string) =>
+      value === null ? null : `${value > 0 ? "+" : ""}${value} ${unit}`;
+    return [
+      `Compared ${args.before} with ${args.after}: ${brightness}`,
+      signed(delta.centroidHz, "Hz centroid"),
+      sameLength ? "same length" : signed(delta.durationMs, "ms"),
+      signed(delta.peakDbFS, "dB peak"),
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+  if (name === "create_sound") return `Made a new sound from ${args.presetId ?? args.design ?? "an asset"}`;
+  if (name === "set_parameter") return `Set ${args.key} of module ${args.nodeId} to ${args.value}`;
+  if (name === "edit_sound") {
+    const changed = Object.entries(args).filter(([key]) => key !== "revision");
+    return `Changed ${changed.map(([key, value]) => `${key} to ${value}`).join(", ")}`;
+  }
+  if (name === "save_variation") return `Saved “${args.name}” to the library`;
+  const plain: Partial<Record<McpCall["name"], string>> = {
+    inspect_session: "Looked at the session",
+    describe_sound: args.label ? `Measured the sound as “${args.label}”` : "Measured a sound",
+    preview_sound: "Played the sound",
+    stop_playback: "Stopped playback",
+    undo_sound: "Undid its last edit",
+  };
+  return plain[name] ?? name;
+}
+
 /** Reports and undo permission live only for one user grant. */
 export function sessionTools(projectId: string, edit: boolean, active: () => boolean) {
   const reports = new Map<string, Report>();

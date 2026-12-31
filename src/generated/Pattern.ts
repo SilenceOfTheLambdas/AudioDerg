@@ -5,4 +5,8 @@ export type Pattern = { id: string, name: string, bars: number,
 /**
  * 0 to 1: how late the off-beat steps fall.
  */
-swing: number, parts: Array<Part>, };
+swing: number, 
+/**
+ * Chooses which of the notes with a chance sound.
+ */
+seed?: number, parts: Array<Part>, };

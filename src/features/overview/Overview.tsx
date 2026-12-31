@@ -5,7 +5,10 @@ import { ipc } from "../../lib/ipc.ts";
 import { enqueueWrite, projectSession, useStore } from "../../lib/store.ts";
 import { AssetRow } from "../library/Library.tsx";
 import { useLibrary } from "../library/store.ts";
+import { useMusic } from "../music/store.ts";
 import { RecentList } from "../projects/RecentList.tsx";
+import { useSfx } from "../sfx/store.ts";
+import { useFamily } from "../synth/family.ts";
 
 export function Overview() {
   const { app, switchProject, openDialog, show } = useStore();
@@ -59,11 +62,40 @@ export function Overview() {
           className="control h-auto! w-full resize-none py-2"
         />
       </div>
-      <div className="flex gap-2">
-        <Button variant="primary" onClick={() => show("Sound FX Studio")}>
-          New sound
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="primary"
+          onClick={() => {
+            show("Sound FX Studio");
+            void useSfx.getState().setMode("quick");
+          }}
+        >
+          Quick variations
         </Button>
-        <Button onClick={() => show("Music Studio")}>New loop</Button>
+        <Button
+          onClick={() => {
+            show("Sound FX Studio");
+            void useSfx.getState().setMode("graph");
+          }}
+        >
+          Edit graph
+        </Button>
+        <Button
+          onClick={() => {
+            useFamily.setState({ designing: true });
+            show("Synth Studio");
+          }}
+        >
+          Design a synth sound
+        </Button>
+        <Button
+          onClick={() => {
+            useMusic.getState().set({ composing: true });
+            show("Music Studio");
+          }}
+        >
+          Make a loop
+        </Button>
         <Button onClick={() => void pickAndImport()}>Import audio</Button>
         <div className="flex-1" />
         <Button onClick={() => void switchProject(ipc.closeProject)}>Close project</Button>

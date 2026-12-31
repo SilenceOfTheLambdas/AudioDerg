@@ -47,6 +47,8 @@ export function toAppError(error: unknown): AppError {
   return { code: "io.failed", message: "Something went wrong.", detail: String(error), retryable: true };
 }
 
+export type DraftKey = "sound" | "family";
+
 /** Write a line to the local error log. */
 export function logError(message: string) {
   // Nowhere to report a failure to report.
@@ -79,6 +81,9 @@ export const ipc = {
   forgetRecent: (path: string) => call<AppState>("forget_recent", { path }),
   updateSettings: (settings: AppSettings) => call<AppState>("update_settings", { settings }),
   pickFolder: () => call<string | null>("pick_folder"),
+  draft: (key: DraftKey) => call<string | null>("draft", { key }),
+  saveDraft: (key: DraftKey, json: string, expectedSession: string) =>
+    call<null>("save_draft", { expectedSession, key, json }),
   listPresets: () => call<PresetInfo[]>("list_presets"),
   /** `live` leaves what is playing alone. */
   previewSynth: (request: GenerateRequest) =>

@@ -171,3 +171,19 @@ fn settings_round_trip_clamp_and_survive_corruption() -> Result {
     assert!(tmp.path().join("settings.json.bad").exists());
     Ok(())
 }
+
+#[test]
+fn drafts_survive_reopening_and_refuse_rubbish() -> Result {
+    let dir = tempfile::tempdir()?;
+    let mut project = ad_project::Project::create(dir.path(), "Draft")?;
+    assert_eq!(project.draft("sound")?, None);
+    project.save_draft("sound", r#"{"seed":1}"#)?;
+    project.save_draft("sound", r#"{"seed":2}"#)?;
+    assert!(project.save_draft("sound", "not json").is_err());
+    assert!(project.save_draft("other", "{}").is_err());
+    let path = project.path().to_path_buf();
+    drop(project);
+    let project = ad_project::Project::open(&path)?;
+    assert_eq!(project.draft("sound")?.as_deref(), Some(r#"{"seed":2}"#));
+    Ok(())
+}

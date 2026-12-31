@@ -30,11 +30,16 @@ type Music = {
   clipId: string | null;
   patternId: string | null;
   part: number;
+  /** The loop generator is open. */
+  composing: boolean;
   load: () => Promise<void>;
   reset: () => void;
   set: (
     changes: Partial<
-      Pick<Music, "view" | "snap" | "zoom" | "cursor" | "trackId" | "clipId" | "patternId" | "part">
+      Pick<
+        Music,
+        "view" | "snap" | "zoom" | "cursor" | "trackId" | "clipId" | "patternId" | "part" | "composing"
+      >
     >,
   ) => void;
   edit: (change: (song: Song) => Song, tag?: string) => Promise<void>;
@@ -62,6 +67,7 @@ const clean = {
   clipId: null,
   patternId: null,
   part: 0,
+  composing: false,
 };
 
 let era = 0;

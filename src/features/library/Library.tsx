@@ -1,5 +1,5 @@
 import { Download, Play, Star, Upload } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { Waveform } from "../../design-system/Waveform.tsx";
 import type { Asset } from "../../generated/Asset.ts";
@@ -86,6 +86,32 @@ export function AssetRow({ asset, selectable = false }: { asset: Asset; selectab
   );
 }
 
+/** Rows drawn at a time. A whole large library at once stalls the window. */
+const PAGE = 100;
+
+/** Draws more rows as the end of the list comes into view. */
+function More({ left, show }: { left: number; show: () => void }) {
+  const watch = useCallback(
+    (element: HTMLLIElement | null) => {
+      if (!element || !("IntersectionObserver" in window)) return;
+      const observer = new IntersectionObserver(
+        (entries) => entries.some((e) => e.isIntersecting) && show(),
+        { rootMargin: "400px" },
+      );
+      observer.observe(element);
+      return () => observer.disconnect();
+    },
+    [show],
+  );
+  return (
+    <li ref={watch} className="flex justify-center py-1">
+      <Button variant="ghost" onClick={show}>
+        Show more ({left} left)
+      </Button>
+    </li>
+  );
+}
+
 function ImportSummary() {
   const report = useLibrary((s) => s.lastImport);
   if (!report?.rejected.length) return null;
@@ -112,6 +138,8 @@ export function Library() {
     useLibrary();
   const [collectionName, setCollectionName] = useState("");
   const [path, setPath] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const showMore = useCallback(() => setLimit((n) => n + PAGE), []);
   if (!project) return <p className="p-6 text-text-muted">Open a project to use its library.</p>;
   const shown = library.assets.filter((a) => matches(a, filters));
   const visible = new Set(shown.filter((a) => !a.missing).map((a) => a.id));
@@ -288,9 +316,10 @@ export function Library() {
         </p>
       ) : (
         <ul aria-label="Assets" className="space-y-0.5">
-          {shown.map((asset) => (
+          {shown.slice(0, limit).map((asset) => (
             <AssetRow key={asset.id} asset={asset} selectable />
           ))}
+          {shown.length > limit && <More left={shown.length - limit} show={showMore} />}
         </ul>
       )}
     </div>

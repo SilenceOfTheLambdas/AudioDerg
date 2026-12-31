@@ -26,7 +26,22 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
+    "targets": ["rpm"],
+    "category": "Music",
+    "shortDescription": "Local-first workstation for game audio",
+    "longDescription": "Make sound effects and music for games: procedural synthesis, non-destructive editing, arrangement and WAV, OGG and FLAC export.",
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
+    "linux": {
+      "rpm": {
+        "depends": ["libasound.so.2()(64bit)", "libpipewire-0.3.so.0()(64bit)", "libdbus-1.so.3()(64bit)"],
+        "files": {
+          "/usr/share/licenses/audioderg/LICENSE": "../LICENSE",
+          "/usr/share/licenses/audioderg/OFL-Instrument-Sans.txt": "../node_modules/@fontsource-variable/instrument-sans/LICENSE"
+        }
+      }
+    },
     "icon": [
       "icons/256x256.png",
       "icons/16x16.png",

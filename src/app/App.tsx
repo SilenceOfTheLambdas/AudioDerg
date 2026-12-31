@@ -21,6 +21,7 @@ import { useSynth } from "../features/synth/store.ts";
 import { ipc } from "../lib/ipc.ts";
 import { guard, projectSession, useStore, type Workspace } from "../lib/store.ts";
 import { useTransport } from "../lib/transport.ts";
+import { restoreDrafts } from "./drafts.ts";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Inspector } from "./Inspector.tsx";
 import { useShortcuts } from "./shortcuts.ts";
@@ -85,6 +86,7 @@ export function App() {
     useExport.setState({ ids: null, history: [], settings: DEFAULTS });
     void useTransport.getState().stop();
     void useLibrary.getState().reset(Boolean(project));
+    if (project) void restoreDrafts(project);
     if (project)
       void guard(() =>
         ipc.watchDrops(project, (report) => {

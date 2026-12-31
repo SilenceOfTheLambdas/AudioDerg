@@ -292,8 +292,7 @@ function AddClip({ song }: { song: Song }) {
 
 export function MusicStudio() {
   const project = useStore((s) => s.app?.projectSession);
-  const { song, view, snap, zoom, set, load, edit } = useMusic();
-  const [composing, setComposing] = useState(false);
+  const { song, view, snap, zoom, set, load, edit, composing } = useMusic();
   useEffect(() => {
     if (project) void load();
   }, [project, load]);
@@ -322,7 +321,7 @@ export function MusicStudio() {
         <Tempo value={song.tempo} onCommit={(tempo) => void edit((s) => setTempo(s, tempo))} />
         <KeyChoice song={song} change={change} />
         <div className="flex-1" />
-        <Button onClick={() => setComposing(true)}>
+        <Button onClick={() => set({ composing: true })}>
           <Wand2 size={14} /> Generate loop
         </Button>
       </div>
@@ -380,7 +379,7 @@ export function MusicStudio() {
       ) : (
         <PatternEditor song={song} />
       )}
-      {composing && <ComposeDialog song={song} onClose={() => setComposing(false)} />}
+      {composing && <ComposeDialog song={song} onClose={() => set({ composing: false })} />}
     </div>
   );
 }

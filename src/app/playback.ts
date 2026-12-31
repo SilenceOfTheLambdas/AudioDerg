@@ -5,34 +5,63 @@ import { useSfx } from "../features/sfx/store.ts";
 import { useFamily } from "../features/synth/family.ts";
 import { useSynth } from "../features/synth/store.ts";
 import { useStore } from "../lib/store.ts";
-import { useTransport } from "../lib/transport.ts";
+import { targetKey, useTransport } from "../lib/transport.ts";
+
+/** Something Play can start, and the key the transport knows it by. */
+type Playable = { key: string; play: () => Promise<void> };
 
 /** What Play would play right now: depends on the workspace in front. */
-export function current(): (() => Promise<void>) | null {
+export function current(): Playable | null {
   const { workspace } = useStore.getState();
   const library = useLibrary.getState();
   if (workspace === "Music Studio") {
-    return musicTarget() ? () => useMusic.getState().play() : null;
+    const target = musicTarget();
+    return target && { key: targetKey(target), play: () => useMusic.getState().play() };
   }
   if (workspace === "Synth Studio") {
     const family = useFamily.getState();
-    if (family.designing) return family.preview ? family.play : null;
-    return useSynth.getState().scene ? () => useSynth.getState().play() : null;
+    if (family.designing) {
+      const { preview } = family;
+      return preview && { key: `variation:${preview.id}:0`, play: family.play };
+    }
+    return useSynth.getState().scene ? { key: "scene", play: () => useSynth.getState().play() } : null;
   }
   if (workspace === "Audio Editor") {
     const { assetId, cursor, selection } = useEditor.getState();
     const asset = library.library.assets.find((a) => a.id === assetId && !a.missing);
-    return asset ? () => playAsset(asset, cursor, selection) : null;
+    return asset ? { key: `asset:${asset.id}`, play: () => playAsset(asset, cursor, selection) } : null;
   }
   const selected = selectedAsset(library);
-  const sound = selected && !selected.missing ? () => playAsset(selected) : null;
-  const variation = useSfx.getState().generation ? () => useSfx.getState().play() : null;
+  const sound =
+    selected && !selected.missing ? { key: `asset:${selected.id}`, play: () => playAsset(selected) } : null;
+  const { generation, selected: index } = useSfx.getState();
+  const variation = generation
+    ? { key: `variation:${generation.id}:${index}`, play: () => useSfx.getState().play() }
+    : null;
   return workspace === "Sound FX Studio" ? variation : (sound ?? variation);
+}
+
+/** A name for what the transport holds. */
+export function playingName(loaded: string | null): string | null {
+  if (!loaded) return null;
+  if (loaded === "song") return "Arrangement";
+  if (loaded === "scene") return "Soundscape";
+  const [kind, id = "", index] = loaded.split(":");
+  if (kind === "asset") return useLibrary.getState().library.assets.find((a) => a.id === id)?.name ?? null;
+  if (kind === "pattern") {
+    const pattern = useMusic.getState().song?.patterns.find((p) => p.id === id);
+    return pattern ? `Pattern ${pattern.name}` : null;
+  }
+  if (useFamily.getState().preview?.id === Number(id)) return "Synth design";
+  return `Variation ${Number(index) + 1}`;
 }
 
 export async function togglePlay() {
   const transport = useTransport.getState();
-  if (transport.state.status === "playing") await transport.pause();
-  else if (transport.state.status === "paused") await transport.resume();
-  else await current()?.();
+  const { status } = transport.state;
+  if (status === "playing") return transport.pause();
+  const next = current();
+  // Resume only what was paused; having moved on means playing what is here.
+  if (status === "paused" && (!next || next.key === transport.loaded)) return transport.resume();
+  await next?.play();
 }

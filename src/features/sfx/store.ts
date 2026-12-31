@@ -79,6 +79,8 @@ type Sfx = {
 
   /** Load a complete graph without auto-playing it. */
   openSound: (sound: Sound) => Promise<void>;
+  /** Put a design kept with the project back on the canvas, with no history. */
+  restore: (sound: Sound) => Promise<void>;
   /** Start the graph from a preset, or from a plain tone with an empty id. */
   startFrom: (presetId: string) => Promise<void>;
   /** Turn the variation in front, or the preset as set, into a graph. */
@@ -338,6 +340,15 @@ export const useSfx = create<Sfx>((set, get) => {
       });
     },
 
+    restore: async (sound) => {
+      // Checked by the engine before anything is shown.
+      const graph = await ipc.soundGraph(requestOf(sound, 1), 0);
+      clearTimeout(hearing);
+      lastTag = "";
+      const { fit } = get();
+      set({ sound: { ...sound, graph }, past: [], future: [], picked: null, generation: null, fit: fit + 1 });
+      await render(1, false);
+    },
     openSound: (sound) => {
       const { mode, generation, selected } = get();
       if (mode === "quick" && generation) lastQuick = { request: generation.request, selected };

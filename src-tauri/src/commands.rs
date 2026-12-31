@@ -105,6 +105,21 @@ pub fn log_error(session: State<'_, Session>, message: String) {
 }
 
 #[tauri::command(async)]
+pub fn draft(session: State<'_, Session>, key: String) -> Result<Option<String>> {
+    session.with_project(|p| p.draft(&key))
+}
+
+#[tauri::command(async)]
+pub fn save_draft(
+    session: State<'_, Session>,
+    expected_session: String,
+    key: String,
+    json: String,
+) -> Result<()> {
+    session.with_session(&expected_session, |p| p.save_draft(&key, &json))
+}
+
+#[tauri::command(async)]
 pub fn app_state(session: State<'_, Session>) -> Result<AppState> {
     session.state()
 }

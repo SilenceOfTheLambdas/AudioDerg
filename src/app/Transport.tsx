@@ -12,7 +12,7 @@ import { useSynth } from "../features/synth/store.ts";
 import { timecode } from "../lib/format.ts";
 import { useStore } from "../lib/store.ts";
 import { useTransport } from "../lib/transport.ts";
-import { current, togglePlay } from "./playback.ts";
+import { current, playingName, togglePlay } from "./playback.ts";
 
 function Volume() {
   const { app, changeSettings } = useStore();
@@ -43,7 +43,7 @@ function Volume() {
 }
 
 export function Transport() {
-  const { state, pause, stop, toggleLoop } = useTransport();
+  const { state, loaded, pause, stop, toggleLoop } = useTransport();
   const { status, looping, positionSecs, error } = state;
   // Re-render when what Play refers to may have changed.
   useStore((s) => s.workspace);
@@ -56,13 +56,20 @@ export function Transport() {
   const empty = current() === null;
   const playing = status === "playing";
   const why = empty ? "Nothing to play yet" : undefined;
+  const name = status === "stopped" ? null : playingName(loaded);
   return (
     <footer className="grid h-18 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-4">
       <div className="min-w-0">
-        {error && (
+        {error ? (
           <p role="alert" className="truncate text-danger" title={error}>
             {error}
           </p>
+        ) : (
+          name && (
+            <p data-testid="now-playing" className="truncate text-text-muted" title={name}>
+              {playing ? "Playing" : "Paused"} · {name}
+            </p>
+          )
         )}
       </div>
       <div className="flex items-center gap-2 rounded-2xl bg-elevated p-2 pr-4 shadow-xl shadow-black/50">

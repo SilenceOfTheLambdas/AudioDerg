@@ -11,6 +11,9 @@ pub const STEPS_PER_BEAT: u32 = 4;
 pub const MAX_TRACKS: usize = 16;
 pub const MAX_PATTERNS: usize = 64;
 /// Ten minutes at 48 kHz.
+/// Most hits one note can be split into.
+pub const MAX_ROLL: u8 = 4;
+
 pub const MAX_SONG_FRAMES: u32 = 10 * 60 * 48_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -65,6 +68,16 @@ pub struct Note {
     /// MIDI note number. Drums and pads ignore it.
     pub pitch: u8,
     pub velocity: f32,
+    /// How likely it is to sound, from 0 to 1; always when absent. Decided by
+    /// the pattern's seed, so every pass and every export agree.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub chance: Option<f32>,
+    /// Hits spread evenly over the step (the whole note for a synth); one when
+    /// absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub roll: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -83,6 +96,10 @@ pub struct Pattern {
     pub bars: u8,
     /// 0 to 1: how late the off-beat steps fall.
     pub swing: f32,
+    /// Chooses which of the notes with a chance sound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub seed: Option<u32>,
     pub parts: Vec<Part>,
 }
 
@@ -207,6 +224,11 @@ impl Song {
                     note.length = note.length.clamp(1, 64);
                     note.pitch = note.pitch.min(127);
                     clamp(&mut note.velocity, 0.0, 1.0);
+                    if let Some(chance) = &mut note.chance {
+                        clamp(chance, 0.0, 1.0);
+                    }
+                    note.chance = note.chance.filter(|c| *c < 1.0);
+                    note.roll = note.roll.map(|r| r.min(MAX_ROLL)).filter(|r| *r > 1);
                 }
             }
         }

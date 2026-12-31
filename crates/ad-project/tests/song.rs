@@ -78,6 +78,7 @@ fn deleting_a_sound_takes_it_out_of_the_song() -> Result {
             name: "A".into(),
             bars: 1,
             swing: 0.0,
+            seed: None,
             parts: vec![Part {
                 name: "pad".into(),
                 instrument: Instrument::Sample {

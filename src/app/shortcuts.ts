@@ -104,7 +104,10 @@ function single(event: KeyboardEvent): boolean {
   const key = event.key.toLowerCase();
   const { stop, toggleLoop } = useTransport.getState();
   if (key === " ") {
-    if (focus?.matches(PRESSABLE) || !current()) return false;
+    if (focus?.matches(PRESSABLE)) return false;
+    // Stop works wherever something is playing, even with nothing here to play.
+    const stopped = useTransport.getState().state.status === "stopped";
+    if (event.shiftKey ? stopped : !current()) return false;
     void (event.shiftKey ? stop() : togglePlay());
   } else if (event.shiftKey) {
     return false;

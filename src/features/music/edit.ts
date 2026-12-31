@@ -297,6 +297,28 @@ export const changePart = (
     parts: p.parts.map((part, i) => (i === index ? { ...part, ...changes } : part)),
   }));
 
+/** What clicking a step changes. */
+export type StepMode = "notes" | "velocity" | "chance" | "roll";
+
+/** The next quieter or less likely value, wrapping back to full. */
+const lower = (now: number) => [0.75, 0.5, 0.25].find((v) => v < now - 1e-6) ?? 1;
+
+/** Move one note's velocity, chance or roll on to its next value. */
+export function cycleNote(notes: Note[], at: Note, mode: Exclude<StepMode, "notes">): Note[] {
+  return notes.map((n) => {
+    if (n !== at) return n;
+    if (mode === "velocity") return { ...n, velocity: lower(n.velocity) };
+    if (mode === "chance") {
+      const chance = lower(n.chance ?? 1);
+      const { chance: _, ...rest } = n;
+      return chance < 1 ? { ...rest, chance } : rest;
+    }
+    const roll = ((n.roll ?? 1) % 4) + 1;
+    const { roll: _, ...rest } = n;
+    return roll > 1 ? { ...rest, roll } : rest;
+  });
+}
+
 /** Add the note, or remove the one already starting on that step and pitch. */
 export function toggleNote(notes: Note[], note: Note, pitched: boolean): Note[] {
   const same = (n: Note) => n.step === note.step && (!pitched || n.pitch === note.pitch);

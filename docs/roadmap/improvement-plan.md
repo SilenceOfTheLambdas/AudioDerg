@@ -86,6 +86,8 @@ When you next see an odd bug, note the workspace, the last few actions and wheth
 
 ## 4. Carried over from the first proposal
 
+**Done on 2026-12-31.** A browser test walks the start buttons and the keep-and-export flow by keyboard at 1280 × 720 and 1920 × 1080, and a native test brings a design back after a restart. Drafts are kept for the Sound and Synth studios once something has been changed.
+
 - **Start buttons on Overview:** Quick variations, Edit graph, Design a synth sound, Make a loop, Import audio.
 - **Transport:** show what is playing; resume only if the target is unchanged; Shift+Space stops in an empty workspace.
 - **Sound design drafts:** recover an unsaved graph or Synth variation parents after a restart, and explain Save Project against Save to Library.
@@ -94,8 +96,14 @@ When you next see an odd bug, note the workspace, the last few actions and wheth
 
 ## 5. After the above
 
-- **Beat Systems:** per-step velocity, then seeded chance and rolls, with preview, reopen and export giving the same rhythm; then beat maps or live pads.
-- **Release readiness:** measure the [targets](../product/requirements.md#non-functional-requirements) on Fedora KDE (launch, memory, transport response, ten minutes of 8-track playback, large library, device changes, scaled displays), build and clean-install the RPM, check the desktop icon, and listen to exports in Godot.
+- **Beat Systems:** per-step velocity, seeded chance and rolls are **done on 2026-12-31**. Each step of a pattern has its own volume (100, 75, 50 or 25 %), chance and 1–4 hits. A pattern's seed decides which notes with a chance sound, so every repeat, reopen and export is the same; **Reroll** picks another seed. Next: beat maps or live pads.
+- **Release readiness:** measured on 2026-12-31 with [`measure.mjs`](../../tests/native/measure.mjs), [results](../project/testing.md#measured-on-2026-12-31). The RPM builds with its menu entry, icons and licences.
+  Open:
+  - Install the RPM on a clean Fedora KDE system; check the icon in the menu, taskbar and window.
+  - Device changes and scaled displays on the desktop.
+  - Cold launch after a reboot, and delay from key press to speaker.
+  - Listen to exports in Godot.
+  - Third-party licence notices and an About screen, needed before handing the RPM to anyone ([licensing](../project/licensing.md)).
 
 ## Done since the first proposal
 
@@ -106,4 +114,4 @@ When you next see an odd bug, note the workspace, the last few actions and wheth
 
 ## Limits of this review
 
-No fresh listening tests, no end-to-end latency, memory or frame-rate measurements, and no reproduction of the bugs above.
+The findings above were written before the work: no fresh listening tests, no end-to-end latency, memory or frame-rate measurements, and no reproduction of the bugs above.

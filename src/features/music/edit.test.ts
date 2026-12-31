@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Song } from "../../generated/Song.ts";
 import {
   addTrack,
+  cycleNote,
   duplicateClip,
   findClip,
   freeStart,
@@ -169,5 +170,26 @@ describe("snapping beside other clips", () => {
     expect(snapEdge(song, "beat", { ...track, clips: [first, late] }, late, "start", 26_000, reach)).toBe(
       30_000,
     );
+  });
+});
+
+describe("step settings", () => {
+  const note = { step: 0, length: 1, pitch: 60, velocity: 0.8 };
+
+  it("cycles velocity, chance and roll, leaving the defaults unwritten", () => {
+    let notes = [note];
+    const turn = (mode: "velocity" | "chance" | "roll") => {
+      notes = cycleNote(notes, notes[0] as typeof note, mode);
+      return notes[0];
+    };
+    expect([1, 2, 3, 4].map(() => turn("velocity")?.velocity)).toEqual([0.75, 0.5, 0.25, 1]);
+    expect([1, 2, 3, 4].map(() => (turn("chance") as { chance?: number }).chance)).toEqual([
+      0.75,
+      0.5,
+      0.25,
+      undefined,
+    ]);
+    expect([1, 2, 3, 4].map(() => (turn("roll") as { roll?: number }).roll)).toEqual([2, 3, 4, undefined]);
+    expect(notes[0]).toEqual({ ...note, velocity: 1 });
   });
 });

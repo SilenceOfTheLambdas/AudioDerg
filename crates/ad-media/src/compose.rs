@@ -154,6 +154,8 @@ fn note(step: u16, length: u16, pitch: u8, velocity: f32) -> Note {
         length,
         pitch,
         velocity,
+        chance: None,
+        roll: None,
     }
 }
 
@@ -287,6 +289,7 @@ pub fn compose(request: ComposeRequest, key: u8, scale: Scale, beats_per_bar: u8
                     name: format!("{label} {}", section + 1),
                     bars: count as u8,
                     swing: 0.0,
+                    seed: None,
                     parts: parts
                         .iter()
                         .map(|(name, instrument, source)| Part {

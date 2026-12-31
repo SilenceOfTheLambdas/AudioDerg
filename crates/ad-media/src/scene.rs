@@ -791,6 +791,8 @@ pub fn add_scene(song: &Song, scene: &Scene) -> Result<Song> {
                         length: n.length as u16,
                         pitch: n.pitch,
                         velocity: n.velocity,
+                        chance: None,
+                        roll: None,
                     })
                     .collect(),
             };
@@ -810,6 +812,7 @@ pub fn add_scene(song: &Song, scene: &Scene) -> Result<Song> {
                         name: format!("{name} {}", made.len() + 1),
                         bars: bars as u8,
                         swing: 0.0,
+                        seed: None,
                         parts: vec![part],
                     });
                     id

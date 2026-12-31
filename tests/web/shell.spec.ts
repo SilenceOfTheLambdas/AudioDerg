@@ -258,6 +258,7 @@ async function mockBackend(page: Page, open: boolean) {
         return { frames: 96000, channels: [wave, wave] };
       }
       if (command === "export_history") return [];
+      if (command === "draft" || command === "save_draft" || command === "log_error") return null;
       if (command === "audio_devices") return [{ id: "a", name: "Built-in Audio Analog Stereo" }];
       return structuredClone(state);
     };
@@ -403,6 +404,21 @@ for (const [width, height] of [
         "aria-pressed",
         "true",
       );
+      // The same cells set velocity, chance and rolls.
+      const mode = page.getByRole("group", { name: "Clicking a step changes" });
+      await mode.getByRole("button", { name: "Roll" }).click();
+      await step.click();
+      await step.click();
+      await mode.getByRole("button", { name: "Chance" }).click();
+      const second = page.getByRole("button", { name: "Snare step 2", exact: true });
+      await second.click();
+      await mode.getByRole("button", { name: "Velocity" }).click();
+      await second.click();
+      await expect(step).toHaveAttribute("aria-description", "velocity 80%, chance 100%, 3 hits");
+      await expect(second).toHaveAttribute("aria-description", "velocity 75%, chance 75%, 1 hit");
+      await expect(page.getByRole("button", { name: "Reroll" })).toBeVisible();
+      await mode.getByRole("button", { name: "Notes" }).click();
+      expect(await overflow()).toBe(0);
       // The note grid stays put while drums are being entered.
       await expect(page.getByRole("group", { name: "Bass notes" })).toBeVisible();
       await page.getByRole("button", { name: "Bass", exact: true }).last().click();
@@ -483,6 +499,28 @@ for (const [width, height] of [
       const moved = await timeline.evaluate((e) => e.scrollLeft);
       const carried = page.getByRole("button", { name: "Clip A on Drums" }).last();
       expect(((await carried.boundingBox())?.x ?? 0) + moved).toBeGreaterThan(area.x + area.width - 100);
+    });
+
+    test("start buttons lead to each studio, and a set is kept and exported by keyboard", async ({
+      page,
+    }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      const home = () => page.getByRole("button", { name: "Overview" }).click();
+      for (const name of ["Quick variations", "Edit graph", "Design a synth sound", "Make a loop"]) {
+        await expect(page.getByRole("button", { name })).toBeInViewport();
+      }
+      await page.getByRole("button", { name: "Make a loop" }).click();
+      await expect(page.getByRole("dialog", { name: "Generate loop" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await home();
+      await page.getByRole("button", { name: "Quick variations" }).click();
+      await page.keyboard.press("Control+Enter");
+      await expect(page.getByRole("button", { name: "Variation 8" })).toBeVisible();
+      for (const key of ["2", "k", "5", "k", "8", "k"]) await page.keyboard.press(key);
+      await expect(page.getByText("3 selected", { exact: true })).toBeVisible();
+      await page.keyboard.press("Control+e");
+      await expect(page.getByRole("dialog")).toBeVisible();
     });
 
     test("nothing spills out at the largest interface scale", async ({ page }) => {

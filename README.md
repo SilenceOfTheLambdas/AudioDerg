@@ -19,6 +19,7 @@ Install Rust 1.92 or later ([rustup](https://rustup.rs)) and Node.js 26, then:
 npm ci
 npm run tauri dev                      # run with live reload
 npm run tauri build -- --no-bundle     # release binary: target/release/audioderg
+npm run tauri build                    # RPM in target/release/bundle/rpm/
 ```
 
 ## Design a sound

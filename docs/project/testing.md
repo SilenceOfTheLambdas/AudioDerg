@@ -31,3 +31,23 @@ On the development machine, release build, with a recorded baseline of free memo
 ## Rule
 
 A criterion is marked done only with linked evidence. Anything not run is reported as not run.
+
+## Measured on 2026-12-31
+
+Release build on the development machine (12 threads, 16 GB), Fedora KDE, silent output. Repeat with:
+
+```bash
+npm run build && cargo build --release -p audioderg --features e2e
+node tests/native/measure.mjs 10
+```
+
+| Target | Result |
+| --- | --- |
+| NR-1 launch < 3 s | about 0.4 s warm; cold not measured |
+| NR-2 memory < 500 MB | 230 MB empty; about 370 MB playing 8 tracks with 1000 sounds |
+| NR-3 audible within 50 ms | engine reports progress after about 35 ms; 114 ms on the first play, which opens the device. Delay to the speaker not measured |
+| NR-4 no dropouts in 10 min | 0 late buffers, 8 tracks, 512-frame buffer |
+| NR-5 8 variations of 2 s < 1 s | 55 ms |
+| NR-6 no stall > 100 ms | 66 ms opening a 1000-sound library (438 ms before it was drawn in pages); 14 ms during an OGG export |
+
+Also: first mix of 8 tracks 265 ms, mixing again after a level change 110 ms, importing 1000 short files 266 ms.

@@ -8,4 +8,14 @@ length: number,
 /**
  * MIDI note number. Drums and pads ignore it.
  */
-pitch: number, velocity: number, };
+pitch: number, velocity: number, 
+/**
+ * How likely it is to sound, from 0 to 1; always when absent. Decided by
+ * the pattern's seed, so every pass and every export agree.
+ */
+chance?: number, 
+/**
+ * Hits spread evenly over the step (the whole note for a synth); one when
+ * absent.
+ */
+roll?: number, };

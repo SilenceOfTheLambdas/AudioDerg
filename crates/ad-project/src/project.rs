@@ -22,6 +22,7 @@ const MIGRATIONS: &[M<'static>] = &[
     M::up(include_str!("../migrations/0003_song.sql")),
     M::up(include_str!("../migrations/0004_scene.sql")),
     M::up(include_str!("../migrations/0005_trash.sql")),
+    M::up(include_str!("../migrations/0006_draft.sql")),
 ];
 
 #[derive(Debug, Serialize, Deserialize)]

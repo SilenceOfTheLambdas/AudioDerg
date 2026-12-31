@@ -1,6 +1,7 @@
 //! Project directories and app-level settings on disk.
 
 mod app_store;
+mod draft;
 mod fsutil;
 mod library;
 mod log;

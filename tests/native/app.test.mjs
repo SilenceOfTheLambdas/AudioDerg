@@ -943,3 +943,27 @@ test("delete and restore a sound in use, then hammer the arrangement and reopen"
   await until(async () => (await arranged()).join() === after.join());
   await app.quit();
 });
+
+test("a design in progress is back after a restart", { timeout: 120_000 }, async () => {
+  let app = await launch();
+  let { browser } = app;
+  const until = (check) => browser.waitUntil(check, { timeout: 20_000 });
+  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  const modules = async () => (await browser.$$("[data-node]")).length;
+  await workspace("Sound FX Studio");
+  await until(async () => (await modules()) > 1);
+  const before = await modules();
+  await addModule(browser, "Echo").click();
+  await until(async () => (await modules()) === before + 1);
+  await label(browser, "Save project").click();
+  await browser.$('//*[@role="status" and contains(., "Project saved")]').waitForExist();
+  await assertNoAlerts(browser);
+  await app.quit();
+
+  app = await launch();
+  browser = app.browser;
+  await workspace("Sound FX Studio");
+  await until(async () => (await modules()) === before + 1);
+  await assertNoAlerts(browser);
+  await app.quit();
+});

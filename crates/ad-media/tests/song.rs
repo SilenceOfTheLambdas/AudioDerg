@@ -17,6 +17,7 @@ fn pattern(instrument: Instrument, notes: Vec<Note>) -> Pattern {
         name: "A".into(),
         bars: 1,
         swing: 0.0,
+        seed: None,
         parts: vec![Part {
             name: "x".into(),
             instrument,
@@ -31,6 +32,8 @@ fn hit(step: u16) -> Note {
         length: 1,
         pitch: 60,
         velocity: 1.0,
+        chance: None,
+        roll: None,
     }
 }
 
@@ -383,6 +386,8 @@ fn chords_on_the_wide_patches_stay_near_the_same_loudness() {
                 length: 12,
                 pitch,
                 velocity: 0.8,
+                chance: None,
+                roll: None,
             })
             .to_vec();
         let patch = preset.patch;
@@ -443,4 +448,38 @@ fn a_change_synthesises_only_what_it_touched() -> Result {
     assert!(same(&song, &cache));
     assert_eq!(cache.renders(), 2 * first + 1);
     Ok(())
+}
+
+#[test]
+fn a_roll_adds_hits_and_a_chance_is_decided_by_the_seed() {
+    let kick = Instrument::Drum {
+        voice: DrumVoice::Kick,
+    };
+    let empty = Sounds::new();
+    let render = |p: &Pattern| render_pattern(p, 120.0, 4, &empty).samples;
+
+    // Two hits, half a step apart: the second is the same kick 3,000 later.
+    let once = pattern(kick.clone(), vec![hit(0)]);
+    let mut twice = once.clone();
+    twice.parts[0].notes[0].roll = Some(2);
+    let (one, two) = (render(&once), render(&twice));
+    assert_eq!(one[..3000], two[..3000]);
+    assert!((two[3100] - (one[3100] + one[100])).abs() < 1e-6);
+
+    let mut maybe = pattern(kick, (0..16).map(hit).collect());
+    for note in &mut maybe.parts[0].notes {
+        note.chance = Some(0.5);
+    }
+    let first = render(&maybe);
+    assert_eq!(first, render(&maybe), "the same every time");
+    let differs = (1..8).any(|seed| {
+        maybe.seed = Some(seed);
+        render(&maybe) != first
+    });
+    assert!(differs, "another seed chooses other notes");
+
+    for note in &mut maybe.parts[0].notes {
+        note.chance = Some(0.0);
+    }
+    assert!(render(&maybe).iter().all(|&s| s == 0.0));
 }
