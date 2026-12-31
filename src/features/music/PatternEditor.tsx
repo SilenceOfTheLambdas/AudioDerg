@@ -1,4 +1,4 @@
-import { Copy, Dices, Grid2x2, Plus, Repeat, Square, Trash2 } from "lucide-react";
+import { Copy, Dices, Eraser, Grid2x2, Lock, LockOpen, Plus, Repeat, Square, Trash2, X } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { Range } from "../../design-system/Range.tsx";
@@ -15,6 +15,7 @@ import { useExport } from "../export/store.ts";
 import { useLibrary } from "../library/store.ts";
 import { usePlayhead } from "../sfx/SoundStudio.tsx";
 import { BeatMap } from "./BeatMap.tsx";
+import { isBeatRow } from "./beatmap.ts";
 import {
   changePart,
   changePattern,
@@ -28,7 +29,7 @@ import {
   scalePitches,
   toggleNote,
 } from "./edit.ts";
-import { useMusic } from "./store.ts";
+import { audition, useMusic } from "./store.ts";
 
 export const DRUMS: [DrumVoice, string][] = [
   ["kick", "Kick"],
@@ -112,6 +113,42 @@ function Hit({ note, color, fill }: { note: Note; color: string; fill: CSSProper
 const settings = (note: Note) =>
   `velocity ${Math.round(note.velocity * 100)}%, chance ${Math.round((note.chance ?? 1) * 100)}%, ${note.roll ?? 1} ${note.roll ? "hits" : "hit"}`;
 
+const ROW_HEADER = "sticky left-0 z-[1] flex w-44 shrink-0 items-center bg-bg";
+const SMALL = "h-6! min-w-6! px-1!";
+
+/** Take an instrument's notes away, or the instrument. Ctrl+Z brings either back. */
+function RowActions({ pattern, part, index }: { pattern: Pattern; part: Part; index: number }) {
+  const { edit, set } = useMusic();
+  return (
+    <>
+      <Button
+        variant="ghost"
+        className={SMALL}
+        aria-label={`Clear ${part.name}`}
+        title={`Clear ${part.name}'s notes`}
+        disabled={part.notes.length === 0}
+        onClick={() => void edit((s) => changePart(s, pattern.id, index, { notes: [], locked: false }))}
+      >
+        <Eraser size={12} />
+      </Button>
+      <Button
+        variant="ghost"
+        className={SMALL}
+        aria-label={`Remove ${part.name}`}
+        title={`Remove ${part.name} from this pattern`}
+        onClick={() => {
+          set({ part: 0 });
+          void edit((s) =>
+            changePattern(s, pattern.id, (p) => ({ ...p, parts: p.parts.filter((_, i) => i !== index) })),
+          );
+        }}
+      >
+        <X size={12} />
+      </Button>
+    </>
+  );
+}
+
 function StepRows({ song, pattern, playing, velocity, mode, rows }: GridProps & { rows: [Part, number][] }) {
   const { edit, set, part: chosen } = useMusic();
   const steps = patternSteps(pattern, song.beatsPerBar);
@@ -126,15 +163,34 @@ function StepRows({ song, pattern, playing, velocity, mode, rows }: GridProps & 
     >
       {rows.map(([part, index], r) => (
         <div key={index} className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-pressed={chosen === index}
-            className={`sticky left-0 z-[1] h-9 w-28 shrink-0 truncate bg-bg pr-2 text-left ${chosen === index ? "" : "text-text-muted"}`}
-            style={chosen === index ? { color: voice(index) } : undefined}
-            onClick={() => set({ part: index })}
-          >
-            {part.name}
-          </button>
+          <div className={ROW_HEADER}>
+            <button
+              type="button"
+              aria-pressed={chosen === index}
+              className={`h-9 min-w-0 flex-1 truncate pr-1 text-left ${chosen === index ? "" : "text-text-muted"}`}
+              style={chosen === index ? { color: voice(index) } : undefined}
+              onClick={() => set({ part: index })}
+            >
+              {part.name}
+            </button>
+            {isBeatRow(part) && (
+              <Button
+                variant="ghost"
+                className={SMALL}
+                aria-label={`Lock ${part.name}`}
+                aria-pressed={part.locked ?? false}
+                title={
+                  part.locked
+                    ? "Locked: the beat map leaves this row alone"
+                    : "Lock this row so the beat map leaves it alone"
+                }
+                onClick={() => void edit((s) => changePart(s, pattern.id, index, { locked: !part.locked }))}
+              >
+                {part.locked ? <Lock size={12} /> : <LockOpen size={12} />}
+              </Button>
+            )}
+            <RowActions pattern={pattern} part={part} index={index} />
+          </div>
           {Array.from({ length: steps }, (_, step) => step).map((step) => {
             const note = part.notes.find((n) => n.step === step);
             return (
@@ -148,12 +204,13 @@ function StepRows({ song, pattern, playing, velocity, mode, rows }: GridProps & 
                 {...grid.cell(r, step)}
                 onClick={() => {
                   set({ part: index });
-                  if (mode !== "notes" && !note) return;
                   const notes =
                     mode === "notes" || !note
                       ? toggleNote(part.notes, { step, length: 1, pitch: 60, velocity }, false)
                       : cycleNote(part.notes, note, mode);
-                  void edit((s) => changePart(s, pattern.id, index, { notes }));
+                  const locked = isBeatRow(part) && notes.length > 0;
+                  void edit((s) => changePart(s, pattern.id, index, { notes, locked }));
+                  if (!note) audition(part.instrument, 60, velocity);
                 }}
               >
                 {note && (
@@ -201,7 +258,7 @@ function NoteGrid({
         {pitches.map((pitch, r) => (
           <div key={pitch} className="flex items-center gap-1">
             <span
-              className={`sticky left-0 z-[1] w-28 shrink-0 bg-bg pr-2 text-right ${pitch % 12 === song.key ? "text-text" : "text-text-muted"}`}
+              className={`sticky left-0 z-[1] w-44 shrink-0 bg-bg pr-2 text-right ${pitch % 12 === song.key ? "text-text" : "text-text-muted"}`}
             >
               {noteName(pitch)}
             </span>
@@ -221,12 +278,12 @@ function NoteGrid({
                   {...grid.cell(r, step)}
                   onClick={() => {
                     set({ part: index });
-                    if (mode !== "notes" && !note) return;
                     const notes =
                       mode === "notes" || !note
                         ? toggleNote(part.notes, { step, length, pitch, velocity }, true)
                         : cycleNote(part.notes, note, mode);
                     void edit((s) => changePart(s, pattern.id, index, { notes }));
+                    if (!note) audition(part.instrument, pitch, velocity, length);
                   }}
                 >
                   {note ? (
@@ -484,6 +541,12 @@ export function PatternEditor({ song }: { song: Song }) {
       ) : (
         <div className="min-h-0 flex-1 space-y-4 overflow-auto px-4 pt-1 pb-4">
           {mapping && <BeatMap key={pattern.id} song={song} pattern={pattern} />}
+          {pattern.parts.every((p) => p.notes.length === 0) && (
+            <p className="text-text-muted">
+              Each row is an instrument and time runs from left to right. Click a square to place a note, and
+              press Loop pattern to hear them all go round.
+            </p>
+          )}
           <StepRows
             key={pattern.id}
             song={song}
@@ -513,6 +576,7 @@ export function PatternEditor({ song }: { song: Song }) {
             )}
             {synth && (
               <>
+                <RowActions pattern={pattern} part={synth} index={synthIndex} />
                 <label className="flex items-center gap-1 text-text-muted">
                   Note length
                   <select

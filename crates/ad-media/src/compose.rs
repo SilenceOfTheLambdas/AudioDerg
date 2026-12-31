@@ -303,6 +303,7 @@ pub fn compose(request: ComposeRequest, key: u8, scale: Scale, beats_per_bar: u8
                                     })
                                 })
                                 .collect(),
+                            locked: false,
                         })
                         .collect(),
                 }

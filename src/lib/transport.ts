@@ -11,6 +11,8 @@ export function targetKey(target: PlayTarget) {
     return `${target.kind}:${target.generation}:${target.index}`;
   }
   if (target.kind === "song" || target.kind === "scene") return target.kind;
+  // One note played as it is placed: not a pattern anyone is looping.
+  if (target.pattern.id === "audition") return "audition";
   return `pattern:${target.pattern.id}`;
 }
 

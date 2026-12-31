@@ -455,7 +455,19 @@ for (const [width, height] of [
       await expect(step).toHaveAttribute("aria-description", "velocity 80%, chance 100%, 3 hits");
       await expect(second).toHaveAttribute("aria-description", "velocity 75%, chance 75%, 1 hit");
       await expect(page.getByRole("button", { name: "Reroll" })).toBeVisible();
+      // An empty square takes a note in every mode.
+      const third = page.getByRole("button", { name: "Snare step 3", exact: true });
+      await third.click();
+      await expect(third).toHaveAttribute("aria-pressed", "true");
       await mode.getByRole("button", { name: "Notes" }).click();
+      // A row edited by hand is locked; clearing it unlocks it.
+      const lock = page.getByRole("button", { name: "Lock Snare" });
+      await expect(lock).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("button", { name: "Clear Snare" }).click();
+      await expect(third).toHaveAttribute("aria-pressed", "false");
+      await expect(lock).toHaveAttribute("aria-pressed", "false");
+      await page.keyboard.press("Control+z");
+      await expect(third).toHaveAttribute("aria-pressed", "true");
       expect(await overflow()).toBe(0);
       // The beat map writes drum steps only once it is moved, as one undo.
       await page.getByRole("button", { name: "Beat map" }).click();
@@ -471,9 +483,16 @@ for (const [width, height] of [
       await expect(written.first()).toBeVisible();
       expect(await overflow()).toBe(0);
       await page.screenshot({ path: `test-results/shots/${width}-beatmap.png` });
-      await page.keyboard.press("Control+z");
+      await expect(third).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("button", { name: "Undo beat" }).click();
       await expect(written).toHaveCount(0);
       await page.getByRole("button", { name: "Beat map" }).click();
+      // The hat row the map added went with it.
+      await expect(page.getByRole("button", { name: "Remove Closed hat" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Remove Snare" }).click();
+      await expect(third).toHaveCount(0);
+      await page.keyboard.press("Control+z");
+      await expect(third).toBeVisible();
       // The note grid stays put while drums are being entered.
       await expect(page.getByRole("group", { name: "Bass notes" })).toBeVisible();
       await page.getByRole("button", { name: "Bass", exact: true }).last().click();

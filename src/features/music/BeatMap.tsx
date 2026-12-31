@@ -1,10 +1,10 @@
-import { Dices } from "lucide-react";
+import { Dices, Undo2 } from "lucide-react";
 import { type KeyboardEvent, type PointerEvent, useRef } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { Range } from "../../design-system/Range.tsx";
 import type { Pattern } from "../../generated/Pattern.ts";
 import type { Song } from "../../generated/Song.ts";
-import { BEAT_DEFAULTS, type BeatSettings, writeBeat } from "./beatmap.ts";
+import { BEAT_DEFAULTS, type BeatSettings, restoreBeat, writeBeat } from "./beatmap.ts";
 import { changePattern } from "./edit.ts";
 import { useMusic } from "./store.ts";
 
@@ -33,11 +33,21 @@ export function BeatMap({ song, pattern }: { song: Song; pattern: Pattern }) {
   const { edit, set } = useMusic();
   const settings = useMusic((s) => s.beats[pattern.id]) ?? BEAT_DEFAULTS;
   const gesture = useRef(0);
+  const before = useMusic((s) => s.beatBefore[pattern.id]);
+  const undoBeat = () => {
+    const { [pattern.id]: was, ...rest } = useMusic.getState().beatBefore;
+    if (!was) return;
+    set({ beatBefore: rest });
+    void edit((s) => changePattern(s, pattern.id, (p) => restoreBeat(p, was)));
+  };
 
   // Only a change the user makes writes notes, so opening the map is harmless.
   const change = (changes: Partial<BeatSettings>, tag: string) => {
     const next = { ...(useMusic.getState().beats[pattern.id] ?? BEAT_DEFAULTS), ...changes };
-    set({ beats: { ...useMusic.getState().beats, [pattern.id]: next } });
+    const { beats, beatBefore, song: now } = useMusic.getState();
+    set({ beats: { ...beats, [pattern.id]: next } });
+    const parts = now?.patterns.find((p) => p.id === pattern.id)?.parts;
+    if (parts && !beatBefore[pattern.id]) set({ beatBefore: { ...beatBefore, [pattern.id]: parts } });
     void edit((s) => {
       const written = changePattern(s, pattern.id, (p) => writeBeat(p, next, song.beatsPerBar));
       const unchanged = written.patterns.every((p, i) => p === s.patterns[i]);
@@ -117,8 +127,16 @@ export function BeatMap({ song, pattern }: { song: Song; pattern: Pattern }) {
         >
           <Dices size={14} /> New variation
         </Button>
+        <Button
+          disabled={!before}
+          title="Bring back the drums as they were before the map changed them"
+          onClick={undoBeat}
+        >
+          <Undo2 size={14} /> Undo beat
+        </Button>
         <p className="text-text-muted">
-          Moving anything here rewrites this pattern's kick, snare and closed hat. Ctrl+Z undoes.
+          Drag the dot to write a drum beat into the kick, snare and closed hat rows. A row you have edited by
+          hand is locked and left alone.
         </p>
       </div>
     </section>

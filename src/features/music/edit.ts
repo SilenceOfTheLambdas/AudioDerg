@@ -311,7 +311,7 @@ export const changePart = (
   song: Song,
   patternId: string,
   index: number,
-  changes: { name?: string; instrument?: Instrument; notes?: Note[] },
+  changes: { name?: string; instrument?: Instrument; notes?: Note[]; locked?: boolean },
 ): Song =>
   changePattern(song, patternId, (p) => ({
     ...p,

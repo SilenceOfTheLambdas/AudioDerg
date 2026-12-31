@@ -107,6 +107,25 @@ export function beatNotes(settings: BeatSettings, lane: Lane, bars: number, step
 
 const same = (a: Note[], b: Note[]) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Whether the map writes this instrument's row. */
+export const isBeatRow = (part: Part) =>
+  part.instrument.type === "drum" &&
+  BEAT_LANES.some((l) => part.instrument.type === "drum" && l.voice === part.instrument.voice);
+
+/**
+ * The pattern's beat rows as they were in `before`: rows the map added go, and
+ * rows protected since are left as they are.
+ */
+export function restoreBeat(pattern: Pattern, before: Part[]): Pattern {
+  const voiceOf = (p: Part) => (p.instrument.type === "drum" ? p.instrument.voice : null);
+  const parts = pattern.parts.flatMap((part) => {
+    if (!isBeatRow(part) || part.locked) return [part];
+    const was = before.find((p) => voiceOf(p) === voiceOf(part));
+    return was ? [{ ...part, notes: was.notes }] : [];
+  });
+  return { ...pattern, parts };
+}
+
 /**
  * The pattern with its kick, snare and closed hat steps written from the map,
  * adding those drums if it has none. The same pattern when nothing changes.
@@ -119,6 +138,7 @@ export function writeBeat(pattern: Pattern, settings: BeatSettings, beatsPerBar:
     const at = parts.findIndex((p) => p.instrument.type === "drum" && p.instrument.voice === voice);
     const part = parts[at];
     if (!part) parts.push({ name, instrument: { type: "drum", voice }, notes });
+    else if (part.locked) continue;
     else if (!same(part.notes, notes)) parts[at] = { ...part, notes };
     else continue;
     changed = true;

@@ -22,6 +22,7 @@ fn pattern(instrument: Instrument, notes: Vec<Note>) -> Pattern {
             name: "x".into(),
             instrument,
             notes,
+            locked: false,
         }],
     }
 }

@@ -2,4 +2,8 @@
 import type { Instrument } from "./Instrument";
 import type { Note } from "./Note";
 
-export type Part = { name: string, instrument: Instrument, notes: Array<Note>, };
+export type Part = { name: string, instrument: Instrument, notes: Array<Note>, 
+/**
+ * Set once a row is edited by hand, so that the beat map leaves it alone.
+ */
+locked?: boolean, };

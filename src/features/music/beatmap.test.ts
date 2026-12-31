@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Pattern } from "../../generated/Pattern.ts";
-import { BEAT_DEFAULTS, beatNotes, writeBeat } from "./beatmap.ts";
+import { BEAT_DEFAULTS, beatNotes, restoreBeat, writeBeat } from "./beatmap.ts";
 
 const steps = (changes = {}, lane: "kick" | "snare" | "hat" = "hat", bars = 1, perBar = 16) =>
   beatNotes({ ...BEAT_DEFAULTS, ...changes }, lane, bars, perBar).map((n) => n.step);
@@ -49,5 +49,23 @@ describe("beat map", () => {
     expect(written.parts.map((p) => p.name)).toEqual(["Bass", "Kick", "Snare", "Closed hat"]);
     expect(written.parts[0]).toBe(bass);
     expect(writeBeat(written, BEAT_DEFAULTS, 4)).toBe(written);
+  });
+
+  it("leaves a locked row alone, and can put the others back", () => {
+    const note = { step: 3, length: 1, pitch: 38, velocity: 0.8 };
+    const snare = {
+      name: "Snare",
+      instrument: { type: "drum" as const, voice: "snare" as const },
+      notes: [note],
+      locked: true,
+    };
+    const kick = { name: "Kick", instrument: { type: "drum" as const, voice: "kick" as const }, notes: [] };
+    const pattern: Pattern = { id: "p", name: "A", bars: 1, swing: 0, parts: [kick, snare] };
+    const written = writeBeat(pattern, BEAT_DEFAULTS, 4);
+    expect(written.parts[1]).toBe(snare);
+    expect(written.parts[0]?.notes.length).toBeGreaterThan(0);
+    expect(written.parts.map((p) => p.name)).toEqual(["Kick", "Snare", "Closed hat"]);
+    // The hat row the map added goes again; the kick is as it was.
+    expect(restoreBeat(written, pattern.parts)).toEqual(pattern);
   });
 });

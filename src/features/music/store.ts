@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import type { ComposeRequest } from "../../generated/ComposeRequest.ts";
+import type { Instrument } from "../../generated/Instrument.ts";
+import type { Part } from "../../generated/Part.ts";
 import type { PlayTarget } from "../../generated/PlayTarget.ts";
 import type { Song } from "../../generated/Song.ts";
 import type { SongInfo } from "../../generated/SongInfo.ts";
@@ -35,6 +37,8 @@ type Music = {
   composing: boolean;
   /** Where each pattern's beat map was left, until the app closes. */
   beats: Record<string, BeatSettings>;
+  /** Each pattern's instruments before the beat map first wrote over them. */
+  beatBefore: Record<string, Part[]>;
   load: () => Promise<void>;
   reset: () => void;
   set: (
@@ -51,6 +55,7 @@ type Music = {
         | "part"
         | "composing"
         | "beats"
+        | "beatBefore"
       >
     >,
   ) => void;
@@ -81,6 +86,7 @@ const clean = {
   part: 0,
   composing: false,
   beats: {},
+  beatBefore: {},
 };
 
 let era = 0;
@@ -104,6 +110,23 @@ export function musicTarget(): PlayTarget | null {
 function position(key: string) {
   const { loaded, state } = useTransport.getState();
   return loaded === key && state.status !== "stopped" ? Math.round(state.positionSecs * RATE) : null;
+}
+
+/** The pattern id under which a single note is played. */
+export const AUDITION = "audition";
+
+/**
+ * Play one note as it is placed. A pattern that is looping, or anything else
+ * playing, is left alone.
+ */
+export function audition(instrument: Instrument, pitch: number, velocity: number, length = 2) {
+  const { song } = useMusic.getState();
+  const { state, loaded, play } = useTransport.getState();
+  if (!song || (state.status === "playing" && loaded !== AUDITION)) return;
+  const note = { step: 0, length, pitch, velocity };
+  const part = { name: "Note", instrument, notes: [note] };
+  const pattern = { id: AUDITION, name: "Note", bars: 1, swing: 0, parts: [part] };
+  void play({ kind: "pattern", pattern, tempo: song.tempo, beats: song.beatsPerBar });
 }
 
 /** Where "split" cuts: the playhead, moving or not. */

@@ -85,6 +85,7 @@ fn deleting_a_sound_takes_it_out_of_the_song() -> Result {
                     asset_id: id.clone(),
                 },
                 notes: Vec::new(),
+                locked: false,
             }],
         }],
         tracks: vec![Track {

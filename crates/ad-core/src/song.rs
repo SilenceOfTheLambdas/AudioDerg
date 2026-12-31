@@ -86,6 +86,10 @@ pub struct Part {
     pub name: String,
     pub instrument: Instrument,
     pub notes: Vec<Note>,
+    /// Set once a row is edited by hand, so that the beat map leaves it alone.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub locked: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

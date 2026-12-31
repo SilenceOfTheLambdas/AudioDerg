@@ -45,6 +45,7 @@ export function playingName(loaded: string | null): string | null {
   if (loaded === "song") return "Arrangement";
   if (loaded === "scene") return "Soundscape";
   if (loaded === "agent") return "Agent’s sound";
+  if (loaded === "audition") return "Note";
   const [kind, id = "", index] = loaded.split(":");
   if (kind === "preset") return useSfx.getState().presets.find((p) => p.id === id)?.name ?? null;
   if (kind === "asset") return useLibrary.getState().library.assets.find((a) => a.id === id)?.name ?? null;
@@ -59,7 +60,8 @@ export function playingName(loaded: string | null): string | null {
 export async function togglePlay() {
   const transport = useTransport.getState();
   const { status } = transport.state;
-  if (status === "playing") return transport.pause();
+  // A note just placed is not what Space is about.
+  if (status === "playing" && transport.loaded !== "audition") return transport.pause();
   const next = current();
   // Resume only what was paused; having moved on means playing what is here.
   if (status === "paused" && (!next || next.key === transport.loaded)) return transport.resume();

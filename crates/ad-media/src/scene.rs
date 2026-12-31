@@ -795,6 +795,7 @@ pub fn add_scene(song: &Song, scene: &Scene) -> Result<Song> {
                         roll: None,
                     })
                     .collect(),
+                locked: false,
             };
             if part.notes.is_empty() {
                 continue;
