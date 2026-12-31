@@ -79,8 +79,15 @@ export const ipc = {
     call<Peaks>("waveform", { target, start, end, buckets }),
   soundGraph: (request: GenerateRequest, variation: number) =>
     call<Graph>("sound_graph", { request, variation }),
-  saveVariation: (generation: number, index: number, name: string, expectedProject?: string) =>
-    call<Asset>("save_variation", { generation, index, name, expectedProject }),
+  saveVariation: (
+    generation: number,
+    index: number,
+    name: string,
+    expectedProject?: string,
+    expectedSession?: string,
+  ) => call<Asset>("save_variation", { generation, index, name, expectedProject, expectedSession }),
+  saveDesign: (request: GenerateRequest, name: string, expectedSession: string) =>
+    call<Asset>("save_design", { request, name, expectedSession }),
   watchDrops: (expectedSession: string, onReport: (report: ImportReport) => void) =>
     call<null>("watch_drops", { expectedSession, channel: new Channel<ImportReport>(onReport) }),
   pickAudioFiles: () => call<string[]>("pick_audio_files"),
@@ -97,6 +104,8 @@ export const ipc = {
   recoverOrphans: () => call<number>("recover_orphans"),
   createCollection: (name: string) => call<null>("create_collection", { name }),
   deleteCollection: (id: string) => call<null>("delete_collection", { id }),
+  previewExports: (ids: string[], settings: ExportSettings, expectedSession: string) =>
+    call<[string, boolean][]>("preview_exports", { expectedSession, ids, settings }),
   exportAssets: (ids: string[], settings: ExportSettings, expectedSession: string) =>
     call<ExportRecord[]>("export_assets", { expectedSession, ids, settings }),
   exportHistory: () => call<ExportRecord[]>("export_history"),

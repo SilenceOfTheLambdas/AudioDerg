@@ -289,6 +289,9 @@ for (const [width, height] of [
       await page.getByRole("button", { name: "Quick" }).click();
       await page.getByRole("button", { name: "Generate" }).click();
       await expect(page.getByRole("button", { name: "Variation 8" })).toBeInViewport();
+      for (const i of [2, 5, 8]) await page.getByLabel(`Select variation ${i}`, { exact: true }).check();
+      await expect(page.getByText("3 selected", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Save & export" })).toBeInViewport();
 
       // Dials turn by dragging, by arrow keys and by typing.
       const dial = page.getByRole("slider", { name: "Intensity slider" });
@@ -493,6 +496,9 @@ for (const [width, height] of [
       await button("Breed variations").click();
       await expect(page.getByRole("button", { name: /^Variation [1-4]/ })).toHaveCount(4);
       await page.getByRole("button", { name: /^Variation 2/ }).click();
+      await page.getByLabel("Select variation 1", { exact: true }).check();
+      await page.getByLabel("Select variation 3", { exact: true }).check();
+      await expect(button("Save & export")).toBeInViewport();
       await button("Set B").click();
       await expect(button("Select parent B")).toHaveAttribute("aria-pressed", "true");
       await button("Undo").click();
@@ -614,6 +620,9 @@ for (const [width, height] of [
       await drag([wave.x + 20, wave.y + 20], [wave.x + wave.width - 30, wave.y + wave.height - 20]);
       await page.getByRole("button", { name: "Variations", exact: true }).click();
       await expect(page.getByRole("button", { name: "Variation 8" })).toBeInViewport();
+      await page.getByLabel("Select variation 2", { exact: true }).check();
+      await page.getByLabel("Select variation 6", { exact: true }).check();
+      await expect(page.getByRole("button", { name: "Save & export" })).toBeInViewport();
       expect(await main.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0);
       await page.screenshot({ path: `test-results/shots/${width}-graph-wave.png` });
     });

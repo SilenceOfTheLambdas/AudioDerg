@@ -1,4 +1,4 @@
-import { Play, Star, Upload } from "lucide-react";
+import { Download, Play, Star, Upload } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { Waveform } from "../../design-system/Waveform.tsx";
@@ -7,6 +7,7 @@ import { seconds } from "../../lib/format.ts";
 import { ipc } from "../../lib/ipc.ts";
 import { guard, useStore } from "../../lib/store.ts";
 import { playAsset, useEditor } from "../editor/store.ts";
+import { useExport } from "../export/store.ts";
 import { matches, useLibrary } from "./store.ts";
 
 export function openInEditor(id: string) {
@@ -14,13 +15,26 @@ export function openInEditor(id: string) {
   useStore.getState().show("Audio Editor");
 }
 
-export function AssetRow({ asset }: { asset: Asset }) {
-  const { selectedId, select, update } = useLibrary();
+export function AssetRow({ asset, selectable = false }: { asset: Asset; selectable?: boolean }) {
+  const { selectedId, select, update, markedIds, mark } = useLibrary();
   const selected = selectedId === asset.id;
   return (
     <li
       className={`flex items-center gap-1 rounded-xl py-1.5 pr-3 pl-1.5 ${selected ? "bg-elevated" : "hover:bg-panel"}`}
     >
+      {selectable && (
+        <label className="grid size-8 shrink-0 cursor-pointer place-items-center">
+          <input
+            type="checkbox"
+            aria-label={`Select ${asset.name} for export`}
+            disabled={asset.missing}
+            checked={markedIds.includes(asset.id)}
+            onChange={(e) =>
+              mark(e.target.checked ? [...markedIds, asset.id] : markedIds.filter((id) => id !== asset.id))
+            }
+          />
+        </label>
+      )}
       <Button
         variant="ghost"
         aria-label={`${asset.favourite ? "Remove from" : "Add to"} favourites: ${asset.name}`}
@@ -94,11 +108,13 @@ function ImportSummary() {
 
 export function Library() {
   const project = useStore((s) => s.app?.project);
-  const { library, filters, filter, refresh, pickAndImport, importPaths } = useLibrary();
+  const { library, filters, filter, refresh, pickAndImport, importPaths, markedIds, mark } = useLibrary();
   const [collectionName, setCollectionName] = useState("");
   const [path, setPath] = useState("");
   if (!project) return <p className="p-6 text-text-muted">Open a project to use its library.</p>;
   const shown = library.assets.filter((a) => matches(a, filters));
+  const visible = new Set(shown.filter((a) => !a.missing).map((a) => a.id));
+  const hidden = markedIds.filter((id) => !visible.has(id)).length;
   const categories = [...new Set(library.assets.map((a) => a.category).filter(Boolean))].sort();
   const collection = library.collections.find((c) => c.id === filters.collection);
   return (
@@ -219,6 +235,28 @@ export function Library() {
           </Button>
         </form>
       </div>
+      {library.assets.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-text-muted" aria-live="polite">
+            {markedIds.length} selected{hidden > 0 && ` (${hidden} hidden by filters)`}
+          </span>
+          <Button variant="ghost" disabled={!visible.size} onClick={() => mark([...visible])}>
+            Select shown
+          </Button>
+          {markedIds.length > 0 && (
+            <Button variant="ghost" onClick={() => mark([])}>
+              Clear
+            </Button>
+          )}
+          <Button
+            className="ml-auto"
+            disabled={!markedIds.length}
+            onClick={() => useExport.getState().open(markedIds)}
+          >
+            <Download size={14} /> Export selected
+          </Button>
+        </div>
+      )}
       <ImportSummary />
       {library.orphans > 0 && (
         <div className="flex items-center gap-3 rounded-xl bg-warning/10 px-4 py-2">
@@ -235,7 +273,7 @@ export function Library() {
       ) : (
         <ul aria-label="Assets" className="space-y-0.5">
           {shown.map((asset) => (
-            <AssetRow key={asset.id} asset={asset} />
+            <AssetRow key={asset.id} asset={asset} selectable />
           ))}
         </ul>
       )}

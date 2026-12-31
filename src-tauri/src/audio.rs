@@ -497,9 +497,48 @@ pub fn save_variation(
     index: u32,
     name: String,
     expected_project: Option<String>,
+    expected_session: Option<String>,
 ) -> Result<Asset> {
     let sounds = lock(&audio.sounds);
     let variation = sounds.variation(generation, index)?;
+    store_variation(
+        &session,
+        variation,
+        &name,
+        expected_project.as_deref(),
+        expected_session.as_deref(),
+    )
+}
+
+/// Render a bred child without displacing the live Synth preview or Sound FX batch.
+#[tauri::command(async)]
+pub fn save_design(
+    audio: State<'_, Audio>,
+    session: State<'_, Session>,
+    request: GenerateRequest,
+    name: String,
+    expected_session: String,
+) -> Result<Asset> {
+    let graph = request
+        .graph
+        .as_ref()
+        .ok_or_else(|| invalid("Missing sound design."))?;
+    if request.variations != 1 || graph.sample_ids().next().is_some() {
+        return Err(invalid("Expected one synthesized design."));
+    }
+    let (_, variation) = from_graph(&audio, &session, &request, graph)?
+        .pop()
+        .ok_or_else(gone)?;
+    store_variation(&session, &variation, &name, None, Some(&expected_session))
+}
+
+fn store_variation(
+    session: &Session,
+    variation: &Variation,
+    name: &str,
+    expected_project: Option<&str>,
+    expected_session: Option<&str>,
+) -> Result<Asset> {
     let request = &variation.request;
     let category = if request.preset_id.is_empty() {
         String::new()
@@ -512,8 +551,8 @@ pub fn save_variation(
         samples: variation.prepared.clip.samples.clone(),
     };
     session.with_project(|p| {
-        if let Some(expected) = &expected_project
-            && p.info()?.id != *expected
+        if expected_session.is_some_and(|expected| expected != p.session_id())
+            || (expected_project.is_some() && expected_project != Some(p.info()?.id.as_str()))
         {
             return Err(invalid("The open project changed."));
         }
@@ -523,7 +562,7 @@ pub fn save_variation(
             variation: variation.index,
             recipe: variation.recipe.clone(),
             engine_version: variation.engine_version,
-            name: &name,
+            name,
             category: &category,
         })
     })

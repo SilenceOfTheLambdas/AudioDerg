@@ -758,19 +758,62 @@ impl Project {
         Ok(folder)
     }
 
-    /// Render and write one asset. A failure is recorded and returned as such.
-    pub fn export_asset(&mut self, id: &str, settings: &ExportSettings) -> Result<ExportRecord> {
-        let asset = self.asset(id)?;
-        let folder = self.export_folder(&settings.folder)?;
+    fn export_stem(&self, asset: &Asset, settings: &ExportSettings) -> String {
         let template = sound_name_template(settings);
         let variation = asset
             .variation
             .map(|v| (v + 1).to_string())
             .unwrap_or_default();
-        let stem = template
+        template
             .replace("{project}", self.name())
             .replace("{asset}", &asset.details.name)
-            .replace("{variation}", &variation);
+            .replace("{variation}", &variation)
+    }
+
+    /// Predict filenames using the encoder's own sanitisation and collision rules.
+    /// A batch must never replace one of its own earlier files.
+    pub fn preview_exports(
+        &self,
+        ids: &[String],
+        settings: &ExportSettings,
+    ) -> Result<Vec<(String, bool)>> {
+        let folder = self.export_folder(&settings.folder)?;
+        let mut reserved = std::collections::HashSet::new();
+        let mut names = Vec::new();
+        for (i, id) in ids.iter().enumerate() {
+            let asset = self.asset(id)?;
+            let stem = self.export_stem(&asset, &Self::numbered(settings, i));
+            let path = ad_media::export_path(&folder, &stem, settings, &reserved);
+            let exists = path.symlink_metadata().is_ok();
+            let name = path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
+            if !reserved.insert(path) {
+                return Err(invalid(
+                    "Two sounds would replace the same file. Add {index} to the name or turn off Replace.",
+                ));
+            }
+            names.push((name, exists));
+        }
+        Ok(names)
+    }
+
+    /// Resolve the position once so history and retries retain the original number.
+    pub fn numbered(settings: &ExportSettings, index: usize) -> ExportSettings {
+        let mut numbered = settings.clone();
+        numbered.name_template = settings
+            .name_template
+            .replace("{index}", &format!("{:02}", index + 1));
+        numbered
+    }
+
+    /// Render and write one asset. A failure is recorded and returned as such.
+    pub fn export_asset(&mut self, id: &str, settings: &ExportSettings) -> Result<ExportRecord> {
+        let asset = self.asset(id)?;
+        let folder = self.export_folder(&settings.folder)?;
+        let stem = self.export_stem(&asset, settings);
         let loop_points = asset.loop_start.zip(asset.loop_end);
         let written = self.render_asset(id).and_then(|audio| {
             ad_media::export(&audio, loop_points, settings, &folder, &stem).map_err(media_error)

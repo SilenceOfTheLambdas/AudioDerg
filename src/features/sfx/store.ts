@@ -7,7 +7,7 @@ import type { PresetInfo } from "../../generated/PresetInfo.ts";
 import { ipc } from "../../lib/ipc.ts";
 import { guard, useStore } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
-import { useLibrary } from "../library/store.ts";
+import { useSoundSelection } from "../export/variations.ts";
 import { removeNode, unjoin } from "./graph.ts";
 
 export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] as number;
@@ -51,8 +51,6 @@ type Sfx = {
   selected: number;
   /** The variation pinned as "A" for comparison. */
   pinned: number | null;
-  /** Variations of this generation already in the library. */
-  saved: number[];
   busy: boolean;
 
   sound: Sound | null;
@@ -75,7 +73,6 @@ type Sfx = {
   play: () => Promise<void>;
   pin: () => void;
   swap: () => Promise<void>;
-  save: (index: number) => Promise<void>;
   varyAgain: (asset: Asset) => Promise<void>;
 
   /** Load a complete graph without auto-playing it. */
@@ -122,17 +119,8 @@ export const requestOf = (sound: Sound, variations: number): GenerateRequest => 
   variations,
 });
 
-/** "Laser 3", if there is a 1 and a 2. */
-function freeName(base: string) {
-  const taken = new Set(useLibrary.getState().library.assets.map((a) => a.name));
-  let n = 1;
-  while (taken.has(`${base} ${n}`)) n++;
-  return `${base} ${n}`;
-}
-
 export const useSfx = create<Sfx>((set, get) => {
-  const show = (generation: Generation, selected = 0) =>
-    set({ generation, selected, pinned: null, saved: [] });
+  const show = (generation: Generation, selected = 0) => set({ generation, selected, pinned: null });
 
   /** Let the change be heard: swapped into what is playing, or played again. */
   function hear() {
@@ -213,7 +201,6 @@ export const useSfx = create<Sfx>((set, get) => {
     generation: null,
     selected: 0,
     pinned: null,
-    saved: [],
     busy: false,
     sound: null,
     past: [],
@@ -307,17 +294,6 @@ export const useSfx = create<Sfx>((set, get) => {
       if (pinned === null || pinned === selected) return;
       set({ pinned: selected });
       await get().select(pinned);
-    },
-    save: async (index) => {
-      const { generation, presets } = get();
-      if (!generation || !useStore.getState().app?.project) return;
-      const preset = presets.find((p) => p.id === generation.request.presetId);
-      const ok = await guard(async () => {
-        const asset = await ipc.saveVariation(generation.id, index, freeName(preset?.name ?? "Sound"));
-        await useLibrary.getState().refresh();
-        useStore.setState({ notice: `Saved “${asset.name}” to the library` });
-      });
-      if (ok && get().generation?.id === generation.id) set({ saved: [...get().saved, index] });
     },
     varyAgain: async (asset) => {
       const { request } = asset;
@@ -416,3 +392,14 @@ export const editingGraph = () =>
   useStore.getState().workspace === "Sound FX Studio" && useSfx.getState().mode === "graph";
 
 export const isGenerating = () => rendering || useSfx.getState().busy;
+
+useSfx.subscribe(({ generation, presets }, previous) => {
+  if (generation === previous.generation) return;
+  const base = presets.find((p) => p.id === generation?.request.presetId)?.name ?? "Sound";
+  useSoundSelection.getState().begin(
+    generation?.variations.map((_, index) => ({
+      base,
+      save: (name, session) => ipc.saveVariation(generation.id, index, name, undefined, session),
+    })) ?? [],
+  );
+});

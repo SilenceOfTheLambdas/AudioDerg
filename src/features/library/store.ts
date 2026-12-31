@@ -49,6 +49,8 @@ export function details(asset: Asset): AssetDetails {
 type LibraryStore = {
   library: Library;
   selectedId: string | null;
+  markedIds: string[];
+  mark: (ids: string[]) => void;
   filters: Filters;
   lastImport: ImportReport | null;
   /** Forget everything and read the open project's library. */
@@ -70,10 +72,12 @@ const EMPTY: Library = { assets: [], collections: [], orphans: 0 };
 export const useLibrary = create<LibraryStore>((set, get) => ({
   library: EMPTY,
   selectedId: null,
+  markedIds: [],
+  mark: (markedIds) => set({ markedIds }),
   filters: NO_FILTERS,
   lastImport: null,
   reset: async (projectOpen) => {
-    set({ library: EMPTY, selectedId: null, filters: NO_FILTERS, lastImport: null });
+    set({ library: EMPTY, selectedId: null, markedIds: [], filters: NO_FILTERS, lastImport: null });
     if (projectOpen) await get().refresh();
   },
   refresh: async () => {
@@ -85,7 +89,8 @@ export const useLibrary = create<LibraryStore>((set, get) => ({
         const library = await ipc.library();
         if (session !== projectSession()) return;
         if (before !== get().library) continue;
-        set({ library });
+        const available = new Set(library.assets.filter((a) => !a.missing).map((a) => a.id));
+        set({ library, markedIds: get().markedIds.filter((id) => available.has(id)) });
         return;
       }
     });

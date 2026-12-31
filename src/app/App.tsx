@@ -4,7 +4,7 @@ import { Button } from "../design-system/Button.tsx";
 import { Editor } from "../features/editor/Editor.tsx";
 import { useEditor } from "../features/editor/store.ts";
 import { ExportDialog } from "../features/export/ExportDialog.tsx";
-import { useExport } from "../features/export/store.ts";
+import { DEFAULTS, useExport } from "../features/export/store.ts";
 import { Exports } from "../features/exports/Exports.tsx";
 import { Library } from "../features/library/Library.tsx";
 import { useLibrary } from "../features/library/store.ts";
@@ -81,7 +81,7 @@ export function App() {
     useMusic.getState().reset();
     useSynth.getState().reset();
     useFamily.setState(useFamily.getInitialState());
-    useExport.setState({ ids: null, history: [] });
+    useExport.setState({ ids: null, history: [], settings: DEFAULTS });
     void useTransport.getState().stop();
     void useLibrary.getState().reset(Boolean(project));
     if (project)

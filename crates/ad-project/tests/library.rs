@@ -254,3 +254,46 @@ fn exports_are_named_recorded_and_kept_out_of_the_sources() -> Result {
     assert_eq!(project.exports()?.len(), 2);
     Ok(())
 }
+
+#[test]
+fn batch_preview_reserves_names_and_protects_earlier_outputs() -> Result {
+    let dir = tempfile::tempdir()?;
+    let mut project = Project::create(dir.path(), "Game")?;
+    let a = project.import(&outside_file(dir.path(), "A.wav")?)?;
+    let b = project.import(&outside_file(dir.path(), "B.wav")?)?;
+    let ids = [b.id, a.id];
+    let mut config = settings();
+    config.name_template = "Hit_{index}".to_owned();
+    let preview = project.preview_exports(&ids, &config)?;
+    assert_eq!(
+        preview,
+        [("Hit_01.wav".into(), false), ("Hit_02.wav".into(), false)]
+    );
+    for (index, id) in ids.iter().enumerate() {
+        let result = project.export_asset(id, &Project::numbered(&config, index))?;
+        assert!(Path::new(&result.path).ends_with(&preview[index].0));
+    }
+    config.replace = true;
+    assert!(
+        project
+            .preview_exports(&ids, &config)?
+            .iter()
+            .all(|(_, exists)| *exists)
+    );
+    config.name_template = "Hit_01".to_owned();
+    assert!(project.preview_exports(&ids, &config).is_err());
+    config.replace = false;
+    assert_eq!(
+        project.preview_exports(&ids, &config)?,
+        [
+            ("Hit_01 (2).wav".into(), false),
+            ("Hit_01 (3).wav".into(), false),
+        ]
+    );
+    assert_eq!(
+        project.exports()?.len(),
+        2,
+        "preview does not write files or history"
+    );
+    Ok(())
+}

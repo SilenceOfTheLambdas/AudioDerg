@@ -135,14 +135,32 @@ beforeEach(() => {
       );
       return assets.find((a) => a.id === id);
     }
+    if (command === "save_variation" || command === "save_design") {
+      const { name, index } = args as { name: string; index?: number };
+      const asset = { ...DOOR, name, id: `saved-${assets.length}`, variation: index ?? 0 };
+      assets = [asset, ...assets];
+      return asset;
+    }
+    if (command === "preview_exports") {
+      const { ids } = args as { ids: string[] };
+      return ids.map((id) => [`${id}.wav`, false]);
+    }
     if (command === "export_assets") {
-      const { settings } = args as { settings: unknown };
-      const record = { id: "e1", assetId: "a1", assetName: "Door slam", settings };
-      return [{ ...record, path: "/tmp/x/Door slam.wav", error: null, createdAt: "" }];
+      const { ids, settings } = args as { ids: string[]; settings: unknown };
+      return ids.map((id) => {
+        const name = assets.find((a) => a.id === id)?.name;
+        return {
+          id: `e-${id}`,
+          assetId: id,
+          assetName: name,
+          settings,
+          path: `/tmp/x/${name}.wav`,
+          error: null,
+          createdAt: "",
+        };
+      });
     }
-    if (/^(watch_|play$|set_loop)|playback|set_edits|save_variation/.test(command)) {
-      return command === "save_variation" ? { ...DOOR, name: "Laser 1" } : null;
-    }
+    if (/^(watch_|play$|set_loop)|playback/.test(command)) return null;
     return state;
   });
 });
@@ -303,6 +321,66 @@ describe("Sound FX Studio", () => {
     expect(screen.getByRole("complementary", { name: "Inspector" }).textContent).toContain("3 of 8");
   });
 
+  it("exports only 2, 5 and 8, reusing the saved asset and keeping A/B independent", async () => {
+    state = {
+      ...state,
+      projectSession: "A",
+      project: { id: "1", name: "Game", path: "/p/Game.adproj", description: "", createdAt: "" },
+    };
+    const user = await quick();
+    await user.click(screen.getByRole("button", { name: "Generate" }));
+    await user.click(screen.getByRole("button", { name: "Variation 5" }));
+    await user.click(screen.getByRole("button", { name: "Pin A" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.keyboard("k");
+    await user.click(screen.getByLabelText("Select variation 8"));
+    await user.click(screen.getByLabelText("Select variation 2"));
+    expect(sent("play")).toHaveLength(2);
+    expect(useSfx.getState().pinned).toBe(4);
+    await user.keyboard("{Control>}e{/Control}");
+    const dialog = within(await screen.findByRole("dialog", { name: "Export 3 sounds" }));
+    expect(sent("save_variation")).toMatchObject([{ index: 4 }, { index: 1 }, { index: 7 }]);
+    expect(sent("export_assets")).toHaveLength(0);
+    await dialog.findByText("saved-2.wav");
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    expect(sent("export_assets")).toMatchObject([
+      { ids: ["saved-3", "saved-2", "saved-4"], expectedSession: "A" },
+    ]);
+    await user.click(dialog.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Export selected" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(sent("save_variation")).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "Generate" }));
+    expect(screen.getByText("0 selected")).toBeDefined();
+  });
+
+  it("retries a partially saved graph selection without duplicating successful saves", async () => {
+    state = {
+      ...state,
+      projectSession: "A",
+      project: { id: "1", name: "Game", path: "/p/Game.adproj", description: "", createdAt: "" },
+    };
+    const user = await studio();
+    await user.click(screen.getByRole("button", { name: "Variations" }));
+    await user.click(await screen.findByLabelText("Select variation 2"));
+    await user.click(screen.getByLabelText("Select variation 6"));
+    const original = ipc.saveVariation;
+    const save = vi
+      .spyOn(ipc, "saveVariation")
+      .mockImplementationOnce(original)
+      .mockRejectedValueOnce({ code: "io.failed", message: "No space left" });
+    try {
+      await user.click(screen.getByRole("button", { name: "Save & export" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("No space left");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Save & export" }));
+      expect(await screen.findByRole("dialog", { name: "Export 2 sounds" })).toBeDefined();
+      expect(save.mock.calls.map((args) => args[1])).toEqual([1, 5, 5]);
+    } finally {
+      save.mockRestore();
+    }
+  });
+
   it("keeps a typed seed and leaves typing alone", async () => {
     const user = await quick();
     const seed = screen.getByLabelText("Seed");
@@ -371,6 +449,55 @@ describe("library, editor and export", () => {
     await user.keyboard("{ArrowRight}{Shift>}{ArrowRight}{ArrowRight}{/Shift}");
     await user.click(screen.getByRole("button", { name: "Trim to selection" }));
     expect(sent("set_edits")).toMatchObject([{ edits: [{ op: "trim", start: 480, end: 1440 }] }]);
+  });
+
+  it("exports checked library rows instead of the asset in the inspector", async () => {
+    const user = await library();
+    await user.click(screen.getByRole("button", { name: /^Door slam/ }));
+    await user.click(screen.getByLabelText("Select Rain loop for export"));
+    await user.keyboard("{Control>}e{/Control}");
+    const dialog = within(await screen.findByRole("dialog", { name: "Export Rain loop" }));
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    expect(sent("export_assets")).toMatchObject([{ ids: ["a2"] }]);
+  });
+
+  it("retries a failed file without exporting successful siblings again", async () => {
+    const user = await library();
+    await user.click(screen.getByRole("button", { name: "Select shown" }));
+    await user.click(screen.getByRole("button", { name: "Export selected" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Export 2 sounds" }));
+    await dialog.findByText("a2.wav");
+    const original = ipc.exportAssets;
+    const write = vi.spyOn(ipc, "exportAssets").mockImplementationOnce(async (...args) => {
+      const records = await original(...args);
+      return records.map((r) => (r.assetId === "a2" ? { ...r, error: "Failed to write" } : r));
+    });
+    try {
+      await user.click(dialog.getByRole("button", { name: "Export" }));
+      await user.click(await dialog.findByRole("button", { name: "Retry" }));
+      expect(write.mock.calls.map(([ids]) => ids)).toEqual([["a1", "a2"], ["a2"]]);
+      expect(dialog.getByRole("list", { name: "Results" }).textContent).toContain("Door slam.wav");
+      expect(dialog.getByRole("list", { name: "Results" }).textContent).toContain("Rain loop.wav");
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("requests fresh overwrite confirmation after a filename change", async () => {
+    const user = await library();
+    await user.click(screen.getByRole("button", { name: "Select shown" }));
+    await user.click(screen.getByRole("button", { name: "Export selected" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByLabelText(/Replace existing files/));
+    await dialog.findByText("a1.wav");
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    expect(dialog.getByRole("button", { name: "Confirm replace" })).toBeDefined();
+    await user.type(dialog.getByLabelText(/^File name/), "_new");
+    await dialog.findByText("a1.wav");
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    expect(sent("export_assets")).toHaveLength(0);
+    await user.click(dialog.getByRole("button", { name: "Confirm replace" }));
+    expect(sent("export_assets")).toHaveLength(1);
   });
 
   it("exports with a preset", async () => {

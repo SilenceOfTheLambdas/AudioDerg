@@ -2,6 +2,7 @@ import { Download, FolderOpen, Plus, Redo2, Save, Undo2 } from "lucide-react";
 import { Button } from "../design-system/Button.tsx";
 import { Logo } from "../design-system/Logo.tsx";
 import { useEditor } from "../features/editor/store.ts";
+import { useSoundSelection, useSynthSelection } from "../features/export/variations.ts";
 import { useLibrary } from "../features/library/store.ts";
 import { RevokeAgent } from "../features/mcp/Access.tsx";
 import { songFrames } from "../features/music/edit.ts";
@@ -17,7 +18,7 @@ export function Toolbar() {
   const { app, openDialog, save, workspace } = useStore();
   const project = app?.project;
   const { assetId, past, future, undo, redo } = useEditor();
-  useLibrary((s) => s.selectedId);
+  const { markedIds } = useLibrary();
   const editing = workspace === "Audio Editor" && assetId !== null;
   const music = useMusic();
   const composing = workspace === "Music Studio";
@@ -37,7 +38,17 @@ export function Toolbar() {
   const canUndo = studio ? studio.past.length > 0 : editing && (past[assetId]?.length ?? 0) > 0;
   const canRedo = studio ? studio.future.length > 0 : editing && (future[assetId]?.length ?? 0) > 0;
   const mixable = composing && music.song !== null && songFrames(music.song) > 0;
-  const exportable = mixable ? "song" : focusedAsset();
+  const soundSelection = useSoundSelection();
+  const synthSelection = useSynthSelection();
+  const batch =
+    workspace === "Sound FX Studio"
+      ? soundSelection
+      : workspace === "Synth Studio" && family.designing
+        ? synthSelection
+        : null;
+  const exportable = batch
+    ? project && batch.marked.length > 0 && !batch.saving
+    : mixable || (workspace === "Asset Library" && markedIds.length > 0) || focusedAsset();
   return (
     <header className="@container shrink-0 px-4">
       <div className="grid h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
@@ -97,7 +108,13 @@ export function Toolbar() {
             variant="primary"
             className="ml-2 px-4"
             disabled={!exportable}
-            title={exportable ? "Export (Ctrl+E)" : "Nothing selected to export"}
+            title={
+              exportable
+                ? batch
+                  ? "Save selected sounds and open export settings (Ctrl+E)"
+                  : "Export (Ctrl+E)"
+                : "Nothing selected to export"
+            }
             onClick={exportFocused}
           >
             <Download size={14} /> Export

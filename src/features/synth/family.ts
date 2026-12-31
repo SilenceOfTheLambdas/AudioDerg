@@ -3,6 +3,7 @@ import type { Generation } from "../../generated/Generation.ts";
 import { ipc } from "../../lib/ipc.ts";
 import { guard } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
+import { useSynthSelection } from "../export/variations.ts";
 import { requestOf } from "../sfx/store.ts";
 import { breed, type Design, designSound, starters } from "./design.ts";
 
@@ -89,3 +90,13 @@ export async function renderDesign(requested?: Design) {
   const latest = useFamily.getState();
   if (latest.designing && latest.family.current !== family.current) void renderDesign();
 }
+
+useFamily.subscribe(({ family }, previous) => {
+  if (family.children === previous.family.children) return;
+  useSynthSelection.getState().begin(
+    family.children.map((child) => ({
+      base: child.kind,
+      save: (name, session) => ipc.saveDesign(requestOf(designSound(child), 1), name, session),
+    })),
+  );
+});

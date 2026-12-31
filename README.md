@@ -27,6 +27,15 @@ Open **Synth → Sound design** and choose **Riser**, **Sweep** or **Drone**. Ad
 
 **Send to graph editor** opens the selected sound in Sound FX. **Save to library** keeps the rendered audio and editable graph in the open project. Save individual sounds you want to keep before closing the project. The parents and variation list are temporary.
 
+## Export a set of sounds
+
+1. Open a project. Generate variations in **Sound → Quick** or **Graph**, or breed a family in **Synth → Sound design**.
+2. Check the variations you want to keep. Clicking a variation still auditions or opens it. In Sound FX, use **1–9** to audition, **K** to check or uncheck the current variation and **Ctrl+E** to export the checked set.
+3. Choose **Save & export**. This saves the checked sounds and their recipes to the library, reuses sounds already saved from this batch and opens export settings. Cancelling the dialog keeps the library copies.
+4. Pick **Godot SFX** for mono WAV files. Try `impact_{index}` for `impact_01.wav`, `impact_02.wav` and so on. Check the filenames, then choose **Export**. If a file fails, use **Retry** beside that result.
+
+The checkboxes reset for a new batch. To export again later, check the saved sounds in **Library** and choose **Export selected**. The selection count includes checked sounds hidden by filters. **Select shown** replaces the selection with the available sounds in the current view.
+
 ## Connect an agent
 
 On Linux, open a project and go to **Settings → Agent access (MCP)**. Grant inspection or enable editing, then use the temporary stdio configuration with a trusted client. Agents can create and refine sounds using descriptions and measurements of the rendered audio. See the [connection guide and example prompt](docs/mcp.md).

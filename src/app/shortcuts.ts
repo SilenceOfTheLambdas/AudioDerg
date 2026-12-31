@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useEditor } from "../features/editor/store.ts";
 import { useExport } from "../features/export/store.ts";
+import { useSoundSelection, useSynthSelection } from "../features/export/variations.ts";
 import { useLibrary } from "../features/library/store.ts";
 import { songFrames } from "../features/music/edit.ts";
 import { useMusic } from "../features/music/store.ts";
@@ -24,6 +25,12 @@ export function focusedAsset() {
 
 /** Export what is in front: the mixdown in the Music Studio, else a sound. */
 export function exportFocused() {
+  const { workspace } = useStore.getState();
+  if (workspace === "Sound FX Studio") return void useSoundSelection.getState().exportSelected();
+  if (workspace === "Synth Studio" && useFamily.getState().designing)
+    return void useSynthSelection.getState().exportSelected();
+  const { markedIds } = useLibrary.getState();
+  if (workspace === "Asset Library" && markedIds.length) return useExport.getState().open(markedIds);
   const { song, saved } = useMusic.getState();
   if (useStore.getState().workspace === "Music Studio") {
     if (!song || songFrames(song) === 0) return;
@@ -107,6 +114,10 @@ function single(event: KeyboardEvent): boolean {
     useSfx.getState().removePicked();
   } else if (/^[1-9]$/.test(key) && workspace === "Sound FX Studio") {
     void useSfx.getState().select(Number(key) - 1);
+  } else if (key === "k" && workspace === "Sound FX Studio") {
+    const { generation, selected } = useSfx.getState();
+    if (!generation || generation.variations.length < 2) return false;
+    useSoundSelection.getState().toggle(selected);
   } else if (key === "a" && workspace === "Sound FX Studio") {
     void useSfx.getState().swap();
   } else if (key === "s" && workspace === "Music Studio" && useMusic.getState().view === "arrange") {

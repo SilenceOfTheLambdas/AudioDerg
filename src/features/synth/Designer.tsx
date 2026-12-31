@@ -4,7 +4,9 @@ import { Button } from "../../design-system/Button.tsx";
 import { Range } from "../../design-system/Range.tsx";
 import { Waveform } from "../../design-system/Waveform.tsx";
 import { ipc } from "../../lib/ipc.ts";
-import { guard, useStore } from "../../lib/store.ts";
+import { enqueueWrite, projectSession, useStore } from "../../lib/store.ts";
+import { Mark, SelectionActions } from "../export/Selection.tsx";
+import { useSynthSelection } from "../export/variations.ts";
 import { useLibrary } from "../library/store.ts";
 import { Slider } from "../sfx/Slider.tsx";
 import { usePlayhead } from "../sfx/SoundStudio.tsx";
@@ -56,6 +58,7 @@ const description = (d: Design) => `${d.kind} · ${d.frequency} Hz · ${d.length
 
 function Family() {
   const { family, edit, breed } = useFamily();
+  const { marked, saving } = useSynthSelection();
   return (
     <section aria-label="Breed variations" className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
@@ -101,32 +104,42 @@ function Family() {
             onChange={(e) => edit({ seed: seedOf(e.target.value) }, "seed")}
           />
         </label>
-        <Button className="ml-auto" title="Ctrl+Enter" onClick={breed}>
+        <Button className="ml-auto" title="Ctrl+Enter" disabled={saving} onClick={breed}>
           <GitFork size={14} /> Breed variations
         </Button>
       </div>
       {family.children.length ? (
-        <div className="grid grid-cols-2 gap-2 @min-[44rem]:grid-cols-4">
-          {family.children.map((child, i) => (
-            <button
-              key={child.seed}
-              type="button"
-              aria-pressed={family.current === child}
-              onClick={() => edit({ current: child })}
-              className="space-y-1 rounded-xl bg-panel p-3 text-left hover:bg-elevated aria-pressed:bg-accent/15 aria-pressed:text-accent"
-            >
-              <span className="block font-semibold">
-                Variation {i + 1} · {child.kind}
-              </span>
-              <span className="block">
-                {child.frequency} Hz · {child.length} s
-              </span>
-              <span className="block text-text-muted">
-                {child.rise} st · {child.air}% noise
-              </span>
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-2 @min-[44rem]:grid-cols-4">
+            {family.children.map((child, i) => (
+              <div
+                key={child.seed}
+                className={`relative rounded-xl ${marked.includes(i) ? "ring-1 ring-accent" : ""}`}
+              >
+                <div className="absolute top-1.5 right-1">
+                  <Mark useSelection={useSynthSelection} index={i} />
+                </div>
+                <button
+                  type="button"
+                  aria-pressed={family.current === child}
+                  onClick={() => edit({ current: child })}
+                  className="w-full space-y-1 rounded-xl bg-panel p-3 text-left hover:bg-elevated aria-pressed:bg-accent/15 aria-pressed:text-accent"
+                >
+                  <span className="block pr-6 font-semibold">
+                    Variation {i + 1} · {child.kind}
+                  </span>
+                  <span className="block">
+                    {child.frequency} Hz · {child.length} s
+                  </span>
+                  <span className="block text-text-muted">
+                    {child.rise} st · {child.air}% noise
+                  </span>
+                </button>
+              </div>
+            ))}
+          </div>
+          <SelectionActions useSelection={useSynthSelection} />
+        </>
       ) : (
         <p className="text-text-muted">
           Set A and B from any two sounds, then breed four variations. Pick a variation and set it as a parent
@@ -139,13 +152,15 @@ function Family() {
 
 export function Designer({ mode }: { mode: React.ReactNode }) {
   const {
-    family: { current },
+    family: { current, children },
     edit,
     preview,
     play,
     busy,
   } = useFamily();
   const project = useStore((s) => s.app?.project);
+  const selection = useSynthSelection();
+  const child = children.indexOf(current);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const playhead = usePlayhead(preview ? `variation:${preview.id}:0` : "");
@@ -156,9 +171,19 @@ export function Designer({ mode }: { mode: React.ReactNode }) {
   const save = async () => {
     if (!preview) return;
     setSaving(true);
-    await guard(async () => {
-      const asset = await ipc.saveVariation(preview.id, 0, name.trim() || `${current.kind} ${current.seed}`);
+    await enqueueWrite("variations", async (session) => {
+      const asset = await ipc.saveVariation(
+        preview.id,
+        0,
+        name.trim() || `${current.kind} ${current.seed}`,
+        undefined,
+        session,
+      );
       await useLibrary.getState().refresh();
+      if (session !== projectSession()) return;
+      if (child >= 0 && children === useFamily.getState().family.children) {
+        useSynthSelection.setState((s) => ({ saved: { ...s.saved, [child]: asset.id } }));
+      }
       useStore.setState({ notice: `Saved “${asset.name}” to the library` });
     });
     setSaving(false);
@@ -215,7 +240,7 @@ export function Designer({ mode }: { mode: React.ReactNode }) {
           onChange={(e) => setName(e.target.value)}
         />
         <Button
-          disabled={!project || saving || !preview}
+          disabled={!project || saving || selection.saving || !preview}
           title={!project ? "Open a project to save" : undefined}
           onClick={() => void save()}
         >

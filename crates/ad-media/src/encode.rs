@@ -1,6 +1,7 @@
 //! Writers. Every export is written beside its destination, read back and
 //! checked, then moved into place.
 
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::Write;
 use std::num::{NonZeroU8, NonZeroU32};
@@ -182,10 +183,21 @@ fn check(settings: &ExportSettings) -> Result<()> {
 }
 
 /// The first free name: `stem.ext`, `stem (2).ext`, …
-fn free_name(folder: &Path, stem: &str, extension: &str) -> PathBuf {
+pub fn export_path(
+    folder: &Path,
+    stem: &str,
+    settings: &ExportSettings,
+    reserved: &HashSet<PathBuf>,
+) -> PathBuf {
+    let extension = match settings.format {
+        ExportFormat::Wav => "wav",
+        ExportFormat::Flac => "flac",
+        ExportFormat::Ogg => "ogg",
+    };
+    let stem = safe_stem(stem);
     let mut path = folder.join(format!("{stem}.{extension}"));
     let mut number = 2;
-    while path.symlink_metadata().is_ok() {
+    while !settings.replace && (reserved.contains(&path) || path.symlink_metadata().is_ok()) {
         path = folder.join(format!("{stem} ({number}).{extension}"));
         number += 1;
     }
@@ -235,17 +247,12 @@ pub fn export(
     let loop_points = loop_points.map(|(a, b)| (scale(a), scale(b).min(out.frames() as u32)));
 
     fs::create_dir_all(folder)?;
-    let extension = match settings.format {
-        ExportFormat::Wav => "wav",
-        ExportFormat::Flac => "flac",
-        ExportFormat::Ogg => "ogg",
-    };
+    let target = export_path(folder, stem, settings, &HashSet::new());
     let stem = safe_stem(stem);
-    let target = if settings.replace {
-        folder.join(format!("{stem}.{extension}"))
-    } else {
-        free_name(folder, &stem, extension)
-    };
+    let extension = target
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or_default();
     let temporary = folder.join(format!(".{stem}.part.{extension}"));
     let result = (|| {
         match settings.format {

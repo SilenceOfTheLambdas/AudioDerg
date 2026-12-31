@@ -78,6 +78,8 @@ Two views. **Graph** builds a sound; **Quick** turns a preset's dials and makes 
 - Drag from a module's outlet to another module, or to one of its ports. The same can be done with "Connect to…" in the inspector, which also sets depths.
 - The graph is rendered again after each change. If the sound is looping it carries on with the change in it; otherwise "Auto-play" plays it again.
 - Choosing a variation puts its graph on the canvas, so changing it starts from there. Undo goes back.
+- Checkboxes beside variations in Quick, Graph and Synth Sound design mark the export set. The count, Select all or Clear, and Save & export sit beside the results. A checked sound can be auditioned or compared without changing the set. Once all checked sounds are saved, the action reads Export selected.
+- The library uses separate checkboxes for export and keeps the inspector on the focused row. Missing files cannot be checked. The batch dialog previews filenames and flags replacements. The `{index}` token counts from 01 in export order. Conflicting names receive suffixes unless replacement is enabled, in which case duplicate destinations block the export.
 - Wheel zooms, Shift+wheel or dragging the background pans, arrows move the selected module, Delete removes it.
 
 ## Synth
@@ -151,6 +153,7 @@ Inspector: edit list (reorder not supported; toggle/remove), file info
 | Split at playhead · duplicate | S · Ctrl+D               |
 | Zoom                          | Ctrl+wheel, `+`/`-`      |
 | Audition variation            | 1–9                      |
+| Toggle current Sound FX variation for export | K |
 | Workspaces                    | Ctrl+1…8                 |
 
 - Single-key shortcuts are ignored while a text field has focus; Space on a focused button activates that button.

@@ -747,3 +747,60 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
   }
   await app.quit();
 });
+
+test("keep three of eight variations and export only those sounds", { timeout: 120_000 }, async () => {
+  const app = await launch();
+  const { browser } = app;
+  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  await label(browser, "New project").click();
+  await (await field(browser, "Name")).setValue("Variations");
+  await (await field(browser, "Create in")).setValue(projects);
+  await button(browser, "Create project").click();
+  // The last project may still be on screen, so wait for the new one by name.
+  await browser.$('//header//span[normalize-space(.)="Variations"]').waitForExist();
+  const project = join(projects, "Variations.adproj");
+  const out = join(project, "exports");
+  const sources = () => readdirSync(join(project, "sources")).length;
+  await workspace("Sound FX Studio");
+  await button(browser, "Quick").waitForExist();
+  await button(browser, "Quick").click();
+  await button(browser, "Generate").waitForEnabled();
+  await button(browser, "Generate").click();
+  await label(browser, "Variation 8").waitForExist();
+  // Keep an unrelated sound and one that will also be checked.
+  await button(browser, "Save").click();
+  await button(browser, "Saved").waitForExist();
+  await label(browser, "Variation 5").click();
+  await button(browser, "Save").click();
+  await button(browser, "Saved").waitForExist();
+  for (const i of [8, 2, 5]) await label(browser, `Select variation ${i}`).click();
+  await button(browser, "Save & export").click();
+  await browser.$('//dialog//h2[normalize-space(.)="Export 3 sounds"]').waitForExist();
+  assert.equal(sources(), 4);
+  await button(browser, "Godot SFX").click();
+  const name = await browser.$('//dialog//label[starts-with(., "File name")]/following-sibling::input');
+  await name.setValue("impact_{index}_{variation}");
+  await browser.$('//dialog//li[contains(., "impact_03_8.wav")]').waitForExist();
+  await browser.saveScreenshot(join(shots, "variation-export.png"));
+  await browser.$('//dialog//button[@type="submit"]').click();
+  await browser.$('ul[aria-label="Results"]').waitForExist();
+  assert.deepEqual(readdirSync(out).sort(), ["impact_01_2.wav", "impact_02_5.wav", "impact_03_8.wav"]);
+  await button(browser, "Close").click();
+  await button(browser, "Export selected").click();
+  await button(browser, "Cancel").click();
+  assert.equal(sources(), 4);
+  if (process.env.GODOT) console.log(checkInGodot(process.env.GODOT, out).join("\n"));
+
+  await workspace("Synth Studio");
+  await button(browser, "Sound design").click();
+  await button(browser, "Breed variations").click();
+  await label(browser, "Select variation 2").click();
+  await label(browser, "Select variation 4").click();
+  await button(browser, "Save & export").click();
+  await browser.$('//dialog//h2[normalize-space(.)="Export 2 sounds"]').waitForExist({ timeout: 30000 });
+  assert.equal(sources(), 6);
+  await button(browser, "Cancel").click();
+  await button(browser, "Play sound").waitForEnabled();
+  await assertNoAlerts(browser);
+  await app.quit();
+});

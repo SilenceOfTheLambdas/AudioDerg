@@ -41,7 +41,8 @@ export const useExport = create<Exporting>((set, get) => ({
   ids: null,
   settings: DEFAULTS,
   history: [],
-  open: (ids, settings) => set({ ids, settings: settings ?? get().settings }),
+  open: (ids, settings) =>
+    set({ ids: [...new Set(ids)], settings: { ...(settings ?? get().settings), replace: false } }),
   close: () => set({ ids: null }),
   change: (changes) => set({ settings: { ...get().settings, ...changes } }),
   loadHistory: async () => {

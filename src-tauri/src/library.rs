@@ -152,14 +152,38 @@ pub fn delete_collection(session: State<'_, Session>, id: String) -> Result<()> 
 }
 
 #[tauri::command(async)]
+pub fn preview_exports(
+    session: State<'_, Session>,
+    expected_session: String,
+    ids: Vec<String>,
+    settings: ExportSettings,
+) -> Result<Vec<(String, bool)>> {
+    session.with_session(&expected_session, |p| p.preview_exports(&ids, &settings))
+}
+
+#[tauri::command(async)]
 pub fn export_assets(
     session: State<'_, Session>,
     expected_session: String,
     ids: Vec<String>,
     settings: ExportSettings,
 ) -> Result<Vec<ExportRecord>> {
+    if settings.replace && ids.len() > 1 {
+        return session.with_session(&expected_session, |p| {
+            p.preview_exports(&ids, &settings)?;
+            ids.iter()
+                .enumerate()
+                .map(|(i, id)| p.export_asset(id, &ad_project::Project::numbered(&settings, i)))
+                .collect()
+        });
+    }
     ids.iter()
-        .map(|id| session.with_session(&expected_session, |p| p.export_asset(id, &settings)))
+        .enumerate()
+        .map(|(i, id)| {
+            session.with_session(&expected_session, |p| {
+                p.export_asset(id, &ad_project::Project::numbered(&settings, i))
+            })
+        })
         .collect()
 }
 

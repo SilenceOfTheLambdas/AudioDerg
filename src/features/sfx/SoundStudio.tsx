@@ -6,6 +6,8 @@ import { Waveform } from "../../design-system/Waveform.tsx";
 import { RATE } from "../../lib/format.ts";
 import { useStore } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
+import { Mark, SelectionActions } from "../export/Selection.tsx";
+import { useSoundSelection } from "../export/variations.ts";
 import { CurvePanel } from "./CurvePanel.tsx";
 import { GraphEditor } from "./GraphEditor.tsx";
 import { Knob } from "./Slider.tsx";
@@ -22,17 +24,18 @@ const CATEGORIES: Record<string, string> = {
 
 /** Save the variation in front, and compare it with another. */
 function Keep() {
-  const { generation, selected, pinned, saved, pin, swap, save } = useSfx();
+  const { generation, selected, pinned, pin, swap } = useSfx();
+  const { saved, saving, save } = useSoundSelection();
   const project = useStore((s) => s.app?.project);
   return (
     <>
       <Button
         variant="primary"
-        disabled={!project || !generation || saved.includes(selected)}
+        disabled={!project || !generation || saving || Boolean(saved[selected])}
         title={project ? "Keep this sound in the library" : "Open a project to save sounds"}
         onClick={() => void save(selected)}
       >
-        <Save size={14} /> {saved.includes(selected) ? "Saved" : "Save"}
+        <Save size={14} /> {saved[selected] ? "Saved" : "Save"}
       </Button>
       {generation && generation.variations.length > 1 && (
         <>
@@ -53,7 +56,8 @@ function Keep() {
 }
 
 function Results() {
-  const { generation, selected, pinned, saved, select } = useSfx();
+  const { generation, selected, pinned, select } = useSfx();
+  const { saved, marked } = useSoundSelection();
   const project = useStore((s) => s.app?.project);
   const playhead = usePlayhead(generation ? `variation:${generation.id}:${selected}` : "");
   if (!generation) return null;
@@ -68,6 +72,7 @@ function Results() {
       />
       <div className="flex flex-wrap items-center gap-2">
         <Keep />
+        <SelectionActions useSelection={useSoundSelection} />
         {pinned !== null && <span className="text-text-muted">A is variation {pinned + 1}</span>}
         {!project && (
           <span className="text-text-muted">These sounds are temporary until saved to a project.</span>
@@ -75,20 +80,28 @@ function Results() {
       </div>
       <ol className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
         {generation.variations.map((variation, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the position is the variation
-          <li key={index}>
+          <li
+            // biome-ignore lint/suspicious/noArrayIndexKey: the position is the variation
+            key={index}
+            className={`relative rounded-xl ${marked.includes(index) ? "bg-accent/10 ring-1 ring-accent/60" : "bg-panel"}`}
+          >
+            {generation.variations.length > 1 && (
+              <div className="absolute top-0.5 left-0.5">
+                <Mark useSelection={useSoundSelection} index={index} />
+              </div>
+            )}
             <button
               type="button"
               aria-label={`Variation ${index + 1}`}
               aria-pressed={index === selected}
               onClick={() => void select(index)}
-              className="w-full rounded-xl bg-panel px-3 py-2 hover:bg-elevated aria-pressed:bg-elevated aria-pressed:outline-2 aria-pressed:outline-accent"
+              className="w-full rounded-xl px-3 py-2 hover:bg-text/5 aria-pressed:outline-2 aria-pressed:outline-accent"
             >
-              <span className="flex items-baseline justify-between gap-2">
+              <span className="flex items-baseline justify-between gap-2 pl-6">
                 <span className="font-semibold">
                   {index + 1}
                   {pinned === index && " (A)"}
-                  {saved.includes(index) && " ✓"}
+                  {saved[index] && " ✓"}
                 </span>
                 <span className="text-text-muted">{variation.durationSecs.toFixed(2)} s</span>
               </span>
@@ -250,7 +263,8 @@ const NUMBERS =
   "h-7 w-6 rounded-full text-text-muted hover:text-text aria-pressed:bg-text aria-pressed:text-bg";
 
 function GraphStudio() {
-  const { presets, sound, generation, selected, pinned, saved, autoPlay } = useSfx();
+  const { presets, sound, generation, selected, pinned, autoPlay } = useSfx();
+  const { saved, marked } = useSoundSelection();
   const { startFrom, generate, select, setAutoPlay } = useSfx();
   if (!sound) return <p className="p-6 text-text-muted">Loading the sound…</p>;
   const variations = generation?.variations ?? [];
@@ -289,29 +303,37 @@ function GraphStudio() {
           Auto-play
         </Button>
         <div className="flex-1" />
-        {variations.length > 1 && (
-          <fieldset aria-label="Variations" className="flex rounded-full bg-panel p-0.5">
-            {variations.map((variation, index) => (
-              <button
-                // biome-ignore lint/suspicious/noArrayIndexKey: the position is the variation
-                key={index}
-                type="button"
-                aria-label={`Variation ${index + 1}`}
-                aria-pressed={index === selected}
-                title={`${variation.durationSecs.toFixed(2)} s${index === 0 ? ", the original" : ""}${saved.includes(index) ? ", saved" : ""}`}
-                onClick={() => void select(index)}
-                className={NUMBERS}
-              >
-                {pinned === index ? "A" : index + 1}
-              </button>
-            ))}
-          </fieldset>
-        )}
         <Button title="Make relatives of this sound (Ctrl+Enter)" onClick={() => void generate()}>
           <Shuffle size={14} /> Variations
         </Button>
         <Keep />
       </div>
+      {variations.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <fieldset aria-label="Variations" className="flex flex-wrap gap-1">
+            {variations.map((variation, index) => (
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: the position is the variation
+                key={index}
+                className={`flex items-center rounded-lg pr-1 ${marked.includes(index) ? "bg-accent/15" : "bg-panel"}`}
+              >
+                <Mark useSelection={useSoundSelection} index={index} />
+                <button
+                  type="button"
+                  aria-label={`Variation ${index + 1}`}
+                  aria-pressed={index === selected}
+                  title={`${variation.durationSecs.toFixed(2)} s${index === 0 ? ", the original" : ""}${saved[index] ? ", saved" : ""}`}
+                  onClick={() => void select(index)}
+                  className={NUMBERS}
+                >
+                  {pinned === index ? "A" : index + 1}
+                </button>
+              </div>
+            ))}
+          </fieldset>
+          <SelectionActions useSelection={useSoundSelection} />
+        </div>
+      )}
       <GraphEditor />
       <CurvePanel />
     </div>

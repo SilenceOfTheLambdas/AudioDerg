@@ -14,7 +14,7 @@ pub use analysis::describe;
 pub use compose::{Line, add_loop, compose};
 pub use decode::{MAX_BYTES, MAX_SECONDS, decode};
 pub use edit::apply;
-pub use encode::{export, write_wav};
+pub use encode::{export, export_path, write_wav};
 pub use peaks::Pyramid;
 pub use resample::{convert_channels, resample};
 pub use scene::{
