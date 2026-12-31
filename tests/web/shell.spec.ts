@@ -474,10 +474,12 @@ for (const [width, height] of [
       await expect(third).toHaveAttribute("aria-pressed", "true");
       expect(await overflow()).toBe(0);
       // The beat map writes drum steps only once it is moved, as one undo.
-      await page.getByRole("button", { name: "Beat map" }).click();
+      await page.getByRole("button", { name: "Beat map", exact: true }).click();
       const pad = page.getByRole("application", { name: "Beat pad" });
       const written = page.locator('[aria-label^="Closed hat step"][aria-pressed="true"]');
       await expect(written).toHaveCount(0);
+      // The map sits beside the drums, which stay on screen.
+      await expect(page.getByRole("button", { name: "Snare step 3", exact: true })).toBeInViewport();
       const square = await pad.boundingBox();
       if (!square) throw new Error("no pad");
       await page.mouse.move(square.x + 30, square.y + square.height - 30);
@@ -488,17 +490,23 @@ for (const [width, height] of [
       expect(await overflow()).toBe(0);
       await page.screenshot({ path: `test-results/shots/${width}-beatmap.png` });
       await expect(third).toHaveAttribute("aria-pressed", "true");
+      // A style uses more drums than the three.
+      await page.getByLabel("Beat style").selectOption("Battle");
+      await expect(page.getByRole("button", { name: "Remove High tom" })).toBeVisible();
       await page.getByRole("button", { name: "Undo beat" }).click();
       await expect(written).toHaveCount(0);
-      await page.getByRole("button", { name: "Beat map" }).click();
+      await page.getByRole("button", { name: "Beat map", exact: true }).click();
       // The hat row the map added went with it.
       await expect(page.getByRole("button", { name: "Remove Closed hat" })).toHaveCount(0);
       await page.getByRole("button", { name: "Remove Snare" }).click();
       await expect(third).toHaveCount(0);
       await page.keyboard.press("Control+z");
       await expect(third).toBeVisible();
+      await page.getByRole("button", { name: "Beat map", exact: true }).click();
+      await page.getByRole("button", { name: "Close beat map" }).click();
+      await expect(pad).toHaveCount(0);
       // The beat map belongs to the drums and goes away with them.
-      await page.getByRole("button", { name: "Beat map" }).click();
+      await page.getByRole("button", { name: "Beat map", exact: true }).click();
       await half.getByRole("button", { name: "Melody" }).click();
       await expect(pad).toHaveCount(0);
       const grid = page.getByRole("application", { name: "Bass notes" });

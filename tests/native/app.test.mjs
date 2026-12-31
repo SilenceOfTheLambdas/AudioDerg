@@ -477,6 +477,14 @@ test("compose, build patterns, arrange, mix down and reopen", { timeout: 180_000
     await browser.saveScreenshot(join(shots, "looping.png"));
     await button(browser, "Stop").click();
     await button(browser, "Loop pattern").waitForExist();
+    // Choosing a beat writes the drums and plays them.
+    await button(browser, "Beat map").click();
+    await select("Beat style", "Battle");
+    await label(browser, "Remove High tom").waitForExist();
+    await button(browser, "Stop").waitForExist();
+    await browser.saveScreenshot(join(shots, "beat-map.png"));
+    await button(browser, "Stop").click();
+    await label(browser, "Close beat map").click();
   }
   await browser.saveScreenshot(join(shots, "pattern.png"));
 

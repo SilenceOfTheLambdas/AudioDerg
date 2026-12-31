@@ -41,7 +41,7 @@ Added on 2026-12-30 (decision D7). Synth parts matter most; the drum machine sha
 - **Note editor** (added 2026-12-31, D9): pitch upwards with a piano keyboard down the side, time across. Click to place a note, drag to move it, drag its end to lengthen it, click it to remove it; the keyboard does the same. Only notes of the song's key are offered unless that is turned off. One click can place a chord, a four-note chord or an octave built from the key. A bar can be copied, pasted and repeated through the pattern. **Suggest a melody** writes a starting tune by fixed, seeded rules (not AI) that suit a bass, chord or lead instrument, to be changed by hand.
 - **Drum tracks:** synthesised kick, snare, hats, toms, clap and cymbals. Each hit is a step with its own volume.
 - Any step can also have a chance of sounding (decided by the pattern's seed, so every repeat and export agrees) and be split into 2 to 4 hits.
-- **Beat map:** a pad that blends original drum grooves and writes kick, snare and closed hat steps, with a density for each and seeded variation.
+- **Beat map:** a pad beside the drum grid that blends original drum grooves (steady to off-beat, gentle to energetic), with named starting styles, an amount for each drum and seeded variation between bars. It writes kick, snare and closed hat, and open hat, claps, toms and cymbal when asked. It can play the pattern while it is changed.
 - Any library sound can be assigned to a drum pad.
 - Patterns A to D. A pattern is placed on the arrangement as a clip and can be exported as a seamless loop.
 - Changing tempo re-times patterns; nothing is stretched.

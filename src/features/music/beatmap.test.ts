@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Pattern } from "../../generated/Pattern.ts";
-import { BEAT_DEFAULTS, beatNotes, restoreBeat, writeBeat } from "./beatmap.ts";
+import {
+  BEAT_DEFAULTS,
+  BEAT_STYLES,
+  beatNotes,
+  restoreBeat,
+  styleOf,
+  withStyle,
+  writeBeat,
+} from "./beatmap.ts";
 
 const steps = (changes = {}, lane: "kick" | "snare" | "hat" = "hat", bars = 1, perBar = 16) =>
   beatNotes({ ...BEAT_DEFAULTS, ...changes }, lane, bars, perBar).map((n) => n.step);
@@ -42,7 +50,7 @@ describe("beat map", () => {
     expect(Math.max(...steps({ hat: 1 }, "hat", 2, 12))).toBeLessThan(24);
   });
 
-  it("writes only the three drums, adding any that are missing", () => {
+  it("writes only the three main drums until others are asked for", () => {
     const bass = { name: "Bass", instrument: { type: "synth" as const, patch: {} as never }, notes: [] };
     const pattern: Pattern = { id: "p", name: "A", bars: 1, swing: 0, parts: [bass] };
     const written = writeBeat(pattern, BEAT_DEFAULTS, 4);
@@ -67,5 +75,26 @@ describe("beat map", () => {
     expect(written.parts.map((p) => p.name)).toEqual(["Kick", "Snare", "Closed hat"]);
     // The hat row the map added goes again; the kick is as it was.
     expect(restoreBeat(written, pattern.parts)).toEqual(pattern);
+  });
+
+  it("adds the other drums from a style, and silences them in one without", () => {
+    const empty: Pattern = { id: "p", name: "A", bars: 4, swing: 0, parts: [] };
+    const battle = withStyle(BEAT_DEFAULTS, "Battle");
+    const loud = writeBeat(empty, battle, 4);
+    expect(loud.parts.map((p) => p.name)).toEqual([
+      "Kick",
+      "Snare",
+      "Closed hat",
+      "Low tom",
+      "High tom",
+      "Cymbal",
+    ]);
+    // The crash opens the phrase and the toms close it.
+    const part = (name: string) => loud.parts.find((p) => p.name === name)?.notes.map((n) => n.step) ?? [];
+    expect(part("Cymbal").every((step) => step < 16)).toBe(true);
+    expect(part("Low tom").every((step) => step >= 48)).toBe(true);
+    const gentle = writeBeat(loud, withStyle(battle, "Gentle"), 4);
+    expect(gentle.parts.find((p) => p.name === "Cymbal")?.notes).toEqual([]);
+    for (const { name } of BEAT_STYLES) expect(styleOf(withStyle(BEAT_DEFAULTS, name))).toBe(name);
   });
 });

@@ -461,25 +461,29 @@ export function PatternEditor({ song }: { song: Song }) {
           No patterns yet. Make one, or use Generate loop to have four written for you.
         </p>
       ) : !melody ? (
-        <div className="min-h-0 flex-1 space-y-4 overflow-auto px-4 pt-1 pb-4">
-          {mapping && <BeatMap key={`map:${pattern.id}`} song={song} pattern={pattern} />}
-          {pattern.parts.every((p) => p.notes.length === 0) && (
-            <p className="text-text-muted">
-              Each row is a drum and time runs from left to right. Click a square to place a hit, and press
-              Loop pattern to hear them all go round.
-            </p>
+        <div className="flex min-h-0 flex-1 gap-3 px-4 pb-3">
+          <div className="min-w-0 flex-1 space-y-4 overflow-auto pt-1">
+            {pattern.parts.every((p) => p.notes.length === 0) && (
+              <p className="text-text-muted">
+                Each row is a drum and time runs from left to right. Click a square to place a hit, and press
+                Loop pattern to hear them all go round.
+              </p>
+            )}
+            <StepRows
+              key={pattern.id}
+              song={song}
+              pattern={pattern}
+              playing={playing}
+              velocity={velocity}
+              mode={mode}
+              rows={pattern.parts
+                .map((p, i): [Part, number] => [p, i])
+                .filter(([p]) => p.instrument.type !== "synth")}
+            />
+          </div>
+          {mapping && (
+            <BeatMap key={pattern.id} song={song} pattern={pattern} onClose={() => setMapping(false)} />
           )}
-          <StepRows
-            key={pattern.id}
-            song={song}
-            pattern={pattern}
-            playing={playing}
-            velocity={velocity}
-            mode={mode}
-            rows={pattern.parts
-              .map((p, i): [Part, number] => [p, i])
-              .filter(([p]) => p.instrument.type !== "synth")}
-          />
         </div>
       ) : !synth ? (
         <div className="m-auto max-w-md space-y-3 p-6 text-center">
