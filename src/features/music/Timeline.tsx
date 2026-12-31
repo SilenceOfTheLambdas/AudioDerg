@@ -482,7 +482,7 @@ const Clip = memo(function Clip({
         >
           <Waveform
             target={{ kind: "asset", id: asset.id }}
-            revision={JSON.stringify(asset.edits)}
+            revision={`${asset.revision}:${JSON.stringify(asset.edits)}`}
             view={
               whole
                 ? { start: 0, end: asset.frames }

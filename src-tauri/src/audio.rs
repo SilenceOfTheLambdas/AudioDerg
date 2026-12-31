@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use ad_core::{
     AppError, Asset, AudioDevice, EditOp, ErrorCode, GenerateRequest, Generation, Peaks,
-    PlayTarget, PresetInfo, Result, Scene, Song, SongInfo, TransportState, VariationInfo,
+    PlayTarget, PresetInfo, Result, Scene, Song, SongInfo, SoundUpdate, TransportState,
+    VariationInfo,
 };
 use ad_dsp::{Graph, GraphRecipe, Macros, Preset, Recipe, Rendered, Sampled, Scope};
 use ad_engine::{Clip, Engine, Range};
@@ -52,7 +53,9 @@ struct Variation {
 }
 
 /// Asset id, the edits it was rendered with, and the result.
-type Cached = (String, Vec<EditOp>, Arc<Prepared>);
+/// What an asset's audio was made from: its saved version and its edits.
+type Source = (u32, Vec<EditOp>);
+type Cached = (String, Source, Arc<Prepared>);
 
 pub struct Audio {
     pub engine: Engine,
@@ -74,7 +77,7 @@ pub struct Audio {
 #[derive(Default)]
 struct Music {
     /// Library sounds used by the song, with the edits they were rendered with.
-    sounds: HashMap<String, (Vec<EditOp>, Arc<Buffer>)>,
+    sounds: HashMap<String, (Source, Arc<Buffer>)>,
     /// The last mix: what it was made from, and the result.
     mix: Option<(String, Arc<Prepared>)>,
 }
@@ -136,7 +139,8 @@ impl Audio {
     }
 
     fn asset(&self, session: &Session, id: &str) -> Result<Arc<Prepared>> {
-        let edits = session.with_project(|p| p.asset(id))?.edits;
+        let asset = session.with_project(|p| p.asset(id))?;
+        let edits = (asset.revision, asset.edits);
         let mut cache = lock(&self.cache);
         if let Some(at) = cache.iter().position(|(i, e, _)| i == id && *e == edits)
             && let Some(entry) = cache.remove(at)
@@ -187,7 +191,8 @@ impl Audio {
         let mut sounds = SongSounds::new();
         let mut versions = Vec::new();
         for id in ids {
-            let edits = session.with_project(|p| p.asset(id))?.edits;
+            let asset = session.with_project(|p| p.asset(id))?;
+            let edits = (asset.revision, asset.edits);
             let buffer = match music.sounds.get(id) {
                 Some((made_with, buffer)) if *made_with == edits => buffer.clone(),
                 _ => {
@@ -552,6 +557,53 @@ pub fn save_variation(
     )
 }
 
+/// Render the sound on the canvas and save it: over the library sound `id`,
+/// everywhere that is used, or else as a new one called `name`.
+#[tauri::command(async)]
+pub fn save_sound(
+    audio: State<'_, Audio>,
+    session: State<'_, Session>,
+    request: GenerateRequest,
+    id: Option<String>,
+    name: String,
+    expected_session: String,
+) -> Result<SoundUpdate> {
+    let graph = request
+        .graph
+        .as_ref()
+        .ok_or_else(|| invalid("There is no sound to save."))?;
+    if request.variations != 1 {
+        return Err(invalid("Save one sound at a time."));
+    }
+    let (_, variation) = from_graph(&audio, &session, &request, graph)?
+        .pop()
+        .ok_or_else(gone)?;
+    let Some(id) = id else {
+        let asset = store_variation(&session, &variation, &name, None, Some(&expected_session))?;
+        return Ok(SoundUpdate {
+            asset,
+            cut: 0,
+            trim_cleared: false,
+        });
+    };
+    let buffer = buffer_of(&variation);
+    session.with_session(&expected_session, |p| {
+        p.update_generated(
+            &id,
+            &Generated {
+                audio: &buffer,
+                request: &variation.request,
+                variation: variation.index,
+                recipe: variation.recipe.clone(),
+                engine_version: variation.engine_version,
+                // The sound keeps its own name and category.
+                name: "",
+                category: "",
+            },
+        )
+    })
+}
+
 /// Render a bred child without displacing the live Synth preview or Sound FX batch.
 #[tauri::command(async)]
 pub fn save_design(
@@ -574,6 +626,14 @@ pub fn save_design(
     store_variation(&session, &variation, &name, None, Some(&expected_session))
 }
 
+fn buffer_of(variation: &Variation) -> Buffer {
+    Buffer {
+        channels: variation.prepared.clip.channels,
+        rate: ad_dsp::SAMPLE_RATE,
+        samples: variation.prepared.clip.samples.clone(),
+    }
+}
+
 fn store_variation(
     session: &Session,
     variation: &Variation,
@@ -587,11 +647,7 @@ fn store_variation(
     } else {
         category_name(&preset(&request.preset_id)?)
     };
-    let buffer = Buffer {
-        channels: variation.prepared.clip.channels,
-        rate: ad_dsp::SAMPLE_RATE,
-        samples: variation.prepared.clip.samples.clone(),
-    };
+    let buffer = buffer_of(variation);
     session.with_project(|p| {
         if expected_session.is_some_and(|expected| expected != p.session_id())
             || (expected_project.is_some() && expected_project != Some(p.info()?.id.as_str()))

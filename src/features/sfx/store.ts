@@ -8,6 +8,7 @@ import { ipc } from "../../lib/ipc.ts";
 import { guard, useStore } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
 import { useSoundSelection } from "../export/variations.ts";
+import { useLibrary } from "../library/store.ts";
 import { removeNode, unjoin } from "./graph.ts";
 
 export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] as number;
@@ -25,7 +26,18 @@ export type Form = GenerateRequest & { seedLocked: boolean };
 /** What the graph editor edits. */
 export type Sound = Pick<GenerateRequest, "presetId" | "durationSecs" | "pitch" | "randomness" | "seed"> & {
   graph: Graph;
+  /** Which opening of a sound this is, so that undo knows what Save saves over. */
+  doc?: number;
 };
+
+/** A sound as kept with the project, with the library sound it belongs to. */
+export type Draft = Sound & { asset?: string | null; saved?: string | null };
+
+let docs = 0;
+
+/** Everything about a sound that changes how it is saved. */
+export const keyOf = ({ graph, durationSecs, pitch, randomness, seed }: Sound) =>
+  JSON.stringify([graph, durationSecs, pitch, randomness, seed]);
 
 /** What is selected in the graph. */
 export type Picked = { node: number } | { wire: string } | null;
@@ -65,6 +77,17 @@ type Sfx = {
   fit: number;
   /** Play the sound again after each change. */
   autoPlay: boolean;
+  /** The library sound each `doc` is saved as. */
+  links: Record<number, string>;
+  /** Each library sound as it was last opened or saved here. */
+  saved: Record<string, string>;
+  saving: boolean;
+
+  /** Open a library sound on the canvas, so that Save updates it. */
+  openAsset: (asset: Asset) => Promise<void>;
+  /** Save over the sound that was opened, or as a new one. */
+  save: (asNew: boolean, name: string) => Promise<void>;
+  restoreVersion: (id: string, revision: number) => Promise<void>;
 
   connect: () => Promise<void>;
   /** The studio is on screen. */
@@ -82,7 +105,7 @@ type Sfx = {
   /** Load a complete graph without auto-playing it. */
   openSound: (sound: Sound) => Promise<void>;
   /** Put a design kept with the project back on the canvas, with no history. */
-  restore: (sound: Sound) => Promise<void>;
+  restore: (draft: Draft) => Promise<void>;
   /** Start the graph from a preset, or from a plain tone with an empty id. */
   startFrom: (presetId: string) => Promise<void>;
   /** Turn the variation in front, or the preset as set, into a graph. */
@@ -119,7 +142,7 @@ let swappedAt = 0;
 /** What the quick view last showed, made again when it returns. */
 let lastQuick: { request: GenerateRequest; selected: number } | null = null;
 
-export const requestOf = (sound: Sound, variations: number): GenerateRequest => ({
+export const requestOf = ({ doc: _, ...sound }: Sound, variations: number): GenerateRequest => ({
   ...sound,
   intensity: 0,
   texture: 0,
@@ -203,8 +226,11 @@ export const useSfx = create<Sfx>((set, get) => {
   }
 
   /** A graph from elsewhere takes the canvas. */
-  function load(sound: Sound, audible: boolean) {
-    push(sound);
+  function load(sound: Sound, audible: boolean, asset?: string) {
+    const doc = ++docs;
+    if (asset) set({ links: { ...get().links, [doc]: asset } });
+    push({ ...sound, doc });
+    if (asset) set({ saved: { ...get().saved, [asset]: keyOf(sound) } });
     // What the quick view made does not belong to this graph.
     const generation = get().mode === "graph" ? get().generation : null;
     set({ designing: false, mode: "graph", generation, picked: null, fit: get().fit + 1 });
@@ -238,6 +264,63 @@ export const useSfx = create<Sfx>((set, get) => {
     picked: null,
     fit: 0,
     autoPlay: true,
+    links: {},
+    saved: {},
+    saving: false,
+
+    openAsset: async (asset) => {
+      const { request } = asset;
+      if (!request) return;
+      set({ designing: false });
+      useStore.getState().show("Sounds");
+      await guard(async () => {
+        const graph = await ipc.soundGraph(request, asset.variation ?? 0);
+        const { presetId, durationSecs, randomness, seed } = request;
+        // Layers become a graph with the pitch already in it.
+        const pitch = request.graph ? request.pitch : 0;
+        const { mode, generation, selected } = get();
+        if (mode === "quick" && generation) lastQuick = { request: generation.request, selected };
+        clearTimeout(hearing);
+        set({ generation: null });
+        await load({ presetId, durationSecs, pitch, randomness, seed, graph }, false, asset.id);
+      });
+    },
+    save: async (asNew, name) => {
+      const { sound, saving } = get();
+      if (!sound || saving) return;
+      const over = asNew ? null : (linkedAsset(get())?.id ?? null);
+      // "Save as new" beside an unchanged name would make two alike.
+      const taken = useLibrary.getState().library.assets.some((a) => a.name === name.trim());
+      const called = name.trim() && !(asNew && taken) ? name.trim() : suggestedName(get());
+      set({ saving: true });
+      const update = await useLibrary
+        .getState()
+        .replaceSound((session) => ipc.saveSound(requestOf(sound, 1), over, called, session));
+      set({ saving: false });
+      if (!update) return;
+      const { asset, cut, trimCleared } = update;
+      const doc = sound.doc ?? 0;
+      set({
+        links: { ...get().links, [doc]: asset.id },
+        saved: { ...get().saved, [asset.id]: keyOf(sound) },
+      });
+      const notes = [
+        over ? `Updated “${asset.name}” wherever it is used.` : `Saved “${asset.name}” to the library.`,
+        trimCleared && "Its trim no longer fitted and was removed.",
+        cut > 0 && `${cut === 1 ? "A clip" : `${cut} clips`} stopped short of the next one.`,
+      ];
+      useStore.setState({ notice: notes.filter(Boolean).join(" "), error: null });
+    },
+    restoreVersion: async (id, revision) => {
+      const update = await useLibrary
+        .getState()
+        .replaceSound((session) => ipc.restoreVersion(id, revision, session));
+      if (!update) return;
+      // The canvas no longer matches what the library has.
+      const { [id]: _, ...saved } = get().saved;
+      set({ saved });
+      useStore.setState({ notice: `Brought back an earlier “${update.asset.name}”.` });
+    },
 
     connect: async () => {
       await guard(async () => {
@@ -328,30 +411,34 @@ export const useSfx = create<Sfx>((set, get) => {
     },
     varyAgain: async (asset) => {
       const { request } = asset;
-      if (!request) return;
+      if (!request || request.graph || request.layers) return;
       set({ designing: false });
       useStore.getState().show("Sounds");
-      if (!request.graph && !request.layers) {
-        await get().setMode("quick");
-        set({ form: { ...request, seedLocked: true } });
-        return;
-      }
-      await guard(async () => {
-        const graph = await ipc.soundGraph(request, asset.variation ?? 0);
-        const { presetId, durationSecs, randomness, seed } = request;
-        // Layers become a graph with the pitch already in it.
-        const pitch = request.graph ? request.pitch : 0;
-        load({ presetId, durationSecs, pitch, randomness, seed, graph }, false);
-      });
+      await get().setMode("quick");
+      set({ form: { ...request, seedLocked: true } });
     },
 
-    restore: async (sound) => {
+    restore: async ({ asset, saved, ...sound }) => {
       // Checked by the engine before anything is shown.
       const graph = await ipc.soundGraph(requestOf(sound, 1), 0);
       clearTimeout(hearing);
       lastTag = "";
       const { fit } = get();
-      set({ sound: { ...sound, graph }, past: [], future: [], picked: null, generation: null, fit: fit + 1 });
+      const doc = ++docs;
+      const restored = { ...sound, graph, doc };
+      set({
+        sound: restored,
+        links: asset ? { ...get().links, [doc]: asset } : get().links,
+        saved:
+          asset && saved
+            ? { ...get().saved, [asset]: saved === keyOf(sound) ? keyOf(restored) : saved }
+            : get().saved,
+        past: [],
+        future: [],
+        picked: null,
+        generation: null,
+        fit: fit + 1,
+      });
       await render(1, false);
     },
     openSound: (sound) => {
@@ -428,6 +515,27 @@ export const useSfx = create<Sfx>((set, get) => {
   };
 });
 
+/** The library sound Save would save over. */
+export function linkedAsset({ sound, links }: Pick<Sfx, "sound" | "links">) {
+  const id = sound?.doc === undefined ? undefined : links[sound.doc];
+  return useLibrary.getState().library.assets.find((a) => a.id === id);
+}
+
+export function soundState(state: Pick<Sfx, "sound" | "links" | "saved">) {
+  const asset = linkedAsset(state);
+  if (!asset || !state.sound) return "new";
+  return state.saved[asset.id] === keyOf(state.sound) ? "saved" : "changed";
+}
+
+/** A name for a sound not yet in the library. */
+export function suggestedName({ sound, presets }: Pick<Sfx, "sound" | "presets">) {
+  const base = presets.find((p) => p.id === sound?.presetId)?.name ?? "Sound";
+  const taken = new Set(useLibrary.getState().library.assets.map((a) => a.name));
+  let n = 1;
+  while (taken.has(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
+}
+
 /** Undo and redo act on the graph while it is in front. */
 export const editingGraph = () =>
   useStore.getState().workspace === "Sounds" &&
@@ -445,4 +553,9 @@ useSfx.subscribe(({ generation, presets }, previous) => {
       save: (name, session) => ipc.saveVariation(generation.id, index, name, undefined, session),
     })) ?? [],
   );
+});
+
+useStore.subscribe((state, before) => {
+  if (state.app?.projectSession !== before.app?.projectSession)
+    useSfx.setState({ links: {}, saved: {}, saving: false });
 });

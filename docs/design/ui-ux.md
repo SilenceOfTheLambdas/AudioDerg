@@ -64,7 +64,8 @@ Project name and location, recent sounds (playable), and a card for each way of 
 Three views. **Design** breeds risers, sweeps and drones (below). **Graph** builds a sound; **Quick** turns a preset's dials and makes variations. "Open in graph" takes the variation in front from Quick to Graph.
 
 ```text
-┌ (Graph|Quick|Design)  Laser ▾  [Auto-play]      1 2 3 4 [Variations] [Save] ┐
+│ name · New, not in library / Changed / Saved    New ▾ Open ▾ Save  Save as new
+┌ (Graph|Quick|Design)  [Auto-play]      1 2 3 4 [Variations] [Save] ┐
 │ ● Oscillator Noise Sample ● Filter Drive … ● Echo … ● Curve LFO      │
 │  ┌Oscillator┐   ┌Filter┐   ┌Level┐                                   │
 │  │ ∿∿  880Hz├───┤ ▁▃▅  ├───┤ ▇▅▂ ├──┐ ┌Output┐                       │
@@ -84,6 +85,8 @@ Three views. **Design** breeds risers, sweeps and drones (below). **Graph** buil
 - Checkboxes beside variations in Quick, Graph and Design mark the export set. The count, Select all or Clear, and Save & export sit beside the results. A checked sound can be auditioned or compared without changing the set. Once all checked sounds are saved, the action reads Export selected.
 - The library uses separate checkboxes for export and keeps the inspector on the focused row. Missing files cannot be checked. The batch dialog previews filenames and flags replacements. The `{index}` token counts from 01 in export order. Conflicting names receive suffixes unless replacement is enabled, in which case duplicate destinations block the export.
 - Wheel zooms, Shift+wheel or dragging the background pans, arrows move the selected module, Delete removes it.
+
+The graph has a header naming the sound and saying whether the library has it. **Save** renders what is on the canvas and, for an opened sound, saves it over that sound: clips follow, the old audio is kept as an earlier version and can be restored from the sound's library details. Undo across **New** or **Open** returns to the previous sound, and Save then belongs to that one again.
 
 ### Design
 

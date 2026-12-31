@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use ad_core::{
-    AppError, Asset, AssetDetails, AssetUsage, EditOp, ErrorCode, ExportRecord, ExportSettings,
-    ImportReport, Library, Rejected, Restored, Result,
+    AppError, Asset, AssetDetails, AssetUsage, AssetVersion, EditOp, ErrorCode, ExportRecord,
+    ExportSettings, ImportReport, Library, Rejected, Restored, Result, SoundUpdate,
 };
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
@@ -105,6 +105,21 @@ pub fn set_edits(
     loop_points: Option<(u32, u32)>,
 ) -> Result<Asset> {
     session.with_session(&expected_session, |p| p.set_edits(&id, &edits, loop_points))
+}
+
+#[tauri::command(async)]
+pub fn asset_versions(session: State<'_, Session>, id: String) -> Result<Vec<AssetVersion>> {
+    session.with_project(|p| p.versions(&id))
+}
+
+#[tauri::command(async)]
+pub fn restore_version(
+    session: State<'_, Session>,
+    id: String,
+    revision: u32,
+    expected_session: String,
+) -> Result<SoundUpdate> {
+    session.with_session(&expected_session, |p| p.restore_version(&id, revision))
 }
 
 #[tauri::command(async)]

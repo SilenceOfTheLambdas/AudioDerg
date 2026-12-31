@@ -18,9 +18,18 @@ function keep(key: DraftKey, value: unknown, current: () => unknown) {
 
 // Only what someone changed has a history; what a studio opened by itself, or
 // what was just restored, does not and is not written.
-useSfx.subscribe(({ sound, past, future }, before) => {
-  if (sound && sound !== before.sound && (past.length || future.length))
-    keep("sound", sound, () => useSfx.getState().sound);
+useSfx.subscribe(({ sound, past, future, links, saved }, before) => {
+  if (!sound) return;
+  const asset = links[sound.doc ?? 0] ?? null;
+  const edited = sound !== before.sound && (past.length > 0 || future.length > 0);
+  const kept = asset !== null && (links !== before.links || saved !== before.saved);
+  if (!edited && !kept) return;
+  const draft = { ...sound, asset, saved: asset ? (saved[asset] ?? null) : null };
+  keep("sound", draft, () => {
+    const now = useSfx.getState();
+    const same = now.sound === sound && now.links === links && now.saved === saved;
+    return same ? draft : null;
+  });
 });
 useFamily.subscribe(({ family, past, future }, before) => {
   if (family !== before.family && (past.length || future.length))

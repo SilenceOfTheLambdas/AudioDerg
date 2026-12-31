@@ -10,22 +10,35 @@ import { Mark, SelectionActions } from "../export/Selection.tsx";
 import { useSoundSelection } from "../export/variations.ts";
 import { Designer } from "../synth/Designer.tsx";
 import { CurvePanel } from "./CurvePanel.tsx";
+import { CATEGORIES } from "./categories.ts";
 import { GraphEditor } from "./GraphEditor.tsx";
 import { Knob } from "./Slider.tsx";
+import { SoundHeader } from "./SoundHeader.tsx";
 import { newSeed, presetDefaults, useSfx } from "./store.ts";
 
-const CATEGORIES: Record<string, string> = {
-  scifi: "Sci-fi",
-  mechanical: "Mechanical",
-  impacts: "Impacts",
-  environment: "Environment",
-  interface: "Interface",
-  explosions: "Explosions",
-};
+/** Compare the variation in front with another. */
+function Compare() {
+  const { generation, selected, pinned, pin, swap } = useSfx();
+  if (!generation || generation.variations.length < 2) return null;
+  return (
+    <>
+      <Button aria-pressed={pinned === selected} title="Keep this one to compare with" onClick={pin}>
+        Pin A
+      </Button>
+      <Button
+        disabled={pinned === null || pinned === selected}
+        title="Switch to A and back (A key)"
+        onClick={() => void swap()}
+      >
+        A/B
+      </Button>
+    </>
+  );
+}
 
 /** Save the variation in front, and compare it with another. */
 function Keep() {
-  const { generation, selected, pinned, pin, swap } = useSfx();
+  const { generation, selected } = useSfx();
   const { saved, saving, save } = useSoundSelection();
   const project = useStore((s) => s.app?.project);
   return (
@@ -38,20 +51,7 @@ function Keep() {
       >
         <Save size={14} /> {saved[selected] ? "Saved" : "Save"}
       </Button>
-      {generation && generation.variations.length > 1 && (
-        <>
-          <Button aria-pressed={pinned === selected} title="Keep this one to compare with" onClick={pin}>
-            Pin A
-          </Button>
-          <Button
-            disabled={pinned === null || pinned === selected}
-            title="Switch to A and back (A key)"
-            onClick={() => void swap()}
-          >
-            A/B
-          </Button>
-        </>
-      )}
+      <Compare />
     </>
   );
 }
@@ -264,38 +264,16 @@ const NUMBERS =
   "h-7 w-6 rounded-full text-text-muted hover:text-text aria-pressed:bg-text aria-pressed:text-bg";
 
 function GraphStudio() {
-  const { presets, sound, generation, selected, pinned, autoPlay } = useSfx();
+  const { sound, generation, selected, pinned, autoPlay } = useSfx();
   const { saved, marked } = useSoundSelection();
-  const { startFrom, generate, select, setAutoPlay } = useSfx();
+  const { generate, select, setAutoPlay } = useSfx();
   if (!sound) return <p className="p-6 text-text-muted">Loading the sound…</p>;
   const variations = generation?.variations ?? [];
   return (
     <div className="flex h-full min-h-[26rem] flex-col gap-2 px-4 pt-1 pb-1">
+      <SoundHeader />
       <div className="flex flex-wrap items-center gap-2">
         <ModeSwitch />
-        <select
-          aria-label="Start from"
-          title="Start from a preset. Undo brings your graph back."
-          className="control w-36"
-          value={sound.presetId || "custom"}
-          onChange={(e) => void startFrom(e.target.value)}
-        >
-          <option disabled value="custom">
-            Custom graph
-          </option>
-          <option value="">Blank</option>
-          {[...new Set(presets.map((p) => p.category))].map((category) => (
-            <optgroup key={category} label={CATEGORIES[category] ?? category}>
-              {presets
-                .filter((p) => p.category === category)
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-        </select>
         <Button
           aria-pressed={autoPlay}
           title="Play the sound again after every change"
@@ -304,10 +282,10 @@ function GraphStudio() {
           Auto-play
         </Button>
         <div className="flex-1" />
+        <Compare />
         <Button title="Make relatives of this sound (Ctrl+Enter)" onClick={() => void generate()}>
           <Shuffle size={14} /> Variations
         </Button>
-        <Keep />
       </div>
       {variations.length > 1 && (
         <div className="flex flex-wrap items-center gap-2">

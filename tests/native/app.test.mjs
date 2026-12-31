@@ -230,9 +230,12 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   }
   await addModule(browser, "Room").click();
   await browser.waitUntil(async () => (await browser.$$('[aria-label="Room"] rect')).length > 0);
+  const state = (text) =>
+    browser.$(`//*[@aria-label="Sound state" and normalize-space(.)="${text}"]`).waitForExist();
+  await state("New, not in library");
   await button(browser, "Save").waitForEnabled();
   await button(browser, "Save").click();
-  await button(browser, "Saved").waitForExist();
+  await state("Saved");
   await browser.saveScreenshot(join(shots, "saved.png"));
 
   await workspace("Library");
@@ -257,7 +260,7 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   const chooseSecond = async () =>
     (await browser.$$(rows))[1].$("button[aria-pressed]:not([aria-label])").click();
   await chooseSecond();
-  await button(browser, "Vary again").click();
+  await button(browser, "Open in Sounds").click();
   await label(browser, "Room").waitForExist();
   // A library sound inside the graph.
   await addModule(browser, "Sample").click();
@@ -1006,6 +1009,38 @@ test("a design in progress is back after a restart", { timeout: 120_000 }, async
   browser = app.browser;
   await workspace("Sounds");
   await until(async () => (await modules()) === before + 1);
+  await assertNoAlerts(browser);
+  await app.quit();
+});
+
+test("save over a sound, then bring the old one back", { timeout: 120_000 }, async () => {
+  const app = await launch();
+  const { browser } = app;
+  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  const state = (text) =>
+    browser.$(`//*[@aria-label="Sound state" and normalize-space(.)="${text}"]`).waitForExist();
+  const notice = (text) => browser.$(`//*[@role="status" and contains(., "${text}")]`).waitForExist();
+  await workspace("Sounds");
+  await label(browser, "New sound").selectByAttribute("value", "blank");
+  await state("New, not in library");
+  await label(browser, "Sound name").setValue("Versioned");
+  await button(browser, "Save").click();
+  await state("Saved");
+  await addModule(browser, "Echo").click();
+  await state("Changed");
+  await button(browser, "Save").click();
+  await notice("wherever it is used");
+  await state("Saved");
+  await browser.saveScreenshot(join(shots, "updated.png"));
+
+  await workspace("Library");
+  await browser.$('//ul[@aria-label="Assets"]//button[contains(., "Versioned")]').click();
+  await label(browser, "Restore version 1").click();
+  await notice("Brought back");
+  await label(browser, "Restore version 2").waitForExist();
+  await browser.saveScreenshot(join(shots, "versions.png"));
+  await workspace("Sounds");
+  await state("Changed");
   await assertNoAlerts(browser);
   await app.quit();
 });

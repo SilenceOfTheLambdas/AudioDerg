@@ -3,8 +3,10 @@ import type { Asset } from "../../generated/Asset.ts";
 import type { AssetDetails } from "../../generated/AssetDetails.ts";
 import type { ImportReport } from "../../generated/ImportReport.ts";
 import type { Library } from "../../generated/Library.ts";
+import type { SoundUpdate } from "../../generated/SoundUpdate.ts";
 import { ipc } from "../../lib/ipc.ts";
 import { enqueueWrite, guard, projectSession, useStore, waitForWrite } from "../../lib/store.ts";
+import { useMusic } from "../music/store.ts";
 
 export type Filters = {
   search: string;
@@ -65,6 +67,8 @@ type LibraryStore = {
   update: (id: string, changes: Partial<AssetDetails>) => Promise<void>;
   remove: (id: string) => Promise<void>;
   restore: (id: string) => Promise<void>;
+  /** Save over a sound, or bring a version back, and take up what changed. */
+  replaceSound: (write: (session: string) => Promise<SoundUpdate>) => Promise<SoundUpdate | null>;
   relink: (id: string) => Promise<void>;
 };
 
@@ -153,6 +157,19 @@ export const useLibrary = create<LibraryStore>((set, get) => ({
     });
     await get().refresh();
     if (get().library.assets.some((a) => a.id === id)) set({ selectedId: id });
+  },
+  replaceSound: async (write) => {
+    const session = projectSession();
+    // It changes clip lengths, so what is waiting to be written goes first.
+    if (!session || !(await arrangementSaved())) return null;
+    let update: SoundUpdate | null = null;
+    await enqueueWrite("song", async (current) => {
+      update = await write(current);
+    });
+    if (!update || session !== projectSession()) return null;
+    await get().refresh();
+    await useMusic.getState().load();
+    return update;
   },
   relink: async (id) => {
     await guard(() => ipc.relinkAsset(id));

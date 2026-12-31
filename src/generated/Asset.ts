@@ -14,6 +14,11 @@ frames: number, edits: Array<EditOp>, loopStart: number | null, loopEnd: number 
  */
 request: GenerateRequest | null, variation: number | null, createdAt: string, 
 /**
+ * Goes up each time the sound is saved over, so that nothing made from
+ * the old audio is reused.
+ */
+revision: number, 
+/**
  * The audio file is not where the project expects it.
  */
 missing: boolean, name: string, kind: AssetKind, category: string, favourite: boolean, tags: Array<string>, 

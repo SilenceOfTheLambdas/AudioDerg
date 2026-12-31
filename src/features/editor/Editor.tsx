@@ -172,7 +172,7 @@ export function Editor() {
         <Waveform
           exact
           target={{ kind: "asset", id: asset.id }}
-          revision={JSON.stringify(asset.edits)}
+          revision={`${asset.revision}:${JSON.stringify(asset.edits)}`}
           view={shown}
           selection={selection}
           loop={loop ? { start: loop[0], end: loop[1] } : null}

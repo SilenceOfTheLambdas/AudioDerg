@@ -10,6 +10,7 @@ import { useExport } from "../export/store.ts";
 import { useSfx } from "../sfx/store.ts";
 import { openInEditor } from "./Library.tsx";
 import { useLibrary } from "./store.ts";
+import { Versions } from "./Versions.tsx";
 
 /** A text field that saves when left or on Enter. */
 function Saved({ label, value, onSave }: { label: string; value: string; onSave: (v: string) => void }) {
@@ -71,7 +72,16 @@ export function AssetDetails({ asset }: { asset: Asset }) {
         <Button disabled={asset.missing} onClick={() => useExport.getState().open([asset.id])}>
           Export
         </Button>
-        {asset.request && <Button onClick={() => void useSfx.getState().varyAgain(asset)}>Vary again</Button>}
+        {asset.request && (
+          <>
+            <Button disabled={asset.missing} onClick={() => void useSfx.getState().openAsset(asset)}>
+              Open in Sounds
+            </Button>
+            {!asset.request.graph && !asset.request.layers && (
+              <Button onClick={() => void useSfx.getState().varyAgain(asset)}>Vary again</Button>
+            )}
+          </>
+        )}
       </div>
       <Saved label="Name" value={asset.name} onSave={(name) => save({ name })} />
       <label className="block text-text-muted">
@@ -113,6 +123,7 @@ export function AssetDetails({ asset }: { asset: Asset }) {
           ))}
         </fieldset>
       )}
+      <Versions asset={asset} />
       <dl className="space-y-1 break-words">
         {facts.map(([term, value]) => (
           <div key={term}>

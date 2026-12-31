@@ -9,6 +9,7 @@ mod project;
 mod scene;
 mod song;
 mod trash;
+mod version;
 
 pub use app_store::AppStore;
 pub use library::Generated;

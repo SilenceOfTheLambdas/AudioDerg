@@ -10,9 +10,9 @@ mod sound;
 
 pub use ad_dsp::{DrumVoice, Layer, SynthPatch};
 pub use library::{
-    Asset, AssetDetails, AssetKind, AssetUsage, Collection, EditOp, ExportFormat, ExportRecord,
-    ExportSettings, FadeCurve, ImportReport, Library, Origin, Peaks, Rejected, Restored,
-    SampleDepth, TrashedSound,
+    Asset, AssetDetails, AssetKind, AssetUsage, AssetVersion, Collection, EditOp, ExportFormat,
+    ExportRecord, ExportSettings, FadeCurve, ImportReport, Library, Origin, Peaks, Rejected,
+    Restored, SampleDepth, SoundUpdate, TrashedSound,
 };
 pub use scene::{Chord, ChordKind, MAX_SCENE_FRAMES, Role, Scene, SceneLayer, SceneRequest};
 pub use song::{

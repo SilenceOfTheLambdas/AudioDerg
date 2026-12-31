@@ -40,6 +40,22 @@ struct Record {
     recipe: serde_json::Value,
 }
 
+impl<'a> From<&Generated<'a>> for SavedSound<'a> {
+    fn from(sound: &Generated<'a>) -> Self {
+        Self {
+            audio: sound.audio,
+            request: Some(sound.request),
+            variation: Some(sound.variation),
+            recipe: sound.recipe.clone(),
+            seed: Some(sound.request.seed),
+            engine_version: sound.engine_version,
+            name: sound.name,
+            kind: AssetKind::Sfx,
+            category: sound.category,
+        }
+    }
+}
+
 /// Anything made here that is about to become an asset.
 pub(crate) struct SavedSound<'a> {
     pub audio: &'a Audio,
@@ -134,7 +150,7 @@ fn parse<T: serde::de::DeserializeOwned>(column: usize, value: String) -> rusqli
 const SELECT: &str = "SELECT a.id, a.name, a.type, a.category, a.favourite, a.edits_json,
   a.loop_start, a.loop_end, a.licence, a.attribution, a.licence_url, a.terms_note, a.created_at,
   s.path, s.format, s.sample_rate, s.channels, s.frames, s.origin, s.original_filename,
-  g.recipe_json
+  g.recipe_json, a.revision
   FROM asset a JOIN source s ON s.id = a.source_id
   LEFT JOIN generation g ON g.id = a.generation_id
   WHERE a.deleted_at IS NULL";
@@ -179,6 +195,7 @@ impl Project {
             variation: record.as_ref().and_then(|r| r.variation),
             request: record.and_then(|r| r.request),
             created_at: row.get(12)?,
+            revision: row.get(21)?,
             missing: !self.dir.join(row.get::<_, String>(13)?).is_file(),
         })
     }
@@ -464,34 +481,12 @@ impl Project {
     }
 
     pub fn save_generated(&mut self, sound: &Generated<'_>) -> Result<Asset> {
-        let id = self.add_generated(&SavedSound {
-            audio: sound.audio,
-            request: Some(sound.request),
-            variation: Some(sound.variation),
-            recipe: sound.recipe.clone(),
-            seed: Some(sound.request.seed),
-            engine_version: sound.engine_version,
-            name: sound.name,
-            kind: AssetKind::Sfx,
-            category: sound.category,
-        })?;
+        let id = self.add_generated(&SavedSound::from(sound))?;
         self.asset(&id)
     }
 
     pub(crate) fn add_generated(&mut self, sound: &SavedSound<'_>) -> Result<String> {
-        let source = new_id();
-        let relative = format!("sources/{source}.wav");
-        let temporary = self.dir.join(format!("sources/{source}.part"));
-        ad_media::write_wav(&temporary, sound.audio, ad_core::SampleDepth::Float32, None)
-            .map_err(media_error)?;
-        fs::rename(&temporary, self.dir.join(&relative))
-            .map_err(|e| io_error("write", &temporary, e))?;
-        let record = serde_json::to_string(&Record {
-            request: sound.request.cloned(),
-            variation: sound.variation,
-            recipe: sound.recipe.clone(),
-        })
-        .map_err(|e| invalid(e.to_string()))?;
+        let (source, generation) = self.write_generated(sound)?;
         let details = AssetDetails {
             name: sound.name.into(),
             kind: sound.kind,
@@ -504,29 +499,55 @@ impl Project {
             licence_url: String::new(),
             terms_note: "Generated on this computer by AudioDerg; no third-party audio.".into(),
         };
-        let id = self.transaction(|| {
-            self.insert_source(&NewSource {
-                id: &source,
-                path: &relative,
-                format: "wav",
-                audio: sound.audio,
-                origin: Origin::Procedural,
-                original_filename: None,
-            })?;
-            let generation = new_id();
-            let sql = format!(
-                "INSERT INTO generation (id, kind, recipe_json, seed, engine_version, created_at)
-                 VALUES (?1,'procedural',?2,?3,?4,{NOW})"
-            );
-            self.db
-                .execute(
-                    &sql,
-                    params![generation, record, sound.seed, sound.engine_version],
-                )
-                .map_err(database_error)?;
+        self.transaction(|| {
+            self.record_generated(&source, &generation, sound)?;
             self.insert_asset(&source, Some(&generation), &details, &[])
+        })
+    }
+
+    /// Write a new source file. Returns the ids its rows are to be given.
+    pub(crate) fn write_generated(&self, sound: &SavedSound<'_>) -> Result<(String, String)> {
+        let source = new_id();
+        let temporary = self.dir.join(format!("sources/{source}.part"));
+        ad_media::write_wav(&temporary, sound.audio, ad_core::SampleDepth::Float32, None)
+            .map_err(media_error)?;
+        fs::rename(&temporary, self.dir.join(format!("sources/{source}.wav")))
+            .map_err(|e| io_error("write", &temporary, e))?;
+        Ok((source, new_id()))
+    }
+
+    /// The source and recipe rows of a written file. Run inside a transaction.
+    pub(crate) fn record_generated(
+        &self,
+        source: &str,
+        generation: &str,
+        sound: &SavedSound<'_>,
+    ) -> Result<()> {
+        let record = serde_json::to_string(&Record {
+            request: sound.request.cloned(),
+            variation: sound.variation,
+            recipe: sound.recipe.clone(),
+        })
+        .map_err(|e| invalid(e.to_string()))?;
+        self.insert_source(&NewSource {
+            id: source,
+            path: &format!("sources/{source}.wav"),
+            format: "wav",
+            audio: sound.audio,
+            origin: Origin::Procedural,
+            original_filename: None,
         })?;
-        Ok(id)
+        let sql = format!(
+            "INSERT INTO generation (id, kind, recipe_json, seed, engine_version, created_at)
+             VALUES (?1,'procedural',?2,?3,?4,{NOW})"
+        );
+        self.db
+            .execute(
+                &sql,
+                params![generation, record, sound.seed, sound.engine_version],
+            )
+            .map_err(database_error)?;
+        Ok(())
     }
 
     /// Copy an outside file into the project. The original is only read.

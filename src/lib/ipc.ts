@@ -5,6 +5,7 @@ import type { AppState } from "../generated/AppState.ts";
 import type { Asset } from "../generated/Asset.ts";
 import type { AssetDetails } from "../generated/AssetDetails.ts";
 import type { AssetUsage } from "../generated/AssetUsage.ts";
+import type { AssetVersion } from "../generated/AssetVersion.ts";
 import type { AudioDevice } from "../generated/AudioDevice.ts";
 import type { Chord } from "../generated/Chord.ts";
 import type { ComposeRequest } from "../generated/ComposeRequest.ts";
@@ -25,6 +26,7 @@ import type { Scene } from "../generated/Scene.ts";
 import type { SceneRequest } from "../generated/SceneRequest.ts";
 import type { Song } from "../generated/Song.ts";
 import type { SongInfo } from "../generated/SongInfo.ts";
+import type { SoundUpdate } from "../generated/SoundUpdate.ts";
 import type { SynthPreset } from "../generated/SynthPreset.ts";
 import type { TransportState } from "../generated/TransportState.ts";
 
@@ -106,6 +108,11 @@ export const ipc = {
     expectedProject?: string,
     expectedSession?: string,
   ) => call<Asset>("save_variation", { generation, index, name, expectedProject, expectedSession }),
+  saveSound: (request: GenerateRequest, id: string | null, name: string, expectedSession: string) =>
+    call<SoundUpdate>("save_sound", { request, id, name, expectedSession }),
+  assetVersions: (id: string) => call<AssetVersion[]>("asset_versions", { id }),
+  restoreVersion: (id: string, revision: number, expectedSession: string) =>
+    call<SoundUpdate>("restore_version", { id, revision, expectedSession }),
   saveDesign: (request: GenerateRequest, name: string, expectedSession: string) =>
     call<Asset>("save_design", { request, name, expectedSession }),
   watchDrops: (expectedSession: string, onReport: (report: ImportReport) => void) =>

@@ -41,6 +41,10 @@ Open **Sounds → Design** and choose **Riser**, **Sweep** or **Drone**. Adjust 
 
 **Send to graph editor** opens the selected sound in the graph. **Save to library** keeps the rendered audio and editable graph in the open project. Save individual sounds you want to keep before closing the project. The parents and variation list are temporary.
 
+## Save and reopen sounds
+
+Above the graph are the sound's name and whether the library has it: **New, not in library**, **Changed** or **Saved**. **New…** starts from a preset or a blank graph, and **Open…** brings back a library sound. **Save** on an opened sound updates it everywhere it is used; **Save as new** leaves it alone and makes another. A clip that played the whole sound follows its new length, as far as the next clip allows. Edits made in the Audio view still apply, except a trim, which is removed. To go back, select the sound in the library and use **Restore** under **Earlier versions**.
+
 ## Export a set of sounds
 
 1. Open a project. Generate variations in **Sounds → Quick** or **Graph**, or breed a family in **Sounds → Design**.

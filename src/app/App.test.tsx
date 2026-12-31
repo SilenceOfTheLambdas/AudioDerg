@@ -47,6 +47,7 @@ const DOOR: Asset = {
   originalFilename: "door.wav",
   request: null,
   variation: null,
+  revision: 1,
   createdAt: "2026-12-30T00:00:00Z",
   missing: false,
 };
@@ -144,6 +145,27 @@ beforeEach(() => {
       assets = [asset, ...assets];
       return asset;
     }
+    if (command === "save_sound") {
+      const { id, name, request } = args as { id: string | null; name: string; request: GenerateRequest };
+      const before = assets.find((a) => a.id === id);
+      const asset = before
+        ? { ...before, request, revision: before.revision + 1 }
+        : { ...DOOR, name, id: `saved-${assets.length}`, origin: "procedural" as const, request };
+      assets = before ? assets.map((a) => (a.id === id ? asset : a)) : [asset, ...assets];
+      return { asset, cut: 0, trimCleared: false };
+    }
+    if (command === "asset_versions") return [{ revision: 1, replacedAt: "2026-12-31T10:00:00Z" }];
+    if (command === "song") {
+      return {
+        tempo: 120,
+        beatsPerBar: 4,
+        masterDb: 0,
+        loopRegion: null,
+        tracks: [],
+        patterns: [],
+      };
+    }
+    if (command === "instruments") return [];
     if (command === "preview_exports") {
       const { ids } = args as { ids: string[] };
       return ids.map((id) => [`${id}.wav`, false]);
@@ -309,6 +331,46 @@ describe("Sounds", () => {
     await user.keyboard("{Enter}{Delete}");
     expect(screen.queryByRole("button", { name: "Remove module" })).toBeNull();
     await waitFor(() => expect(graphs().at(-1)?.wires).toEqual(GRAPH.wires));
+  });
+
+  it("says whether the sound on the canvas is in the library, and saves over it", async () => {
+    state = {
+      ...state,
+      projectSession: "A",
+      project: { id: "1", name: "Game", path: "/p/Game.adproj", description: "", createdAt: "" },
+    };
+    const user = await studio();
+    const status = () => screen.getByRole("status", { name: "Sound state" }).textContent;
+    const save = () => screen.getByRole("button", { name: "Save" });
+    expect(status()).toBe("New, not in library");
+
+    await user.click(save());
+    await waitFor(() => expect(status()).toBe("Saved"));
+    expect(save()).toHaveProperty("disabled", true);
+    expect(sent("save_sound")).toMatchObject([{ id: null, name: "Laser 1" }]);
+
+    // A change is offered back to the same sound, and undo takes it away again.
+    const add = within(screen.getByRole("toolbar", { name: "Add a module" }));
+    await user.click(add.getByRole("button", { name: "Filter" }));
+    expect(status()).toBe("Changed");
+    await user.keyboard("{Control>}z{/Control}");
+    expect(status()).toBe("Saved");
+    await user.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+    await user.click(save());
+    await waitFor(() => expect(status()).toBe("Saved"));
+    expect(sent("save_sound")[1]).toMatchObject({ id: "saved-2" });
+
+    // Another copy leaves that one alone, under a name of its own.
+    await user.click(screen.getByRole("button", { name: "Save as new" }));
+    await waitFor(() => expect(sent("save_sound")).toHaveLength(3));
+    expect(sent("save_sound")[2]).toMatchObject({ id: null, name: "Laser 2" });
+
+    // A new sound starts unsaved, and an old one opens as saved.
+    await user.selectOptions(screen.getByLabelText("New sound"), "blank");
+    await waitFor(() => expect(status()).toBe("New, not in library"));
+    await user.selectOptions(screen.getByLabelText("Open sound"), "saved-2");
+    await waitFor(() => expect(status()).toBe("Saved"));
+    expect(screen.getByLabelText("Sound name")).toHaveProperty("value", "Laser 1");
   });
 
   it("connects from the inspector alone", async () => {

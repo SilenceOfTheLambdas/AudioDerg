@@ -215,3 +215,92 @@ fn a_copy_carries_everything_and_leaves_the_original_alone() -> Result {
     );
     Ok(())
 }
+
+#[test]
+fn saving_over_a_sound_changes_every_clip_and_keeps_the_old_version() -> Result {
+    use ad_core::{ClipSource, EditOp, GenerateRequest, SongClip, Track};
+    use ad_media::Audio;
+    use ad_project::Generated;
+
+    let dir = tempfile::tempdir()?;
+    let mut project = Project::create(dir.path(), "Game")?;
+    let audio = |frames: usize| Audio {
+        channels: 1,
+        rate: 48_000,
+        samples: vec![0.25; frames],
+    };
+    let request: GenerateRequest = serde_json::from_value(serde_json::json!({
+        "presetId": "", "durationSecs": 1.0, "pitch": 0, "intensity": 0, "texture": 0,
+        "randomness": 0, "seed": 1, "variations": 1, "layers": null, "graph": null
+    }))?;
+    let (short, long) = (audio(1000), audio(3000));
+    let sound = |audio| Generated {
+        audio,
+        request: &request,
+        variation: 0,
+        recipe: serde_json::json!({}),
+        engine_version: 1,
+        name: "Charge",
+        category: "",
+    };
+    let first = project.save_generated(&sound(&short))?;
+    project.set_edits(
+        &first.id,
+        &[
+            EditOp::Gain { db: -6.0 },
+            EditOp::Trim { start: 0, end: 800 },
+        ],
+        None,
+    )?;
+
+    let clip = |id: &str, start, source_in, length| SongClip {
+        id: id.into(),
+        source: ClipSource::Asset {
+            id: first.id.clone(),
+        },
+        start,
+        source_in,
+        length,
+        gain_db: 0.0,
+        fade_in: 0,
+        fade_out: 0,
+    };
+    let mut song = project.song()?;
+    song.tracks = vec![Track {
+        id: "t".into(),
+        name: "Riser".into(),
+        color: "#ffffff".into(),
+        gain_db: 0.0,
+        pan: 0.0,
+        mute: false,
+        solo: false,
+        // Whole with a near neighbour, trimmed, and whole with room.
+        clips: vec![
+            clip("a", 0, 0, 800),
+            clip("b", 2000, 100, 300),
+            clip("c", 5000, 0, 800),
+        ],
+    }];
+    project.save_song(song)?;
+
+    let update = project.update_generated(&first.id, &sound(&long))?;
+    assert_eq!(update.asset.id, first.id);
+    assert_eq!((update.asset.revision, update.asset.frames), (2, 3000));
+    assert_eq!(update.asset.edits, vec![EditOp::Gain { db: -6.0 }]);
+    assert!(update.trim_cleared);
+    assert_eq!(update.cut, 1);
+    let lengths = |p: &Project| -> ad_core::Result<Vec<u32>> {
+        Ok(p.song()?.tracks[0].clips.iter().map(|c| c.length).collect())
+    };
+    assert_eq!(lengths(&project)?, [2000, 300, 3000]);
+
+    // The old audio is still there, and can be brought back.
+    assert_eq!(project.versions(&first.id)?.len(), 1);
+    let restored = project.restore_version(&first.id, 1)?;
+    assert_eq!((restored.asset.revision, restored.asset.frames), (3, 800));
+    assert_eq!(project.render_asset(&first.id)?.samples.len(), 800);
+    assert_eq!(project.versions(&first.id)?.len(), 2);
+    assert!(project.restore_version(&first.id, 9).is_err());
+    assert_eq!(project.library()?.orphans, 0);
+    Ok(())
+}

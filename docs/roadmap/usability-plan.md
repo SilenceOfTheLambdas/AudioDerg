@@ -1,6 +1,6 @@
 # Usability plan
 
-**Approved 2026-12-31. Stage 1 is built; stages 2–4 are not started.** Written against `bc77205`. It answers six requests: say what each section is for; clear Save, Save As and Open for projects; double-click a clip to adjust its sound; a better layout around saving and opening sounds; a library panel with built-in and own sounds; drag from the library onto the timeline.
+**Approved 2026-12-31. Stages 1 and 2 are built; 3 and 4 are not started.** Written against `bc77205`. It answers six requests: say what each section is for; clear Save, Save As and Open for projects; double-click a clip to adjust its sound; a better layout around saving and opening sounds; a library panel with built-in and own sounds; drag from the library onto the timeline.
 
 ## What the review found
 
@@ -57,7 +57,7 @@ Each stage is usable on its own and ends with tests and screenshots at 1280 × 7
 - **Save** updates the sound you opened, and every clip using it plays the new version. The previous version is kept so it can be restored; source files are never overwritten.
 - Leaving an unsaved sound keeps it as a draft, as now.
 
-Needs a database migration for sound versions.
+Built as described, with these details: **Save as new** takes the next free name; Audio-view edits stay on the sound apart from a trim, whose positions mean nothing in new audio; a clip that cannot grow stops at the next one and says so; a sound that samples itself can only be saved as new. Earlier versions are restored from the sound's library details.
 
 ### 3. Library panel and drag to the timeline (size: large)
 

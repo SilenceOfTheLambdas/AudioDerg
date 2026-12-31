@@ -234,6 +234,7 @@ async function mockBackend(page: Page, open: boolean) {
           originalFilename: "door.wav",
           request: null,
           variation: null,
+          revision: 1,
           createdAt: "2026-12-30T12:00:00Z",
           missing: false,
         };
@@ -657,6 +658,11 @@ for (const [width, height] of [
       await mockBackend(page, true);
       await page.goto("/");
       await page.getByRole("button", { name: "Sounds", exact: true }).click();
+      await expect(page.getByRole("status", { name: "Sound state" })).toHaveText("New, not in library");
+      for (const name of ["Sound name", "New sound", "Open sound"]) {
+        await expect(page.getByLabel(name, { exact: true })).toBeInViewport();
+      }
+      await expect(page.getByRole("button", { name: "Save as new" })).toBeInViewport();
       const canvas = page.getByTestId("canvas");
       const node = (name: string) => canvas.getByRole("button", { name, exact: true });
       const wires = page.locator("[data-wire]");

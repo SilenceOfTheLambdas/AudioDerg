@@ -162,3 +162,22 @@ export function playAsset(asset: Asset, from = 0, selection: Range | null = null
         : { from: from < asset.frames ? from : 0, ...(loop && { cycle: loop }) },
     );
 }
+
+// Positions and history belong to the audio they were made on.
+useLibrary.subscribe(({ library }, before) => {
+  const { assetId, past, future } = useEditor.getState();
+  const old = new Map(before.library.assets.map((a) => [a.id, a.revision]));
+  const replaced = library.assets.filter((a) => old.has(a.id) && old.get(a.id) !== a.revision);
+  if (replaced.length === 0) return;
+  const undo = { ...past };
+  const redo = { ...future };
+  for (const { id } of replaced) {
+    delete undo[id];
+    delete redo[id];
+  }
+  useEditor.setState({
+    past: undo,
+    future: redo,
+    ...(replaced.some((a) => a.id === assetId) && { selection: null, view: null, cursor: 0 }),
+  });
+});

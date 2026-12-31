@@ -139,7 +139,10 @@ impl Project {
         let in_use: u32 = self
             .db
             .query_row(
-                "SELECT count(*) FROM asset WHERE source_id=?1 AND deleted_at IS NULL",
+                // Another sound's earlier version may still need the file.
+                "SELECT (SELECT count(*) FROM asset WHERE source_id=?1 AND deleted_at IS NULL)
+                      + (SELECT count(*) FROM asset_version v JOIN asset a ON a.id = v.asset_id
+                         WHERE v.source_id=?1 AND a.deleted_at IS NULL AND a.source_id<>?1)",
                 [&source],
                 |r| r.get(0),
             )

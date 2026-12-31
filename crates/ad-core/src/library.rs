@@ -94,8 +94,32 @@ pub struct Asset {
     pub request: Option<crate::GenerateRequest>,
     pub variation: Option<u32>,
     pub created_at: String,
+    /// Goes up each time the sound is saved over, so that nothing made from
+    /// the old audio is reused.
+    pub revision: u32,
     /// The audio file is not where the project expects it.
     pub missing: bool,
+}
+
+/// An earlier state of a sound that was saved over.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AssetVersion {
+    pub revision: u32,
+    pub replaced_at: String,
+}
+
+/// What saving over a sound did.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SoundUpdate {
+    pub asset: Asset,
+    /// Clips that could not grow to the new length without covering the next.
+    pub cut: u32,
+    /// A trim made in the Audio view no longer applies and was dropped.
+    pub trim_cleared: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

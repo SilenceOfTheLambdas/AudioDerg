@@ -70,7 +70,7 @@ export function AssetRow({ asset, selectable = false }: { asset: Asset; selectab
           <span className="h-8 min-w-16 flex-1">
             <Waveform
               target={{ kind: "asset", id: asset.id }}
-              revision={JSON.stringify(asset.edits)}
+              revision={`${asset.revision}:${JSON.stringify(asset.edits)}`}
               label=""
               color={selected ? undefined : "#7d8189"}
               className="pointer-events-none h-8 w-full"

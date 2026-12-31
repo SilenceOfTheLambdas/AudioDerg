@@ -19,7 +19,7 @@ Status: proposed. Requirements come from the brief; the specific limits and beha
 - Variations appear as a list with mini waveforms. Keys 1–9 audition; A/B compares two.
 - Results are temporary until saved. Saving stores the rendered audio and the full recipe.
 - In Quick and Graph, check any subset independently of auditioning and Pin A. Save & export keeps the checked variations in batch order and opens the exporter with exactly those library IDs. Repeating the action reuses the saved copies for that batch.
-- "Edit" opens a saved result in the Audio Editor; "Vary again" reloads its recipe.
+- "Edit" opens a saved result in the Audio Editor; "Open in Sounds" reopens its graph so that Save updates it; "Vary again" reloads a preset's settings.
 
 ## Music Studio
 
