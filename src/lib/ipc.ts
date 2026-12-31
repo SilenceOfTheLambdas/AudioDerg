@@ -89,6 +89,8 @@ export const ipc = {
   previewSynth: (request: GenerateRequest) =>
     call<Generation>("generate", { request, live: true, synth: true }),
   generate: (request: GenerateRequest, live = false) => call<Generation>("generate", { request, live }),
+  /** Render an agent's working copy, apart from everything on screen. */
+  agentRender: (request: GenerateRequest) => call<Generation>("generate", { request, agent: true }),
   play: (target: PlayTarget, range: PlayRange = {}) => call<null>("play", { target, ...range }),
   waveform: (target: PlayTarget, start: number, end: number | null, buckets: number) =>
     call<Peaks>("waveform", { target, start, end, buckets }),
@@ -164,6 +166,14 @@ export type McpCall = {
     offset?: number;
     label?: string;
     assetId?: string;
+    action?: "add_clip" | "move_clip" | "replace_clip" | "remove_clip" | "add_track" | "set_track";
+    trackId?: string;
+    clipId?: string;
+    patternId?: string;
+    startSecs?: number;
+    gainDb?: number;
+    pan?: number;
+    mute?: boolean;
     before?: string;
     after?: string;
     seed?: number;

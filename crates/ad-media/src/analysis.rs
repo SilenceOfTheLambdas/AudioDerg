@@ -221,7 +221,13 @@ pub fn describe(samples: &[f32], channels: u16) -> Value {
     if clipped > 0 {
         summary.push_str(" Full-scale samples detected. Check for clipping.");
     }
+    // At the peak guard's ceiling, so it was probably turned down to fit.
+    let at_ceiling = peak >= 0.965;
+    if at_ceiling && clipped == 0 {
+        summary.push_str(" Peak is at the ceiling.");
+    }
     json!({
+        "atCeiling":at_ceiling,
         "summary":summary,"frames":frames,"sampleRateHz":RATE,"durationMs":ms(frames),"channels":ch,
         "silent":silent,"peakDbFS":(peak>0.0).then(|| rounded(20.0*f64::from(peak).log10())),
         "fullScaleSamples":clipped,"possibleClipping":clipped>0,
@@ -230,6 +236,18 @@ pub fn describe(samples: &[f32], channels: u16) -> Value {
         "toneDominatedEnergyFraction":(total.power>FLOOR).then(||rounded(total.pitched/total.power)),
         "centroidHz":total.centroid(),"flatness":total.flatness(),"contour":contour
     })
+}
+
+/// Say how much louder than the ceiling a render was before it was turned down.
+/// Turning levels down does nothing audible until this reaches zero.
+pub fn note_overload(report: &mut Value, over_db: f64) {
+    report["overCeilingDb"] = json!(rounded(over_db));
+    if over_db >= 0.1 {
+        let summary = report["summary"].as_str().unwrap_or_default();
+        report["summary"] = json!(format!(
+            "{summary} Overloaded: turned down {over_db:.1} dB to fit. Lower levels or drive by that much."
+        ));
+    }
 }
 
 #[cfg(test)]
@@ -249,6 +267,26 @@ mod tests {
         assert!(result["centroidHz"].is_number());
         assert_eq!(result["decay20dBMs"], 5);
         assert_eq!(result["attackMs"], 0);
+    }
+    #[test]
+    fn overload_is_reported() {
+        let mut report = describe(&tone(440.), 1);
+        assert_eq!(report["atCeiling"], false);
+        note_overload(&mut report, 0.0);
+        assert!(
+            !report["summary"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("Overloaded")
+        );
+        note_overload(&mut report, 6.0);
+        assert_eq!(report["overCeilingDb"], 6.0);
+        assert!(
+            report["summary"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("6.0 dB")
+        );
     }
     #[test]
     fn tones_and_width() {

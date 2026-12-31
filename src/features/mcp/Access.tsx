@@ -13,7 +13,7 @@ type Access = {
   busy: boolean;
   /** What the agent has done under this grant, newest first. */
   history: { id: number; text: string }[];
-  /** The graph as the agent last left it. */
+  /** The agent's working copy. */
   made: Sound | null;
 };
 const none = { grant: null, busy: false, history: [], made: null };
@@ -41,7 +41,9 @@ useStore.subscribe((s, previous) => {
 async function enable(projectId: string, edit: boolean) {
   const started = ++epoch;
   const active = () => epoch === started;
-  const execute = sessionTools(projectId, edit, active);
+  const execute = sessionTools(projectId, edit, active, (made) => {
+    if (active()) access.setState({ made });
+  });
   const receive = async (call: McpCall) => {
     if (!active()) return;
     let result: object;
@@ -49,9 +51,6 @@ async function enable(projectId: string, edit: boolean) {
     try {
       const data = await execute(call);
       text = summary(call, data);
-      if (["create_sound", "set_parameter", "edit_sound"].includes(call.name) && active()) {
-        access.setState({ made: useSfx.getState().sound });
-      }
       result = { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data };
     } catch (e) {
       text = `${call.name} was refused`;
@@ -95,16 +94,17 @@ export function RevokeAgent() {
 export function AgentAccess() {
   const project = useStore((s) => s.app?.project);
   const { grant, busy, history, made } = access();
-  // Offered only while the graph is still as the agent left it.
-  const undoable = useSfx((s) => made !== null && s.sound === made && s.past.length > 0);
+  // Offered while the agent has something the Sound view does not show.
+  const unseen = useSfx((s) => made !== null && s.sound !== made);
   const [edit, setEdit] = useState(false);
   const [reveal, setReveal] = useState(false);
   if (!project) return <p className="text-text-muted">Open a project to grant a local agent access.</p>;
   return (
     <>
       <p className="text-text-muted">
-        Share “{project.name}”, library names, the Sound FX graph and audio measurements with a trusted MCP
-        client. Its agent may send this information to its provider. Audio files and paths stay local.
+        Share “{project.name}”, library names, the Sound FX graph, the arrangement and audio measurements with
+        a trusted MCP client. Its agent may send this information to its provider. Audio files and paths stay
+        local.
       </p>
       {grant ? (
         <>
@@ -140,22 +140,15 @@ export function AgentAccess() {
               Waiting for the first request
             </p>
           )}
-          {undoable && (
-            <Button
-              onClick={() => {
-                useStore.getState().show("Sound FX Studio");
-                void useSfx.getState().undo();
-              }}
-            >
-              Undo the agent’s last change
-            </Button>
+          {unseen && made && (
+            <Button onClick={() => void useSfx.getState().openSound(made)}>Open the agent’s sound</Button>
           )}
         </>
       ) : (
         <>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={edit} onChange={(e) => setEdit(e.target.checked)} /> Allow
-            creating and editing sounds, controlling playback and saving new variations
+            creating and editing sounds and the arrangement, controlling playback and saving new variations
           </label>
           <Button
             disabled={busy}

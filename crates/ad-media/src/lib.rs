@@ -10,7 +10,7 @@ mod resample;
 mod scene;
 mod song;
 
-pub use analysis::describe;
+pub use analysis::{describe, note_overload};
 pub use compose::{Line, add_loop, compose};
 pub use decode::{MAX_BYTES, MAX_SECONDS, decode};
 pub use edit::apply;

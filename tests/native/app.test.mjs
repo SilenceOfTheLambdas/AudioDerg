@@ -671,6 +671,7 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
     assert.ok(tools.some((tool) => tool.name === "create_sound"));
     return { call, close: () => child.stdin.end() };
   };
+  let toneId;
   const reader = await connect(false);
   try {
     const session = await reader.call("inspect_session");
@@ -678,6 +679,7 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
     assert.equal(session.project, "Native Check");
     const tone = session.assets.find((a) => a.name.startsWith("tone"));
     assert.ok(tone);
+    toneId = tone.id;
     const report = await reader.call("describe_sound", { assetId: tone.id });
     assert.equal(report.frames, tone.frames);
     assert.ok(report.centroidHz > 0);
@@ -704,8 +706,10 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
       durationSecs: 0.3,
       revision: start.revision,
     });
-    await label(browser, "Waveform of the sound").waitForExist();
+    // The agent works on a copy of its own.
+    assert.equal((await call("inspect_session")).source, "working copy");
     const original = await call("describe_sound", { label: "zap" });
+    assert.equal(typeof original.overCeilingDb, "number");
     assert.equal(original.frames, 14400);
     assert.ok(original.centroidHz > 0);
     await call("edit_sound", { revision: start.revision, lowpassHz: 900 }, true);
@@ -743,12 +747,45 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
       (await call("inspect_session")).sound.graph.nodes.find((n) => n.id === out.id).module.gain,
       0.2,
     );
+    // A saved sound opens as the modules it was made from.
+    const reopened = await call("open_sound", { revision: adjusted.revision, assetId: saved.assetId });
+    const modules = (await call("inspect_session")).sound.graph.nodes.map((n) => n.module.type);
+    assert.ok(modules.length > 2 && !modules.includes("sample"), modules.join());
+
+    // Arrangement changes, each against the revision before it.
+    let song = await call("inspect_arrangement");
+    const change = async (action, args, fails = false) => {
+      const next = await call(
+        "edit_arrangement",
+        { revision: song.arrangementRevision, action, ...args },
+        fails,
+      );
+      if (!fails) song = next;
+    };
+    const mine = () => song.tracks.find((t) => t.name === "Agent");
+    await change("add_track", { name: "Agent" });
+    await change("add_clip", { trackId: mine().id, assetId: saved.assetId, startSecs: 0 });
+    await change("add_clip", { trackId: mine().id, assetId: saved.assetId, startSecs: 0.1 }, true);
+    const clipId = mine().clips[0].id;
+    await change("move_clip", { clipId, startSecs: 2 });
+    assert.equal(mine().clips[0].startSecs, 2);
+    const stale = song.arrangementRevision;
+    await change("replace_clip", { clipId, assetId: toneId });
+    assert.equal(mine().clips[0].assetId, toneId);
+    await call("edit_arrangement", { revision: stale, action: "remove_clip", clipId }, true);
+    song = await call("undo_arrangement", { revision: song.arrangementRevision });
+    assert.equal(mine().clips[0].assetId, saved.assetId);
+    await change("remove_clip", { clipId });
+    assert.equal(mine().clips.length, 0);
+
     const sampled = await call("create_sound", {
-      revision: adjusted.revision,
+      revision: reopened.revision,
       assetId: saved.assetId,
       seed: 8,
     });
     assert.equal((await call("describe_sound")).frames, saved.frames);
+    await call("show_sound", { revision: sampled.revision });
+    await label(browser, "Waveform of the sound").waitForExist();
     await button(browser, "Auto-play").click();
     await addModule(browser, "Echo").click();
     await call("edit_sound", { revision: sampled.revision, gain: 0.4 }, true);

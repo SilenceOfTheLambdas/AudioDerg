@@ -7,8 +7,10 @@ import { useEditor } from "../editor/store.ts";
 import { useLibrary } from "../library/store.ts";
 import { CONTROLS } from "../sfx/controls.ts";
 import { addModule, changeModule, MAX_NODES, outputOf } from "../sfx/graph.ts";
-import { isGenerating, presetDefaults, type Sound, useSfx } from "../sfx/store.ts";
+import { isGenerating, presetDefaults, requestOf, type Sound, useSfx } from "../sfx/store.ts";
 import { designSound, starters } from "../synth/design.ts";
+import { arrangementTools } from "./arrangement.ts";
+import { ToolError } from "./error.ts";
 
 type Args = McpCall["args"];
 let revision = 0;
@@ -17,7 +19,7 @@ useSfx.subscribe((s, p) => {
     revision++;
 });
 
-export class ToolError extends Error {}
+export { ToolError };
 
 function asset(id: string) {
   const found = useLibrary.getState().library.assets.find((a) => a.id === id);
@@ -129,6 +131,29 @@ function setParameter(sound: Sound, { nodeId, key, value }: Args): Sound {
   return { ...sound, graph: changeModule(sound.graph, node.id, { [key]: value }) };
 }
 
+/** A saved sound as the modules it was made from. */
+async function openAsset(id: string): Promise<{ sound: Sound; note?: string }> {
+  const source = asset(id);
+  const { request } = source;
+  if (!request)
+    throw new ToolError("That sound has no recipe, such as an import. Use create_sound with its assetId.");
+  const graph = await ipc.soundGraph(request, source.variation ?? 0);
+  const { presetId, durationSecs, randomness, seed } = request;
+  // Layers become a graph with the pitch already in it.
+  const pitch = request.graph ? request.pitch : 0;
+  return {
+    sound: { presetId, durationSecs, randomness, seed, pitch, graph },
+    ...(source.edits.length && { note: "Its library edits, such as trim, are not part of the modules." }),
+  };
+}
+
+/** What the Sound view holds, if it is a graph. */
+function shown(): Sound | null {
+  const { mode, sound } = useSfx.getState();
+  return mode === "graph" ? sound : null;
+}
+
+/** The Sound view's render. */
 function target() {
   const { generation, selected } = useSfx.getState();
   if (!generation || isGenerating())
@@ -177,6 +202,9 @@ export function summary({ name, args }: McpCall, result: object): string {
       .join(", ");
   }
   if (name === "create_sound") return `Made a new sound from ${args.presetId ?? args.design ?? "an asset"}`;
+  if (name === "open_sound")
+    return args.assetId ? "Opened a saved sound to work on" : "Copied your sound to work on";
+  if (name === "edit_arrangement") return `Arrangement: ${args.action?.replace("_", " ")}`;
   if (name === "set_parameter") return `Set ${args.key} of module ${args.nodeId} to ${args.value}`;
   if (name === "edit_sound") {
     const changed = Object.entries(args).filter(([key]) => key !== "revision");
@@ -188,29 +216,60 @@ export function summary({ name, args }: McpCall, result: object): string {
     describe_sound: args.label ? `Measured the sound as “${args.label}”` : "Measured a sound",
     preview_sound: "Played the sound",
     stop_playback: "Stopped playback",
+    inspect_arrangement: "Looked at the arrangement",
+    undo_arrangement: "Undid its last arrangement change",
+    show_sound: "Put its sound in the Sound view",
     undo_sound: "Undid its last edit",
   };
   return plain[name] ?? name;
 }
 
-/** Reports and undo permission live only for one user grant. */
-export function sessionTools(projectId: string, edit: boolean, active: () => boolean) {
+/** Reports, the working copy and undo permission live only for one user grant. */
+export function sessionTools(
+  projectId: string,
+  edit: boolean,
+  active: () => boolean,
+  onWork: (sound: Sound) => void = () => {},
+) {
   const reports = new Map<string, Report>();
-  const undo: Sound[] = [];
+  // The agent's own sound and render: the Sound view is left as the user has it.
+  let work: { sound: Sound; generation: number } | null = null;
+  const past: Sound[] = [];
   function check(expected?: number) {
     if (!active() || useStore.getState().app?.project?.id !== projectId)
       throw new ToolError("Access revoked.");
     if (expected !== undefined && (expected !== revision || isGenerating()))
       throw new ToolError("Sound changed or still rendering. Call inspect_session again.");
   }
-  return async ({ name, args }: McpCall): Promise<object> => {
+  const arrange = arrangementTools(() => check());
+  const playable = () =>
+    work ? { kind: "variation" as const, generation: work.generation, index: 0 } : target();
+
+  /** Render a new working copy; the last one stays if it cannot be made. */
+  async function become(sound: Sound) {
+    const at = revision;
+    const generation = await ipc.agentRender(requestOf(sound, 1));
+    check(at);
+    work = { sound, generation: generation.id };
+    revision++;
+    onWork(sound);
+  }
+  const status = () => ({
+    revision,
+    seed: work?.sound.seed,
+    durationSecs: work?.sound.durationSecs,
+    canUndo: past.length > 0,
+  });
+
+  return async (call: McpCall): Promise<object> => {
+    const { name, args } = call;
     check();
     const sfx = useSfx.getState();
     const app = useStore.getState();
     if (name === "inspect_session") {
       const { library, selectedId } = useLibrary.getState();
       const offset = args.offset ?? 0;
-      const graph = sfx.mode === "graph" ? sfx.sound : null;
+      const sound = work?.sound ?? shown();
       return {
         project: app.app?.project?.name,
         workspace: app.workspace,
@@ -219,19 +278,19 @@ export function sessionTools(projectId: string, edit: boolean, active: () => boo
         selectedAssetId: app.workspace === "Audio Editor" ? useEditor.getState().assetId : selectedId,
         mode: sfx.mode,
         rendering: isGenerating(),
-        presetId: graph?.presetId ?? sfx.form.presetId,
-        sound: graph,
+        presetId: sound?.presetId ?? sfx.form.presetId,
+        sound,
+        source: work ? "working copy" : "sound view",
         controls: Object.fromEntries(
-          [...new Set(graph?.graph.nodes.map((n) => n.module.type))].map((kind) => [
+          [...new Set(sound?.graph.nodes.map((n) => n.module.type))].map((kind) => [
             kind,
             CONTROLS[kind]?.map(([, key, min, max, step, unit]) => ({ key, min, max, step, unit })) ?? [],
           ]),
         ),
-
         selectedModule: sfx.picked,
         variation: sfx.selected,
-        hasRender: !!sfx.generation,
-        canUndo: !!graph && undo.at(-1) === graph,
+        hasRender: !!(work || sfx.generation),
+        canUndo: past.length > 0,
         playback: useTransport.getState().state.status,
         presets: sfx.presets,
         assets: library.assets
@@ -244,7 +303,7 @@ export function sessionTools(projectId: string, edit: boolean, active: () => boo
     if (name === "describe_sound") {
       const { assetId, label } = args;
       const at = revision;
-      const report = await ipc.describe(assetId ? { kind: "asset", id: asset(assetId).id } : target());
+      const report = await ipc.describe(assetId ? { kind: "asset", id: asset(assetId).id } : playable());
       check(assetId ? undefined : at);
       if (label) {
         reports.delete(label);
@@ -260,6 +319,7 @@ export function sessionTools(projectId: string, edit: boolean, active: () => boo
         throw new ToolError("Describe both renders with labels first. Only the last 16 are kept.");
       return compare(a, b);
     }
+    if (name === "inspect_arrangement") return arrange(call);
     if (!edit) throw new ToolError("Inspection only.");
     if (name === "stop_playback") {
       await ipc.stop();
@@ -267,15 +327,19 @@ export function sessionTools(projectId: string, edit: boolean, active: () => boo
     }
     if (app.dialog) throw new ToolError("Close the project dialog first.");
     if (args.revision === undefined) throw new ToolError("Supply the current revision.");
+    // The arrangement counts its own revisions.
+    if (name === "edit_arrangement" || name === "undo_arrangement") return arrange(call);
     check(args.revision);
     if (name === "preview_sound") {
-      const source = target();
+      const source = playable();
       await ipc.play(source, { repeat: false });
-      useTransport.setState({ loaded: `variation:${source.generation}:${source.index}` });
+      useTransport.setState({
+        loaded: work ? "agent" : `variation:${source.generation}:${source.index}`,
+      });
       return { playing: true, revision };
     }
     if (name === "save_variation") {
-      const source = target();
+      const source = playable();
       if (!args.name) throw new ToolError("Give the new asset a name.");
       const saved = await ipc.saveVariation(source.generation, source.index, args.name, projectId);
       check();
@@ -283,37 +347,38 @@ export function sessionTools(projectId: string, edit: boolean, active: () => boo
       useStore.setState({ notice: `MCP saved “${saved.name}” to the library` });
       return { assetId: saved.id, name: saved.name, frames: saved.frames, revision };
     }
-    const before = sfx.sound;
-    let desired: Sound;
-    if (name === "undo_sound") {
-      const previous = sfx.past.at(-1);
-      if (!before || undo.at(-1) !== before || !previous || sfx.mode !== "graph")
-        throw new ToolError("No current agent edit to undo.");
-      desired = previous;
-      undo.pop();
-      app.show("Sound FX Studio");
-      await sfx.undo(false);
-    } else {
-      if (name === "create_sound") desired = await createSound(args);
-      else if (name === "set_parameter" && before && sfx.mode === "graph")
-        desired = setParameter(before, args);
-      else if (name === "edit_sound" && before && sfx.mode === "graph") desired = edited(before, args);
-      else throw new ToolError("Create or open a graph first.");
-      check(args.revision);
-      if (undo.at(-1) !== before) undo.length = 0;
-      if (before) undo.push(desired);
-      if (undo.length > 100) undo.shift();
-      await sfx.openSound(desired);
+    if (name === "show_sound") {
+      if (!work) throw new ToolError("There is no working copy to show.");
+      await sfx.openSound(work.sound);
+      return status();
     }
-    check();
-    if (useSfx.getState().sound !== desired)
-      throw new ToolError("Sound changed during render. Inspect again.");
-    target();
-    return {
-      revision,
-      seed: desired.seed,
-      durationSecs: desired.durationSecs,
-      canUndo: undo.at(-1) === desired,
-    };
+    if (name === "undo_sound") {
+      const previous = past.at(-1);
+      if (!previous) throw new ToolError("No current agent edit to undo.");
+      await become(previous);
+      past.pop();
+      return status();
+    }
+    const before = work?.sound;
+    let desired: Sound;
+    let note: string | undefined;
+    if (name === "create_sound") desired = await createSound(args);
+    else if (name === "open_sound" && args.assetId)
+      ({ sound: desired, note } = await openAsset(args.assetId));
+    else {
+      const base = name === "open_sound" ? shown() : (before ?? shown());
+      if (!base) throw new ToolError("Create or open a sound first.");
+      if (name === "open_sound") desired = base;
+      else if (name === "set_parameter") desired = setParameter(base, args);
+      else if (name === "edit_sound") desired = edited(base, args);
+      else throw new ToolError("Unknown tool.");
+    }
+    check(args.revision);
+    // The first change to a copy of the user's sound can be undone too.
+    const previous = before ?? (name === "set_parameter" || name === "edit_sound" ? shown() : null);
+    await become(desired);
+    if (previous) past.push(previous);
+    if (past.length > 100) past.shift();
+    return { ...status(), ...(note && { note }) };
   };
 }

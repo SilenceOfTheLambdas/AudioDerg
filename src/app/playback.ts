@@ -46,6 +46,7 @@ export function playingName(loaded: string | null): string | null {
   if (!loaded) return null;
   if (loaded === "song") return "Arrangement";
   if (loaded === "scene") return "Soundscape";
+  if (loaded === "agent") return "Agent’s sound";
   const [kind, id = "", index] = loaded.split(":");
   if (kind === "asset") return useLibrary.getState().library.assets.find((a) => a.id === id)?.name ?? null;
   if (kind === "pattern") {

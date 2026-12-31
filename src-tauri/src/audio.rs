@@ -47,6 +47,8 @@ struct Variation {
     /// What makes this variation again.
     request: GenerateRequest,
     index: u32,
+    /// Decibels the peak guard took off.
+    limited_db: f64,
 }
 
 /// Asset id, the edits it was rendered with, and the result.
@@ -94,15 +96,16 @@ struct Sounds {
     before: (u32, Vec<Variation>),
     // One Synth preview, independent of the current Sound FX batch.
     synth: Option<(u32, Variation)>,
+    // An agent's working copy, so it never displaces what is on screen.
+    agent: Option<(u32, Variation)>,
 }
 
 impl Sounds {
     fn variation(&self, id: u32, index: u32) -> Result<&Variation> {
-        if let Some((preview, sound)) = &self.synth
-            && *preview == id
-            && index == 0
-        {
-            return Ok(sound);
+        for (held, sound) in [&self.synth, &self.agent].into_iter().flatten() {
+            if *held == id && index == 0 {
+                return Ok(sound);
+            }
         }
         let set = if self.generation == id {
             &self.variations
@@ -397,6 +400,7 @@ fn from_preset(request: &GenerateRequest) -> Result<Vec<Made>> {
                 engine_version: ad_dsp::ENGINE_VERSION,
                 request: request.clone(),
                 index,
+                limited_db: info.limited_db,
             };
             Ok((info, variation))
         })
@@ -463,6 +467,7 @@ fn from_graph(
                     ..request.clone()
                 },
                 index: 0,
+                limited_db: info.limited_db,
             };
             Ok((info, variation))
         })
@@ -477,8 +482,13 @@ pub fn generate(
     request: GenerateRequest,
     live: Option<bool>,
     synth: Option<bool>,
+    agent: Option<bool>,
 ) -> Result<Generation> {
     let preview = synth.unwrap_or(false);
+    let apart = agent.unwrap_or(false);
+    if apart && request.variations != 1 {
+        return Err(invalid("An agent renders one sound at a time."));
+    }
     if preview && (request.variations != 1 || request.graph.is_none()) {
         return Err(invalid("A Synth preview needs one graph."));
     }
@@ -490,14 +500,16 @@ pub fn generate(
         Some(graph) => from_graph(&audio, &session, &request, graph)?,
         None => from_preset(&request)?,
     };
-    if !live.unwrap_or(false) {
+    if !live.unwrap_or(false) && !apart {
         audio.engine.stop();
     }
     let (info, mut variations): (Vec<_>, Vec<_>) = made.into_iter().unzip();
     let mut sounds = lock(&audio.sounds);
     sounds.next_id += 1;
     let id = sounds.next_id;
-    if preview {
+    if apart {
+        sounds.agent = Some((id, variations.pop().ok_or_else(gone)?));
+    } else if preview {
         sounds.synth = Some((id, variations.pop().ok_or_else(gone)?));
     } else {
         let replaced = (
@@ -753,8 +765,10 @@ pub fn describe_sound(
     target: PlayTarget,
 ) -> Result<serde_json::Value> {
     let prepared = audio.target(&session, &target)?;
-    Ok(ad_media::describe(
-        &prepared.clip.samples,
-        prepared.clip.channels,
-    ))
+    let mut report = ad_media::describe(&prepared.clip.samples, prepared.clip.channels);
+    if let PlayTarget::Variation { generation, index } = target {
+        let over = lock(&audio.sounds).variation(generation, index)?.limited_db;
+        ad_media::note_overload(&mut report, over);
+    }
+    Ok(report)
 }
