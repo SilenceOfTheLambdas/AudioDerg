@@ -1024,6 +1024,9 @@ test("save over a sound, then bring the old one back", { timeout: 120_000 }, asy
     browser.$(`//*[@aria-label="Sound state" and normalize-space(.)="${text}"]`).waitForExist();
   const notice = (text) => browser.$(`//*[@role="status" and contains(., "${text}")]`).waitForExist();
   await workspace("Sounds");
+  // Not about playback: with no sound server, as in CI, the error from auto-play
+  // would take the place of the messages this waits for.
+  await button(browser, "Auto-play").click();
   await label(browser, "New sound").selectByAttribute("value", "blank");
   await state("New, not in library");
   await label(browser, "Sound name").setValue("Versioned");
