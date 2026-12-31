@@ -92,6 +92,7 @@ beforeEach(() => {
       audioDevice: "",
       bufferSize: 512,
       volume: 0.8,
+      mcpOnOpen: "off",
     },
   };
   mockIPC((command, args) => {

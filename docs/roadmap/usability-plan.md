@@ -88,4 +88,4 @@ A bar at the top says **Editing “Shot” from track Shot** with **Back to time
 
 ## Not included
 
-Third-party licence notices and an About screen (still needed before sharing the RPM), effects on tracks, and editing how a curve pushes a control through MCP.
+Effects on tracks, and editing how a curve pushes a control through MCP.

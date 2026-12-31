@@ -28,6 +28,7 @@ async function mockBackend(page: Page, open: boolean) {
         audioDevice: "",
         bufferSize: 512,
         volume: 0.8,
+        mcpOnOpen: "off",
       },
     };
     const preset = { durationSecs: 0.5, intensity: 60, texture: 40, randomness: 25 };
@@ -260,6 +261,17 @@ async function mockBackend(page: Page, open: boolean) {
         return { frames: 96000, channels: [wave, wave] };
       }
       if (command === "export_history") return [];
+      if (command === "mcp_setup" || command === "mcp_register") {
+        const state = command === "mcp_register" ? "added" : "absent";
+        return {
+          command: "/usr/bin/audioderg",
+          args: ["--mcp"],
+          clients: [
+            { id: "claude", name: "Claude Code", state },
+            { id: "codex", name: "Codex", state: "missing" },
+          ],
+        };
+      }
       if (command === "asset_usage") return { clips: 2, tracks: ["Drums"], patterns: [] };
       if (command === "update_settings") {
         state.settings = (args as unknown as { settings: typeof state.settings }).settings;
@@ -973,6 +985,20 @@ for (const [width, height] of [
       await page.screenshot({ path: `test-results/shots/${width}-about-licences.png` });
       await about.getByRole("button", { name: "Close" }).click();
       await expect(about).toHaveCount(0);
+    });
+
+    test("MCP clients are set up from Settings, by button or by hand", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      const list = page.getByRole("list", { name: "MCP clients" });
+      await expect(list).toContainText("Not found on this computer");
+      await list.getByRole("button", { name: "Add to Claude Code" }).click();
+      await expect(list.getByRole("button", { name: "Remove from Claude Code" })).toBeVisible();
+      await page.getByText("Set up by hand").click();
+      await expect(page.getByLabel("MCP configuration")).toHaveValue(/"--mcp"/);
+      await page.getByRole("button", { name: "Copy configuration" }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/shots/${width}-mcp.png` });
     });
 
     test("settings and the new project dialog", async ({ page }) => {

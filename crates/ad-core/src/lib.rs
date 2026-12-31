@@ -71,6 +71,51 @@ pub struct AppSettings {
     pub buffer_size: u32,
     /// Output volume, 0 to 1.
     pub volume: f32,
+    /// Whether opening a project lets MCP clients in without being asked.
+    pub mcp_on_open: McpOnOpen,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum McpOnOpen {
+    #[default]
+    Off,
+    /// Clients may look but not change anything.
+    Inspect,
+    Edit,
+}
+
+/// How an MCP client's settings stand with respect to this app.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum McpClientState {
+    /// The client's program was not found.
+    Missing,
+    Absent,
+    Added,
+    /// An entry of our name that starts something else.
+    Different,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct McpClient {
+    pub id: String,
+    pub name: String,
+    pub state: McpClientState,
+}
+
+/// What a client needs to start the MCP helper.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct McpSetup {
+    pub command: String,
+    pub args: Vec<String>,
+    pub clients: Vec<McpClient>,
 }
 
 impl Default for AppSettings {
@@ -84,6 +129,7 @@ impl Default for AppSettings {
             audio_device: String::new(),
             buffer_size: 512,
             volume: 0.8,
+            mcp_on_open: McpOnOpen::Off,
         }
     }
 }

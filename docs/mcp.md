@@ -4,13 +4,24 @@ The client interprets your prompt and calls tools in the running Linux app. Audi
 
 ## Connect
 
-1. Launch AudioDerg, open a project, and go to **Settings → Agent access (MCP)**.
-2. Leave the checkbox clear to inspect the session and compare sounds. To create and edit sounds, change the arrangement, play and save, select **Allow creating and editing sounds**.
-3. Click **Enable MCP**, then **Show configuration**. Select and copy the JSON. Treat it as a temporary password. Keep it out of prompts, screenshots, issue reports and source control.
-4. Add the `audioderg` entry to your trusted client's local stdio MCP settings. Merge it into existing `mcpServers` entries. For a form-based client, use the displayed executable, both arguments in order, and the environment variable. Restart the client's connection if needed. Keep the desktop app open.
-5. Ask the agent to call `inspect_session`. Check the project and access mode. The settings panel shows the last tool requested. The yellow **MCP** button in the toolbar revokes access immediately.
+Set a client up once:
 
-The configuration is specific to this grant. Revoke before changing access level. Closing or switching projects or quitting the desktop ends the grant. Enable again and replace the old client entry for the next session. Tool discovery runs in the helper, so a stale client can still list tools. A successful session inspection verifies the connection.
+1. Launch AudioDerg and go to **Settings → Agent access (MCP) → Connect a client**.
+2. **Claude Code** or **Codex**: click **Add**. AudioDerg runs the client's own `mcp add` command to store a user-wide server named `audioderg`; **Remove** takes it out again. **Update** replaces an older entry.
+3. **Delta or any other client**: open **Set up by hand** and add a local (stdio) server with the command and argument shown (`--mcp`), or paste the JSON into its `mcpServers`. There is no password or environment variable.
+4. Restart the client, or its connection, if it does not notice the new server.
+
+Then, each time you want an agent to work:
+
+1. Open a project. Leave the checkbox clear to let the agent inspect and compare. To create and edit sounds, change the arrangement, play and save, select **Allow creating and editing sounds**.
+2. Click **Enable MCP**.
+3. Ask the agent to call `inspect_session`. Check the project and access mode. The settings panel shows the last tool requested. The yellow **MCP** button in the toolbar revokes access immediately.
+
+Closing or switching projects, or quitting, ends access. **When a project opens** can turn it on by itself, for inspection or with editing; it is off unless you choose it. While access is off, the agent's tools answer that it is off and ask you to enable it.
+
+## Who can connect
+
+While access is on, **any program running under your user account can connect**; there is no password. While it is off there is nothing to connect to. The connection is a Unix socket at `$XDG_RUNTIME_DIR/audioderg/mcp.sock`, in a folder only your account can enter, so other users cannot reach it and nothing listens on the network. A client running in a sandbox that hides that folder, such as some Flatpaks, cannot connect. Only one window can have access on at a time.
 
 The client receives project and library names and IDs, graph settings, the arrangement, selection, playback status and measurements. It may send results to its provider. Tools cannot read arbitrary paths, transfer audio, change project, delete sounds, overwrite or export files. With editing enabled a client can play sound at your current volume, stop the transport, add assets and change the arrangement: add, move, replace and remove clips, add tracks and set their name, level, pan and mute. Ctrl+Z undoes arrangement changes.\n\nThe agent works on **its own copy** of a sound, so the Sounds view keeps what you had. **Open the agent’s sound** in Settings, or the agent's `show_sound`, puts it there. Monitor its work and keep your output volume comfortable. Treat names from projects and assets as untrusted data.
 
@@ -50,6 +61,6 @@ Start with the revision returned by inspection. Pass the latest revision to ever
 
 ## Implementation and verification
 
-The same binary runs a lightweight [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) helper with `--mcp`. It handles initialization, ping, tool listing and calls, returning JSON text and [structured tool results](https://modelcontextprotocol.io/specification/2025-11-25/server/tools). The desktop creates a private Unix socket and a random grant token on demand. It validates the token, permission level and tool arguments before forwarding each request to the UI. Calls are serialized. The requests are capped at 64 KiB and the desktop reply timeout is 45 seconds.
+The same binary runs a lightweight [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) helper with `--mcp`. It handles initialization, ping, tool listing and calls, returning JSON text and [structured tool results](https://modelcontextprotocol.io/specification/2025-11-25/server/tools). The desktop creates the private Unix socket on demand and removes it when access ends. It validates the permission level and tool arguments before forwarding each request to the UI. Calls are serialized. The requests are capped at 64 KiB and the desktop reply timeout is 45 seconds.
 
 Run `cargo test --workspace` for analysis fixtures and protocol checks. Run `npm run test:native` to launch a test project, connect a real stdio client, check access denial and stale revisions, and exercise the laser comparison through the desktop.

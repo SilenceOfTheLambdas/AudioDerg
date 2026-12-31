@@ -14,13 +14,10 @@ use tauri::Manager;
 
 fn main() {
     let mut args = std::env::args_os().skip(1);
+    // Anything after it, such as the socket path older setups gave, is ignored.
     if args.next().as_deref() == Some(std::ffi::OsStr::new("--mcp")) {
-        if let Some(path) = args.next() {
-            if let Err(e) = mcp::serve(std::path::Path::new(&path)) {
-                eprintln!("MCP: {e}");
-            }
-        } else {
-            eprintln!("Use the MCP configuration from AudioDerg Settings.");
+        if let Err(e) = mcp::socket_path().and_then(|path| mcp::serve(&path)) {
+            eprintln!("MCP: {e}");
         }
         return;
     }
@@ -75,6 +72,9 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             mcp::grant_mcp,
+            mcp::clients::mcp_setup,
+            mcp::clients::mcp_register,
+            mcp::clients::mcp_unregister,
             mcp::revoke_mcp,
             mcp::mcp_reply,
             audio::describe_sound,

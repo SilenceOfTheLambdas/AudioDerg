@@ -17,6 +17,7 @@ import type { Generation } from "../generated/Generation.ts";
 import type { Graph } from "../generated/Graph.ts";
 import type { ImportReport } from "../generated/ImportReport.ts";
 import type { Library } from "../generated/Library.ts";
+import type { McpSetup } from "../generated/McpSetup.ts";
 import type { Mood } from "../generated/Mood.ts";
 import type { Peaks } from "../generated/Peaks.ts";
 import type { PlayTarget } from "../generated/PlayTarget.ts";
@@ -69,7 +70,10 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 
 export const ipc = {
   grantMcp: (projectId: string, edit: boolean, receive: (message: McpCall) => void) =>
-    call<object>("grant_mcp", { projectId, edit, channel: new Channel<McpCall>(receive) }),
+    call<null>("grant_mcp", { projectId, edit, channel: new Channel<McpCall>(receive) }),
+  mcpSetup: () => call<McpSetup>("mcp_setup"),
+  mcpRegister: (id: string) => call<McpSetup>("mcp_register", { id }),
+  mcpUnregister: (id: string) => call<McpSetup>("mcp_unregister", { id }),
   revokeMcp: () => call<null>("revoke_mcp"),
   mcpReply: (id: number, result: object) => call<null>("mcp_reply", { id, result }),
   describe: (target: PlayTarget) => call<Report>("describe_sound", { target }),

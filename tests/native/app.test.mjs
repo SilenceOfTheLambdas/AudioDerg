@@ -19,6 +19,29 @@ const shots = "test-results/native";
 mkdirSync(shots, { recursive: true });
 const running = new Set();
 
+// Stand-ins for the MCP clients, so that the tests never touch real settings.
+const bin = join(work, "bin");
+mkdirSync(bin);
+for (const client of ["claude", "codex"]) {
+  const entry = join(work, `${client}-entry`);
+  writeFileSync(
+    join(bin, client),
+    `#!/usr/bin/env node
+const { existsSync, readFileSync, unlinkSync, writeFileSync } = require("node:fs");
+const entry = ${JSON.stringify(entry)};
+const args = process.argv.slice(2);
+const [, verb] = args;
+if (verb === "add") {
+  const [command, ...rest] = args.slice(args.indexOf("--") + 1);
+  writeFileSync(entry, "  Command: " + command + "\\n  Args: " + rest.join(" ") + "\\n");
+} else if (!existsSync(entry)) process.exit(1);
+else if (verb === "get") process.stdout.write(readFileSync(entry));
+else unlinkSync(entry);
+`,
+    { mode: 0o755 },
+  );
+}
+
 const freePort = () =>
   new Promise((resolve) => {
     const server = createServer().listen(0, "127.0.0.1", () => {
@@ -30,7 +53,12 @@ const freePort = () =>
 async function launch() {
   const port = await freePort();
   const app = spawn(BINARY, {
-    env: { ...process.env, AUDIODERG_CONFIG_DIR: config, TAURI_WEBDRIVER_PORT: String(port) },
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      AUDIODERG_CONFIG_DIR: config,
+      TAURI_WEBDRIVER_PORT: String(port),
+    },
     stdio: ["ignore", "inherit", "inherit"],
   });
   const exited = new Promise((resolve) => app.once("close", resolve));
@@ -646,17 +674,15 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
   await browser.waitUntil(async () => (await rows()) === count + 1, { timeout: 15000 });
   await settings();
   await button(browser, "Enable MCP").waitForExist();
-  const connect = async (writable) => {
-    if (writable) await browser.$('//label[contains(., "creating and editing")]/input').click();
-    await button(browser, "Enable MCP").click();
-    await button(browser, "Show configuration").waitForExist();
-    await button(browser, "Show configuration").click();
-    const config = JSON.parse(await label(browser, "MCP configuration").getValue()).mcpServers.audioderg;
-    await button(browser, "Hide configuration").click();
-    assert.equal(config.command, resolve(BINARY));
-    assert.equal(config.args[0], "--mcp");
-    const child = spawn(BINARY, config.args, {
-      env: { ...process.env, AUDIODERG_MCP_TOKEN: config.env.AUDIODERG_MCP_TOKEN },
+  // Set up once, by hand here, before any access is granted.
+  await browser.$('//summary[contains(., "Set up by hand")]').click();
+  const given = JSON.parse(await label(browser, "MCP configuration").getValue()).mcpServers.audioderg;
+  assert.equal(given.command, resolve(BINARY));
+  assert.deepEqual(given.args, ["--mcp"]);
+  assert.equal(given.env, undefined);
+  const start = () => {
+    const child = spawn(BINARY, given.args, {
+      env: { ...process.env, AUDIODERG_CONFIG_DIR: config },
     });
     const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
     let id = 0;
@@ -672,17 +698,33 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
       assert.equal(!!result.isError, fails, `${name}: ${result.content[0].text.slice(0, 160)}`);
       return result.structuredContent;
     };
-    const hello = await request("initialize", {
-      protocolVersion: "2025-11-25",
-      clientInfo: { name: "native-test", version: "1" },
-      capabilities: {},
-    });
-    assert.equal(hello.serverInfo.name, "audioderg");
-    child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
-    const { tools } = await request("tools/list", {});
-    assert.ok(tools.some((tool) => tool.name === "create_sound"));
-    return { call, close: () => child.stdin.end() };
+    const open = async () => {
+      const hello = await request("initialize", {
+        protocolVersion: "2025-11-25",
+        clientInfo: { name: "native-test", version: "1" },
+        capabilities: {},
+      });
+      assert.equal(hello.serverInfo.name, "audioderg");
+      child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+      const { tools } = await request("tools/list", {});
+      assert.ok(tools.some((tool) => tool.name === "create_sound"));
+    };
+    return { open, request, call, close: () => child.stdin.end() };
   };
+  const connect = async (writable) => {
+    if (writable) await browser.$('//label[contains(., "creating and editing")]/input').click();
+    await button(browser, "Enable MCP").click();
+    await button(browser, "Revoke access").waitForExist();
+    const client = start();
+    await client.open();
+    return client;
+  };
+  // One process from start to finish, as a client would keep it.
+  const early = start();
+  await early.open();
+  const off = await early.request("tools/call", { name: "inspect_session", arguments: {} });
+  assert.ok(off.isError);
+  assert.match(off.content[0].text, /access is off/);
   let toneId;
   const reader = await connect(false);
   try {
@@ -702,6 +744,7 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
       { presetId: "scifi.laser", seed: 42, revision: session.revision },
       true,
     );
+    assert.equal((await early.call("inspect_session")).access, "inspect");
     await button(browser, "Revoke access").click();
     await reader.call("inspect_session", {}, true);
   } finally {
@@ -806,8 +849,43 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
     await menu(browser, "Close project");
     await button(browser, "New project").waitForExist();
     await call("inspect_session", {}, true);
+
+    // Access can be set to come on with a project.
+    // The driver does not report a choice from this list, so the event is sent here.
+    const onOpen = (value) =>
+      browser.execute((value) => {
+        const list = [...document.querySelectorAll("select")].find((s) =>
+          s.querySelector('[value="inspect"]'),
+        );
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(list, value);
+        list.dispatchEvent(new Event("change", { bubbles: true }));
+      }, value);
+    await settings();
+    await onOpen("inspect");
+    await browser.waitUntil(() => readFileSync(prefs, "utf8").includes('"mcpOnOpen": "inspect"'));
+    await menu(browser, "Open project");
+    await (await field(browser, "Project folder (.adproj)")).setValue(join(projects, "Native Check.adproj"));
+    await button(browser, "Open").click();
+    await browser.$('//header//button[@aria-label="Revoke MCP access (inspection only)"]').waitForExist();
+    assert.equal((await early.call("inspect_session")).access, "inspect");
+    await settings();
+    await onOpen("off");
+    await button(browser, "Revoke access").click();
+    await early.call("inspect_session", {}, true);
+
+    // Clients are set up and removed with a button.
+    await label(browser, "Add to Claude Code").click();
+    await label(browser, "Remove from Claude Code").waitForExist();
+    assert.match(readFileSync(join(work, "claude-entry"), "utf8"), /Args: --mcp\n/);
+    await label(browser, "Add to Codex").click();
+    await label(browser, "Remove from Codex").waitForExist();
+    await label(browser, "Remove from Codex").click();
+    await label(browser, "Add to Codex").waitForExist();
+    assert.ok(!existsSync(join(work, "codex-entry")));
+    await browser.saveScreenshot(join(shots, "mcp-setup.png"));
   } finally {
     writer.close();
+    early.close();
   }
   await app.quit();
 });

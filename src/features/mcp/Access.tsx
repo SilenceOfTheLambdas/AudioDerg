@@ -2,12 +2,14 @@ import { Unplug } from "lucide-react";
 import { useState } from "react";
 import { create } from "zustand";
 import { Button } from "../../design-system/Button.tsx";
+import type { McpOnOpen } from "../../generated/McpOnOpen.ts";
 import { ipc, type McpCall } from "../../lib/ipc.ts";
 import { guard, useStore } from "../../lib/store.ts";
 import { type Sound, useSfx } from "../sfx/store.ts";
+import { ClientSetup } from "./Setup.tsx";
 import { sessionTools, summary, ToolError } from "./tools.ts";
 
-type Grant = { config: object; edit: boolean };
+type Grant = { edit: boolean };
 type Access = {
   grant: Grant | null;
   busy: boolean;
@@ -35,6 +37,8 @@ useStore.subscribe((s, previous) => {
     // The native session has already revoked on close/adopt.
     ++epoch;
     access.setState(none);
+    const onOpen = s.app?.settings.mcpOnOpen;
+    if (next && onOpen && onOpen !== "off") void enable(next.id, onOpen === "edit");
   }
 });
 
@@ -74,8 +78,8 @@ async function enable(projectId: string, edit: boolean) {
   };
   access.setState({ busy: true });
   await guard(async () => {
-    const config = await ipc.grantMcp(projectId, edit, receive);
-    if (active()) access.setState({ grant: { config, edit } });
+    await ipc.grantMcp(projectId, edit, receive);
+    if (active()) access.setState({ grant: { edit } });
   });
   if (active()) access.setState({ busy: false });
 }
@@ -97,8 +101,30 @@ export function AgentAccess() {
   // Offered while the agent has something the Sound view does not show.
   const unseen = useSfx((s) => made !== null && s.sound !== made);
   const [edit, setEdit] = useState(false);
-  const [reveal, setReveal] = useState(false);
-  if (!project) return <p className="text-text-muted">Open a project to grant a local agent access.</p>;
+  const onOpen = useStore((s) => s.app?.settings.mcpOnOpen ?? "off");
+  const changeSettings = useStore((s) => s.changeSettings);
+  const choice = (
+    <label className="flex flex-wrap items-center gap-3">
+      When a project opens
+      <select
+        value={onOpen}
+        onChange={(e) => void changeSettings({ mcpOnOpen: e.target.value as McpOnOpen })}
+        className="control"
+      >
+        <option value="off">Leave MCP off</option>
+        <option value="inspect">Enable MCP, inspection only</option>
+        <option value="edit">Enable MCP with editing</option>
+      </select>
+    </label>
+  );
+  if (!project)
+    return (
+      <>
+        <p className="text-text-muted">Open a project to grant a local agent access.</p>
+        {choice}
+        <ClientSetup />
+      </>
+    );
   return (
     <>
       <p className="text-text-muted">
@@ -112,23 +138,10 @@ export function AgentAccess() {
             <strong>{grant.edit ? "Editing enabled" : "Inspection only"}</strong>
             <Button onClick={() => void revoke()}>Revoke access</Button>
           </div>
-          <p>
-            Paste this temporary stdio configuration into your client. It contains a private token. Closing or
-            switching projects ends access.
+          <p className="text-text-muted">
+            While this is on, any program running under your account can connect. Closing or switching
+            projects ends access.
           </p>
-          <Button aria-expanded={reveal} onClick={() => setReveal(!reveal)}>
-            {reveal ? "Hide configuration" : "Show configuration"}
-          </Button>
-          {reveal && (
-            <textarea
-              readOnly
-              aria-label="MCP configuration"
-              className="control block h-56! w-full select-text py-2 font-mono text-xs"
-              rows={10}
-              value={JSON.stringify(grant.config, null, 2)}
-              onFocus={(e) => e.target.select()}
-            />
-          )}
           {history.length ? (
             <ul aria-label="Agent activity" className="space-y-1 text-text-muted">
               {history.map((entry) => (
@@ -153,7 +166,6 @@ export function AgentAccess() {
           <Button
             disabled={busy}
             onClick={() => {
-              setReveal(false);
               void enable(project.id, edit);
               setEdit(false);
             }}
@@ -162,6 +174,8 @@ export function AgentAccess() {
           </Button>
         </>
       )}
+      {choice}
+      <ClientSetup />
     </>
   );
 }

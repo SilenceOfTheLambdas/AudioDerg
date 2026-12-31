@@ -245,7 +245,9 @@ fn handle(message: Value, ready: &mut bool, endpoint: &Path) -> Option<Value> {
             match validate(&params, true) {
                 Err(e) => error(&e),
                 Ok(()) => super::forward(endpoint, params).unwrap_or_else(|_| {
-                    error("AudioDerg access unavailable or revoked. Check Settings.")
+                    error(
+                        "MCP access is off. Ask the user to open a project in AudioDerg and choose Enable MCP in Settings, Agent access.",
+                    )
                 }),
             }
         }

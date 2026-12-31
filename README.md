@@ -59,7 +59,7 @@ The checkboxes reset for a new batch. To export again later, check the saved sou
 
 ## Connect an agent
 
-On Linux, open a project and go to **Settings → Agent access (MCP)**. Grant inspection or enable editing, then use the temporary stdio configuration with a trusted client. Agents can create and refine sounds using descriptions and measurements of the rendered audio. See the [connection guide and example prompt](docs/mcp.md).
+On Linux, open a project and go to **Settings → Agent access (MCP)**. Add AudioDerg to Claude Code or Codex with a button, or to another client by hand, once. Then grant inspection or enable editing when you want an agent to work. Agents can create and refine sounds using descriptions and measurements of the rendered audio. See the [connection guide and example prompt](docs/mcp.md).
 
 ## Check your changes
 
