@@ -40,7 +40,7 @@ A dragon head whose frill is made of level bars. `src-tauri/icons/logo.svg` is t
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│ ◆ My Game ▾ Saved   (Home Sounds Ambience Music Audio Library ⚙)    ↶ ↷ [Export] │ 56
+│ ◆ My Game ▾ Saved   (Home Sounds Ambience Music Audio ⚙)    ↶ ↷ [Export] │ 56
 │ What the open section is for, in one line                            │
 │                                                      ╭─────────────╮ │
 │                                                      │ Inspector   │ │
@@ -53,7 +53,9 @@ A dragon head whose frill is made of level bars. `src-tauri/icons/logo.svg` is t
 
 The tabs drop their labels when the window or the interface scale leaves no room. Collections are chosen from the library's filter bar.
 
-The project name opens the **Project** menu (new, open, recent, save, save as, show folder, export history, close). Arrow keys move through it and Escape closes it. Beside the name: **Saved**, **Saving…** or **Not saved**. Exports has no tab; it is reached from the menu.
+The project name opens the **Project** menu (new, open, recent, save, save as, show folder, all sounds, export history, close). Arrow keys move through it and Escape closes it. Beside the name: **Saved**, **Saving…** or **Not saved**. Library and Exports have no tab; they are reached from the menu.
+
+**Library panel** (Sounds, Music, Audio): a 240 px column on the left with search, a favourites filter, **My sounds** and **Built-in** (grouped by category). A row plays with its button, selects on click and is used on double-click or Enter. It is dragged to the timeline with the pointer: a dashed outline shows where it lands and at which bar, or says the spot is occupied; a **New track** row appears below the last one; Escape cancels. Below 1440 px (times the interface scale) opening the panel folds the inspector, and opening the inspector hides the panel.
 
 ## Home
 
@@ -157,13 +159,14 @@ Inspector: edit list (reorder not supported; toggle/remove), file info
 | Undo · redo                   | Ctrl+Z · Ctrl+Shift+Z    |
 | Save · export · import        | Ctrl+S · Ctrl+E · Ctrl+I |
 | Save project as               | Ctrl+Shift+S             |
+| Show or hide the library      | Ctrl+B                   |
 | Generate                      | Ctrl+Enter               |
 | Loop toggle                   | L                        |
 | Split at playhead · duplicate | S · Ctrl+D               |
 | Zoom                          | Ctrl+wheel, `+`/`-`      |
 | Audition variation            | 1–9                      |
 | Toggle current variation for export | K |
-| Workspaces                    | Ctrl+1…7                 |
+| Workspaces                    | Ctrl+1…6                 |
 
 - Single-key shortcuts are ignored while a text field has focus; Space on a focused button activates that button.
 - Every slider and dial has an editable number, arrow-key steps (Shift = ×10) and double-click reset. Dials turn by dragging up or down; Shift makes the drag finer.

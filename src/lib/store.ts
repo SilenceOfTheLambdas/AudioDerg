@@ -10,9 +10,9 @@ export const WORKSPACES = [
   "Ambience",
   "Music",
   "Audio",
-  "Library",
   "Settings",
-  // Reached from the Project menu rather than a tab.
+  // No tab of their own: the library panel and the Project menu lead to them.
+  "Library",
   "Exports",
 ] as const;
 export type Workspace = (typeof WORKSPACES)[number];

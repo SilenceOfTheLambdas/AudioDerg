@@ -22,6 +22,7 @@ async function mockBackend(page: Page, open: boolean) {
       settings: {
         uiScale: 1,
         inspectorCollapsed: false,
+        libraryCollapsed: false,
         reopenLastProject: true,
         projectFolder: "/home/dev/Documents/AudioDerg",
         audioDevice: "",
@@ -259,6 +260,28 @@ async function mockBackend(page: Page, open: boolean) {
         return { frames: 96000, channels: [wave, wave] };
       }
       if (command === "export_history") return [];
+      if (command === "update_settings") {
+        state.settings = (args as unknown as { settings: typeof state.settings }).settings;
+      }
+      if (command === "save_variation" || command === "save_design") {
+        const { name } = args as unknown as { name: string };
+        return {
+          id: `saved-${name}`,
+          name,
+          kind: "sfx",
+          category: "",
+          favourite: false,
+          tags: [],
+          collections: [],
+          origin: "procedural",
+          frames: 24000,
+          channels: 1,
+          edits: [],
+          revision: 1,
+          request: null,
+          missing: false,
+        };
+      }
       if (command === "draft" || command === "save_draft" || command === "log_error") return null;
       if (command === "audio_devices") return [{ id: "a", name: "Built-in Audio Analog Stereo" }];
       return structuredClone(state);
@@ -319,7 +342,8 @@ for (const [width, height] of [
     test("library, editor and export", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");
-      await page.getByRole("button", { name: "Library", exact: true }).click();
+      await page.getByRole("button", { name: "Project menu" }).click();
+      await page.getByRole("menuitem", { name: "All sounds" }).click();
       await page.getByRole("button", { name: /^Door slam/ }).click();
       const main = page.getByRole("main");
       const overflow = () => main.evaluate((m) => m.scrollWidth - m.clientWidth);
@@ -541,6 +565,57 @@ for (const [width, height] of [
       await expect(page.getByRole("dialog")).toBeVisible();
     });
 
+    test("sounds are dragged from the library onto the timeline", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Music", exact: true }).click();
+      const panel = page.getByRole("complementary", { name: "Library panel" });
+      // A narrow window has room for the panel or the inspector, not both.
+      if (width < 1440) {
+        await expect(panel).toHaveCount(0);
+        await page.getByRole("button", { name: "Library panel" }).click();
+      }
+      await expect(panel).toBeInViewport();
+      await expect(panel.getByRole("list", { name: "My sounds" })).toBeVisible();
+      await expect(panel.getByRole("list", { name: "Built-in Sci-fi" })).toBeVisible();
+      const main = page.getByRole("main");
+      expect(await main.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0);
+
+      const clips = page.getByRole("button", { name: /^Clip / });
+      const count = await clips.count();
+      const source = await panel.getByRole("button", { name: /^Door slam/ }).boundingBox();
+      const lane = await page.getByTestId("lane-Drums").boundingBox();
+      if (!source || !lane) throw new Error("nothing to drag");
+      const carry = async (x: number, y: number) => {
+        await page.mouse.move(source.x + 20, source.y + 10);
+        await page.mouse.down();
+        await page.mouse.move(x, y, { steps: 4 });
+      };
+
+      // On top of a clip it says so and drops nothing.
+      await carry(lane.x + 10, lane.y + 30);
+      await expect(page.getByTestId("arriving")).toContainText("occupied");
+      await page.mouse.up();
+      await expect(clips).toHaveCount(count);
+
+      // Below the last track it makes a new one.
+      await carry(lane.x + 10, lane.y + 30);
+      const added = await page.getByTestId("lane-new").boundingBox();
+      if (!added) throw new Error("no place for a new track");
+      await page.mouse.move(added.x + 240, added.y + 30, { steps: 4 });
+      await expect(page.getByTestId("arriving")).toContainText("Door slam");
+      await page.screenshot({ path: `test-results/shots/${width}-carry.png` });
+      await page.mouse.up();
+      await expect(page.getByRole("button", { name: "Clip Door slam on Door slam" })).toBeVisible();
+      await expect(clips).toHaveCount(count + 1);
+
+      // Escape leaves everything as it was.
+      await carry(added.x + 400, added.y + 30);
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+      await expect(clips).toHaveCount(count + 1);
+    });
+
     test("the project menu holds saving and opening", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");
@@ -560,7 +635,7 @@ for (const [width, height] of [
       await page.evaluate(() => {
         document.documentElement.style.fontSize = "24px";
       });
-      for (const name of ["Sounds", "Ambience", "Music", "Library"]) {
+      for (const name of ["Sounds", "Ambience", "Music"]) {
         await page.getByRole("button", { name, exact: true }).click();
         const spill = await page.evaluate(
           () =>

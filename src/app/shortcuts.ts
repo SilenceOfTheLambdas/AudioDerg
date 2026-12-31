@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useEditor } from "../features/editor/store.ts";
 import { useExport } from "../features/export/store.ts";
 import { useSoundSelection, useSynthSelection } from "../features/export/variations.ts";
+import { hasPanel, togglePanel } from "../features/library/panel.ts";
 import { useLibrary } from "../features/library/store.ts";
 import { songFrames } from "../features/music/edit.ts";
 import { useMusic } from "../features/music/store.ts";
@@ -83,6 +84,10 @@ function withCtrl(event: KeyboardEvent): boolean {
     return true;
   }
   if (event.shiftKey) return false;
+  if (key === "b" && hasPanel(useStore.getState().workspace)) {
+    togglePanel();
+    return true;
+  }
   const target = WORKSPACES[Number(key) - 1];
   if (target) show(target);
   else if (key === "n") openDialog("new");

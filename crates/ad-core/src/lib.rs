@@ -61,6 +61,7 @@ pub struct AppSettings {
     /// Interface zoom, 0.8 to 1.5.
     pub ui_scale: f32,
     pub inspector_collapsed: bool,
+    pub library_collapsed: bool,
     pub reopen_last_project: bool,
     /// Where "New project" starts. Empty means the platform default.
     pub project_folder: String,
@@ -77,6 +78,7 @@ impl Default for AppSettings {
         Self {
             ui_scale: 1.0,
             inspector_collapsed: false,
+            library_collapsed: false,
             reopen_last_project: true,
             project_folder: String::new(),
             audio_device: String::new(),

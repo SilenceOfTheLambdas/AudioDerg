@@ -110,6 +110,7 @@ export const ipc = {
   ) => call<Asset>("save_variation", { generation, index, name, expectedProject, expectedSession }),
   saveSound: (request: GenerateRequest, id: string | null, name: string, expectedSession: string) =>
     call<SoundUpdate>("save_sound", { request, id, name, expectedSession }),
+  addBuiltin: (id: string, expectedSession: string) => call<Asset>("add_builtin", { id, expectedSession }),
   assetVersions: (id: string) => call<AssetVersion[]>("asset_versions", { id }),
   restoreVersion: (id: string, revision: number, expectedSession: string) =>
     call<SoundUpdate>("restore_version", { id, revision, expectedSession }),

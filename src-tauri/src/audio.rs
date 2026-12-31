@@ -62,6 +62,8 @@ pub struct Audio {
     sounds: Mutex<Sounds>,
     /// Most recently used last.
     cache: Mutex<VecDeque<Cached>>,
+    /// Built-in sounds heard so far. There are only a few dozen short ones.
+    builtins: Mutex<HashMap<String, Arc<Prepared>>>,
     /// Held while the arrangement renders, so that it is only made once.
     music: Mutex<Music>,
     /// Instrument parts already synthesised.
@@ -131,6 +133,7 @@ impl Audio {
             engine,
             sounds: Mutex::default(),
             cache: Mutex::default(),
+            builtins: Mutex::default(),
             music: Mutex::default(),
             parts: PartCache::default(),
             scene: Mutex::default(),
@@ -162,6 +165,17 @@ impl Audio {
             cache.pop_front();
         }
         Ok(prepared)
+    }
+
+    fn builtin(&self, id: &str) -> Result<Arc<Prepared>> {
+        if let Some(prepared) = lock(&self.builtins).get(id) {
+            return Ok(prepared.clone());
+        }
+        let (_, variation) = from_preset(&builtin_request(&preset(id)?))?
+            .pop()
+            .ok_or_else(gone)?;
+        lock(&self.builtins).insert(id.into(), variation.prepared.clone());
+        Ok(variation.prepared)
     }
 
     /// The arrangement, or one pass of a pattern, rendered. Only the last
@@ -244,6 +258,7 @@ impl Audio {
     fn target(&self, session: &Session, target: &PlayTarget) -> Result<Arc<Prepared>> {
         match target {
             PlayTarget::Asset { id } => self.asset(session, id),
+            PlayTarget::Preset { id } => self.builtin(id),
             PlayTarget::Song { .. } | PlayTarget::Pattern { .. } => self.music(session, target),
             PlayTarget::Scene { scene } => self.scene(scene),
             PlayTarget::Variation { generation, index }
@@ -287,6 +302,51 @@ fn category_name(preset: &Preset) -> String {
         .ok()
         .and_then(|v| v.as_str().map(String::from))
         .unwrap_or_default()
+}
+
+/// A preset as it comes: the same sound every time.
+fn builtin_request(preset: &Preset) -> GenerateRequest {
+    let macros = preset.default_macros();
+    GenerateRequest {
+        preset_id: preset.id().into(),
+        duration_secs: preset.duration_secs(),
+        pitch: 0.0,
+        intensity: macros.intensity,
+        texture: macros.texture,
+        randomness: 0.0,
+        seed: 1,
+        variations: 1,
+        layers: None,
+        graph: None,
+    }
+}
+
+/// Copy a built-in sound into the project, or hand back the copy already there.
+#[tauri::command(async)]
+pub fn add_builtin(
+    session: State<'_, Session>,
+    id: String,
+    expected_session: String,
+) -> Result<Asset> {
+    let preset = preset(&id)?;
+    let request = builtin_request(&preset);
+    let library = session.with_session(&expected_session, |p| p.library())?;
+    // One that has since been changed is the user's own sound.
+    let copy = library.assets.iter().find(|a| {
+        a.request.as_ref() == Some(&request) && a.revision == 1 && a.edits.is_empty() && !a.missing
+    });
+    if let Some(copy) = copy {
+        return Ok(copy.clone());
+    }
+    let taken = |name: &str| library.assets.iter().any(|a| a.details.name == name);
+    let mut name = preset.name().to_string();
+    let mut number = 2;
+    while taken(&name) {
+        name = format!("{} {number}", preset.name());
+        number += 1;
+    }
+    let (_, variation) = from_preset(&request)?.pop().ok_or_else(gone)?;
+    store_variation(&session, &variation, &name, None, Some(&expected_session))
 }
 
 #[tauri::command(async)]

@@ -7,6 +7,8 @@ import { ExportDialog } from "../features/export/ExportDialog.tsx";
 import { DEFAULTS, useExport } from "../features/export/store.ts";
 import { Exports } from "../features/exports/Exports.tsx";
 import { Library } from "../features/library/Library.tsx";
+import { Carrying, LibraryPanel } from "../features/library/Panel.tsx";
+import { hasPanel, usePanelShown } from "../features/library/panel.ts";
 import { useLibrary } from "../features/library/store.ts";
 import { MusicStudio } from "../features/music/MusicStudio.tsx";
 import { useMusic } from "../features/music/store.ts";
@@ -79,6 +81,7 @@ function Banner() {
 export function App() {
   const { app, workspace, dialog, run, switching } = useStore();
   useShortcuts();
+  const panel = usePanelShown();
 
   useEffect(() => {
     void run(ipc.appState);
@@ -128,6 +131,7 @@ export function App() {
       <Toolbar />
       <Banner />
       <div className="flex min-h-0 flex-1">
+        {panel && hasPanel(workspace) && <LibraryPanel />}
         <main aria-label={workspace} className="flex min-w-0 flex-1 flex-col">
           {app.project && <p className="shrink-0 px-4 pb-1.5 text-text-muted">{PURPOSE[workspace]}</p>}
           <div className="min-h-0 flex-1 overflow-auto">
@@ -144,6 +148,7 @@ export function App() {
       {dialog === "new" && <NewProjectDialog />}
       {dialog === "open" && <OpenProjectDialog />}
       {dialog === "saveAs" && <SaveAsDialog />}
+      <Carrying />
       {exporting && <ExportDialog />}
     </div>
   );

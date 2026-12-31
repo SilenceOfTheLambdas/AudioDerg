@@ -144,6 +144,7 @@ export function ProjectMenu() {
             disabled={!project}
             onClick={run(() => guard(ipc.revealProject))}
           />
+          <Item label="All sounds" disabled={!project} onClick={run(() => show("Library"))} />
           <Item label="Export history" disabled={!project} onClick={run(() => show("Exports"))} />
           <hr className="my-1 border-border" />
           <Item

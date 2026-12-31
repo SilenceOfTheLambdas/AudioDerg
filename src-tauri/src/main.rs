@@ -109,6 +109,7 @@ fn main() {
             library::asset_versions,
             library::restore_version,
             audio::save_sound,
+            audio::add_builtin,
             library::delete_asset,
             library::asset_usage,
             library::restore_asset,

@@ -4,7 +4,7 @@ export type AppSettings = {
 /**
  * Interface zoom, 0.8 to 1.5.
  */
-uiScale: number, inspectorCollapsed: boolean, reopenLastProject: boolean, 
+uiScale: number, inspectorCollapsed: boolean, libraryCollapsed: boolean, reopenLastProject: boolean, 
 /**
  * Where "New project" starts. Empty means the platform default.
  */

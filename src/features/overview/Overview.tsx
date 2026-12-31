@@ -112,7 +112,12 @@ export function Overview() {
       </ul>
       {recent.length > 0 && (
         <section>
-          <h2 className="mb-2 text-sm font-semibold">Recent sounds</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="mb-2 text-sm font-semibold">Recent sounds</h2>
+            <Button variant="ghost" onClick={() => show("Library")}>
+              All sounds
+            </Button>
+          </div>
           <ul className="space-y-1">
             {recent.map((asset) => (
               <AssetRow key={asset.id} asset={asset} />

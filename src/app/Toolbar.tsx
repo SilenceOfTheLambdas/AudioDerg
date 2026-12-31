@@ -1,8 +1,9 @@
-import { Download, Redo2, Undo2 } from "lucide-react";
+import { Download, PanelLeft, Redo2, Undo2 } from "lucide-react";
 import { Button } from "../design-system/Button.tsx";
 import { Logo } from "../design-system/Logo.tsx";
 import { useEditor } from "../features/editor/store.ts";
 import { useSoundSelection, useSynthSelection } from "../features/export/variations.ts";
+import { hasPanel, togglePanel, usePanelShown } from "../features/library/panel.ts";
 import { useLibrary } from "../features/library/store.ts";
 import { RevokeAgent } from "../features/mcp/Access.tsx";
 import { songFrames } from "../features/music/edit.ts";
@@ -17,6 +18,7 @@ import { exportFocused, focusedAsset } from "./shortcuts.ts";
 
 export function Toolbar() {
   const { app, workspace } = useStore();
+  const library = usePanelShown();
   const project = app?.project;
   const { assetId, past, future, undo, redo } = useEditor();
   const { markedIds } = useLibrary();
@@ -53,6 +55,17 @@ export function Toolbar() {
           <Logo size={32} />
           <RevokeAgent />
           <ProjectMenu />
+          {hasPanel(workspace) && (
+            <Button
+              variant="ghost"
+              aria-label="Library panel"
+              aria-pressed={library}
+              title="Show or hide the library (Ctrl+B)"
+              onClick={togglePanel}
+            >
+              <PanelLeft size={15} />
+            </Button>
+          )}
         </div>
         <Navigation />
         <div className="flex items-center justify-end gap-1">

@@ -111,6 +111,10 @@ pub enum PlayTarget {
     Asset {
         id: String,
     },
+    /// A built-in sound, as the factory preset has it.
+    Preset {
+        id: String,
+    },
     /// The arrangement, as sent.
     Song {
         song: Box<Song>,

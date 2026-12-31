@@ -366,8 +366,11 @@ export function MusicStudio() {
             </Button>
           </div>
           {song.tracks.length === 0 ? (
-            <p className="m-auto p-6 text-center text-text-muted">
-              Nothing here yet. Generate a loop, or add a track and put patterns or library sounds on it.
+            <p
+              data-lane="empty"
+              className="m-2 grid flex-1 place-items-center rounded-2xl p-6 text-center text-text-muted"
+            >
+              Nothing here yet. Drag a sound here from the library, generate a loop, or add a track.
             </p>
           ) : (
             <Timeline song={song} />

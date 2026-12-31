@@ -10,6 +10,7 @@ import type { SongClip } from "../../generated/SongClip.ts";
 import type { Track } from "../../generated/Track.ts";
 import { startDrag } from "../../lib/drag.ts";
 import { RATE } from "../../lib/format.ts";
+import { useCarry } from "../library/dragging.ts";
 import { useLibrary } from "../library/store.ts";
 import { usePlayhead } from "../sfx/SoundStudio.tsx";
 import {
@@ -184,6 +185,24 @@ function Playhead({ toPx }: { toPx: (frames: number) => number }) {
       className="pointer-events-none absolute inset-y-0 w-px bg-text"
       style={{ left: toPx(playhead ?? cursor) }}
     />
+  );
+}
+
+/** Where the sound carried from the library would sit on this lane. */
+function Arriving({ trackId, toPx }: { trackId: string | null; toPx: (frames: number) => number }) {
+  const landing = useCarry((c) => (c.landing && c.landing.trackId === trackId ? c.landing : null));
+  const name = useCarry((c) => c.carried?.name);
+  const song = useMusic((m) => m.song);
+  if (!landing || !song) return null;
+  return (
+    <span
+      data-testid="arriving"
+      className={`pointer-events-none absolute top-1 z-[2] truncate rounded-lg border border-dashed px-2 py-1 ${landing.free ? "border-text bg-text/10" : "border-warning bg-warning/10"}`}
+      style={{ left: toPx(landing.start), width: Math.max(6, toPx(landing.length)), height: ROW - 8 }}
+    >
+      {name}{" "}
+      <span className="text-text-muted">{landing.free ? barAndBeat(song, landing.start) : "occupied"}</span>
+    </span>
   );
 }
 
@@ -540,6 +559,7 @@ export const Timeline = memo(function Timeline({ song }: { song: Song }) {
   const zoom = useMusic((m) => m.zoom);
   const trackId = useMusic((m) => m.trackId);
   const cursor = useMusic((m) => m.cursor);
+  const carrying = useCarry((c) => c.carried !== null);
   const { set } = useMusic.getState();
   const toPx = (frames: number) => (frames / RATE) * zoom;
   const beat = framesPerStep(song.tempo) * 4;
@@ -574,6 +594,7 @@ export const Timeline = memo(function Timeline({ song }: { song: Song }) {
             {/* biome-ignore lint/a11y/useKeyWithClickEvents: the track header does the same */}
             <div
               data-testid={`lane-${track.name}`}
+              data-lane={track.id}
               className="relative border-b border-border bg-canvas"
               style={{ width: length, height: ROW, backgroundImage: grid }}
               onClick={(e) => e.target === e.currentTarget && set({ trackId: track.id, clipId: null })}
@@ -581,10 +602,31 @@ export const Timeline = memo(function Timeline({ song }: { song: Song }) {
               {track.clips.map((clip) => (
                 <Clip key={clip.id} song={song} track={track} clip={clip} row={row} zoom={zoom} />
               ))}
+              <Arriving trackId={track.id} toPx={toPx} />
               <Playhead toPx={toPx} />
             </div>
           </div>
         ))}
+        {carrying && (
+          <div className="flex">
+            {/* The label takes a drop too: it starts at the beginning. */}
+            <div
+              data-lane="empty"
+              className={`${HEADER} sticky left-0 z-[5] flex items-center px-2.5 text-text-muted`}
+              style={{ height: ROW }}
+            >
+              New track
+            </div>
+            <div
+              data-testid="lane-new"
+              data-lane="new"
+              className="relative border-b border-dashed border-border"
+              style={{ width: length, height: ROW }}
+            >
+              <Arriving trackId={null} toPx={toPx} />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

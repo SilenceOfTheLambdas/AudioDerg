@@ -74,6 +74,9 @@ const menu = async (browser, name) => {
   await label(browser, "Project menu").click();
   await browser.$(`[role="menuitem"][aria-label="${name}"]`).click();
 };
+/** Open a section. The library has no tab: it is in the Project menu. */
+const go = (browser, name) =>
+  name === "Library" ? menu(browser, "All sounds") : browser.$(`nav [aria-label="${name}"]`).click();
 /** The button that adds this kind of module to the graph. */
 const addModule = (browser, name) =>
   browser.$(`//*[@aria-label="Add a module"]//button[normalize-space(.)="${name}"]`);
@@ -218,7 +221,7 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   const count = async (selector) => (await browser.$$(selector)).length;
   const until = (check) => browser.waitUntil(check, { timeout: 15_000 });
   const rows = 'ul[aria-label="Assets"] > li';
-  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  const workspace = (name) => go(browser, name);
 
   await workspace("Sounds");
   await label(browser, "Output").waitForExist();
@@ -381,7 +384,7 @@ test("compose, build patterns, arrange, mix down and reopen", { timeout: 180_000
   let { browser } = app;
   const count = async (selector) => (await browser.$$(selector)).length;
   const until = (check) => browser.waitUntil(check, { timeout: 20_000 });
-  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  const workspace = (name) => go(browser, name);
   // This driver does not raise change events when it picks an option.
   const select = (name, value) =>
     browser.execute(
@@ -512,7 +515,7 @@ test("shape a soundscape, keep it and send it to the arrangement", { timeout: 18
   let { browser } = app;
   const count = async (selector) => (await browser.$$(selector)).length;
   const until = (check) => browser.waitUntil(check, { timeout: 30_000, interval: 50 });
-  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  const workspace = (name) => go(browser, name);
   const measured = () => browser.$('//*[@role="status" and contains(., "Peak")]');
   const pad = () => label(browser, "Sound pad");
 
@@ -579,7 +582,7 @@ test("shape a soundscape, keep it and send it to the arrangement", { timeout: 18
 test("render synth designs, breed, save and open the editable graph", { timeout: 120_000 }, async () => {
   const app = await launch();
   const { browser } = app;
-  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  const workspace = (name) => go(browser, name);
   await workspace("Sounds");
   await button(browser, "Design").click();
   const ready = async (kind) => {
@@ -634,7 +637,7 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
   const app = await launch();
   const { browser } = app;
   const settings = () => browser.$('nav [aria-label="Settings"]').click();
-  await browser.$('nav [aria-label="Library"]').click();
+  await go(browser, "Library");
   // Wait for this import to finish even if an earlier test imported the same fixture.
   const rows = async () => (await browser.$$('ul[aria-label="Assets"] > li')).length;
   const count = await rows();
@@ -812,7 +815,7 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
 test("keep three of eight variations and export only those sounds", { timeout: 120_000 }, async () => {
   const app = await launch();
   const { browser } = app;
-  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  const workspace = (name) => go(browser, name);
   await menu(browser, "New project");
   await (await field(browser, "Name")).setValue("Variations");
   await (await field(browser, "Create in")).setValue(projects);
@@ -872,7 +875,7 @@ test("delete and restore a sound in use, then hammer the arrangement and reopen"
   let app = await launch();
   let { browser } = app;
   const until = (check) => browser.waitUntil(check, { timeout: 20_000 });
-  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  const workspace = (name) => go(browser, name);
   /** What the timeline shows: every clip and where it is, and the mutes. */
   const shown = () =>
     browser.execute(() =>
@@ -993,7 +996,7 @@ test("a design in progress is back after a restart", { timeout: 120_000 }, async
   let app = await launch();
   let { browser } = app;
   const until = (check) => browser.waitUntil(check, { timeout: 20_000 });
-  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  const workspace = (name) => go(browser, name);
   const modules = async () => (await browser.$$("[data-node]")).length;
   await workspace("Sounds");
   await until(async () => (await modules()) > 1);
@@ -1016,7 +1019,7 @@ test("a design in progress is back after a restart", { timeout: 120_000 }, async
 test("save over a sound, then bring the old one back", { timeout: 120_000 }, async () => {
   const app = await launch();
   const { browser } = app;
-  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  const workspace = (name) => go(browser, name);
   const state = (text) =>
     browser.$(`//*[@aria-label="Sound state" and normalize-space(.)="${text}"]`).waitForExist();
   const notice = (text) => browser.$(`//*[@role="status" and contains(., "${text}")]`).waitForExist();
@@ -1041,6 +1044,57 @@ test("save over a sound, then bring the old one back", { timeout: 120_000 }, asy
   await browser.saveScreenshot(join(shots, "versions.png"));
   await workspace("Sounds");
   await state("Changed");
+  await assertNoAlerts(browser);
+  await app.quit();
+});
+
+test("built-in sounds play, and dragging one makes a track", { timeout: 120_000 }, async () => {
+  // Muting still opens the device and checks that the sound plays.
+  const app = await launch();
+  const { browser } = app;
+  await go(browser, "Music");
+  const panel = await browser.$('aside[aria-label="Library panel"]');
+  if (!(await panel.isExisting())) await label(browser, "Library panel").click();
+  await panel.waitForExist();
+  const tracks = async () => (await browser.$$('[aria-label="Track name"]')).length;
+  // The arrangement loads after the section opens.
+  await browser.waitUntil(async () => (await tracks()) > 0);
+  const before = await tracks();
+  // Whichever built-in comes first.
+  await browser.$('ul[aria-label="Built-in Sci-fi"]').waitForExist();
+  const first = (await browser.$$('ul[aria-label^="Built-in"] button[title*="Drag onto"]'))[0];
+  await first.waitForExist();
+  const name = (await first.getAttribute("title")).split(". Drag")[0];
+  await label(browser, `Play ${name}`).click();
+  // The driver cannot drag with the pointer held, so the events are sent here.
+  const point = (selector, type, dx, dy, buttons, from) =>
+    browser.execute(
+      (selector, type, dx, dy, buttons, from) => {
+        const at = document.querySelector(from ?? selector);
+        at.scrollIntoView({ block: "nearest" });
+        const box = at.getBoundingClientRect();
+        const target = from ? window : at;
+        const event = { bubbles: true, pointerId: 1, button: 0, buttons };
+        target.dispatchEvent(new PointerEvent(type, { ...event, clientX: box.x + dx, clientY: box.y + dy }));
+      },
+      selector,
+      type,
+      dx,
+      dy,
+      buttons,
+      from,
+    );
+  const row = 'ul[aria-label^="Built-in"] button[title*="Drag onto"]';
+  await point(row, "pointerdown", 5, 5, 1);
+  await point(row, "pointermove", 60, 40, 1, row);
+  // The place for a new track appears once something is being carried.
+  const lane = '[data-lane="new"], [data-lane="empty"]';
+  await browser.waitUntil(async () => (await browser.$$(lane)).length > 0);
+  await point(lane, "pointermove", 120, 20, 1, lane);
+  await point(lane, "pointerup", 120, 20, 0, lane);
+  await browser.waitUntil(async () => (await tracks()) === before + 1, { timeout: 15_000 });
+  await browser.$(`//*[@role="button" and starts-with(@aria-label, "Clip ${name} on")]`).waitForExist();
+  await browser.saveScreenshot(join(shots, "library-panel.png"));
   await assertNoAlerts(browser);
   await app.quit();
 });

@@ -10,6 +10,7 @@ const SHORTCUTS = [
   ["Open project", "Ctrl+O"],
   ["Save project", "Ctrl+S"],
   ["Save project as", "Ctrl+Shift+S"],
+  ["Show or hide the library", "Ctrl+B"],
   ["Switch workspace", "Ctrl+1 … Ctrl+8"],
   ["Generate sounds", "Ctrl+Enter"],
   ["Play or pause", "Space"],

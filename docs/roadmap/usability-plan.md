@@ -1,6 +1,6 @@
 # Usability plan
 
-**Approved 2026-12-31. Stages 1 and 2 are built; 3 and 4 are not started.** Written against `bc77205`. It answers six requests: say what each section is for; clear Save, Save As and Open for projects; double-click a clip to adjust its sound; a better layout around saving and opening sounds; a library panel with built-in and own sounds; drag from the library onto the timeline.
+**Approved 2026-12-31. Stages 1 to 3 are built; 4 is not started.** Written against `bc77205`. It answers six requests: say what each section is for; clear Save, Save As and Open for projects; double-click a clip to adjust its sound; a better layout around saving and opening sounds; a library panel with built-in and own sounds; drag from the library onto the timeline.
 
 ## What the review found
 
@@ -65,7 +65,7 @@ Built as described, with these details: **Save as new** takes the next free name
 - Two marked groups: **My sounds** (generated and imported) and **Built-in** (the factory presets, heard on demand). Using a built-in sound copies it into the project.
 - Drag a sound onto a track, with a preview of where it lands and the usual snapping. Drop below the last track to make a new one. An occupied spot says so.
 - "Add clip…" stays for the keyboard.
-- Collections, bulk selection and export stay available from the panel's expanded view.
+- Collections, bulk selection and export stay available from the panel's expanded view, the full library, which no longer has a tab.
 - At 1280 × 720 the library and inspector cannot both be open and leave a useful timeline, so opening one folds the other.
 
 ### 4. Double-click to adjust (size: small, needs stage 2)

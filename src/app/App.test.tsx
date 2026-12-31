@@ -17,6 +17,7 @@ import type { Song } from "../generated/Song.ts";
 import { ipc } from "../lib/ipc.ts";
 import { useStore } from "../lib/store.ts";
 import { App } from "./App.tsx";
+import { playingName } from "./playback.ts";
 
 const initial = useStore.getState();
 const initialSfx = useSfx.getState();
@@ -81,6 +82,7 @@ beforeEach(() => {
     settings: {
       uiScale: 1,
       inspectorCollapsed: false,
+      libraryCollapsed: false,
       reopenLastProject: true,
       projectFolder: "/home/dev/AudioDerg",
       audioDevice: "",
@@ -154,6 +156,14 @@ beforeEach(() => {
       assets = before ? assets.map((a) => (a.id === id ? asset : a)) : [asset, ...assets];
       return { asset, cut: 0, trimCleared: false };
     }
+    if (command === "add_builtin") {
+      const asset = { ...DOOR, id: "built", name: "Laser" };
+      assets = [asset, ...assets];
+      return asset;
+    }
+    if (command === "update_settings") {
+      state = { ...state, settings: (args as { settings: AppState["settings"] }).settings };
+    }
     if (command === "asset_versions") return [{ revision: 1, replacedAt: "2026-12-31T10:00:00Z" }];
     if (command === "song") {
       return {
@@ -166,6 +176,8 @@ beforeEach(() => {
       };
     }
     if (command === "instruments") return [];
+    if (command === "save_song") return (args as { song: unknown }).song;
+    if (command === "song_info") return { frames: 0, peakDb: -120, levels: [] };
     if (command === "preview_exports") {
       const { ids } = args as { ids: string[] };
       return ids.map((id) => [`${id}.wav`, false]);
@@ -267,6 +279,35 @@ describe("shell", () => {
       "save_project_as",
       { parent: "/p", name: "Game copy", expectedSession: "editing" },
     ]);
+  });
+
+  it("marks built-in sounds in the library panel and copies one in when used", async () => {
+    const sent = (command: string) => calls.filter(([c]) => c === command).map(([, args]) => args);
+    state = {
+      ...state,
+      projectSession: "A",
+      project: { id: "1", name: "Game", path: "/p/Game.adproj", description: "", createdAt: "" },
+      settings: { ...state.settings, inspectorCollapsed: true },
+    };
+    const user = await start();
+    await user.keyboard("{Control>}2{/Control}");
+    const panel = within(await screen.findByRole("complementary", { name: "Library panel" }));
+    expect(panel.getByText("Built-in (2)")).toBeDefined();
+    const mine = within(panel.getByRole("list", { name: "My sounds" }));
+    expect(mine.getByRole("button", { name: /^Door slam/ })).toBeDefined();
+    await user.click(panel.getByRole("button", { name: "Play Laser" }));
+    expect(sent("play").at(-1)).toMatchObject({ target: { kind: "preset", id: "scifi.laser" } });
+    expect(sent("add_builtin")).toHaveLength(0);
+    // The status bar has a name for it.
+    expect(playingName("preset:scifi.laser")).toBe("Laser");
+
+    await user.keyboard("{Control>}4{/Control}");
+    panel.getByRole("button", { name: "Laser" }).focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(sent("add_builtin")).toMatchObject([{ id: "scifi.laser" }]));
+
+    await user.keyboard("{Control>}b{/Control}");
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Library panel" })).toBeNull());
   });
 
   it("switches workspace by keyboard and only saves when a project is open", async () => {
@@ -499,7 +540,7 @@ describe("library, editor and export", () => {
       project: { id: "1", name: "Game", path: "/p/Game.adproj", description: "", createdAt: "" },
     };
     const user = await start();
-    await user.keyboard("{Control>}6{/Control}");
+    await user.keyboard("{Control>}7{/Control}");
     await screen.findByRole("list", { name: "Assets" });
     return user;
   }

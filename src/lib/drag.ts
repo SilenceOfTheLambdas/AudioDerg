@@ -9,7 +9,7 @@ const SPEED = 18;
 
 type Handlers = {
   /** Distance from where the press began, in the scroller's content. */
-  move: (dx: number, dy: number, event: { shiftKey: boolean }) => void;
+  move: (dx: number, dy: number, pointer: { x: number; y: number; shiftKey: boolean }) => void;
   /** The pointer was released; `moved` is false for a plain click. */
   drop: (moved: boolean) => void;
   /** Escape, or the pointer was taken away: put everything back. */

@@ -24,7 +24,7 @@ npm run tauri build                    # RPM in target/release/bundle/rpm/
 
 ## Projects and sections
 
-The project name at the top left opens the **Project** menu: new, open, recent projects, save, **Save project as** (Ctrl+Shift+S), show the folder, export history and close. Changes are saved as you make them; the word beside the name says whether they have reached the project folder. **Save project as** copies the whole project under a new name and carries on in the copy.
+The project name at the top left opens the **Project** menu: new, open, recent projects, save, **Save project as** (Ctrl+Shift+S), show the folder, all sounds, export history and close. Changes are saved as you make them; the word beside the name says whether they have reached the project folder. **Save project as** copies the whole project under a new name and carries on in the copy.
 
 | Tab | For |
 | --- | --- |
@@ -33,7 +33,8 @@ The project name at the top left opens the **Project** menu: new, open, recent p
 | Ambience | Long, layered background soundscapes |
 | Music | Arranging sounds and patterns on tracks |
 | Audio | Trimming, fading and cleaning up a recording or saved sound |
-| Library | Every sound in the project |
+
+The **library panel** sits beside Sounds, Music and Audio (**Ctrl+B** shows or hides it). **My sounds** are the project's own; **Built-in** are the factory presets, which play on the spot and are copied into the project when used. Drag a sound onto a track, or below the last one to make a new track. Double-click or press Enter to use it in the open section. In a narrow window the panel and the inspector take turns. The full library, with import, tags, collections and export, opens from the panel or the Project menu.
 
 ## Design a sound
 
@@ -43,7 +44,7 @@ Open **Sounds → Design** and choose **Riser**, **Sweep** or **Drone**. Adjust 
 
 ## Save and reopen sounds
 
-Above the graph are the sound's name and whether the library has it: **New, not in library**, **Changed** or **Saved**. **New…** starts from a preset or a blank graph, and **Open…** brings back a library sound. **Save** on an opened sound updates it everywhere it is used; **Save as new** leaves it alone and makes another. A clip that played the whole sound follows its new length, as far as the next clip allows. Edits made in the Audio view still apply, except a trim, which is removed. To go back, select the sound in the library and use **Restore** under **Earlier versions**.
+Above the graph are the sound's name and whether the library has it: **New, not in library**, **Changed** or **Saved**. **New…** starts from a preset or a blank graph, and **Open…** brings back a library sound. **Save** on an opened sound updates it everywhere it is used; **Save as new** leaves it alone and makes another. A clip that played the whole sound follows its new length, as far as the next clip allows. Edits made in the Audio view still apply, except a trim, which is removed. To go back, select the sound and, in the inspector of the full library, use **Restore** under **Earlier versions**.
 
 ## Export a set of sounds
 

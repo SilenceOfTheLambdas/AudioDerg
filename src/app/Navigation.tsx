@@ -1,7 +1,6 @@
 import {
   AudioWaveform,
   House,
-  Library,
   type LucideIcon,
   Music,
   Settings as SettingsIcon,
@@ -10,13 +9,12 @@ import {
 } from "lucide-react";
 import { useStore, WORKSPACES, type Workspace } from "../lib/store.ts";
 
-const TABS: Record<Exclude<Workspace, "Exports">, LucideIcon> = {
+const TABS: Record<Exclude<Workspace, "Library" | "Exports">, LucideIcon> = {
   Home: House,
   Sounds: SlidersHorizontal,
   Ambience: Waves,
   Music,
   Audio: AudioWaveform,
-  Library,
   Settings: SettingsIcon,
 };
 
@@ -26,7 +24,7 @@ export function Navigation() {
   return (
     <nav aria-label="Workspaces" className="flex gap-0.5 rounded-full bg-panel p-1">
       {WORKSPACES.map((name, index) => {
-        if (name === "Exports") return null;
+        if (name === "Library" || name === "Exports") return null;
         const Icon = TABS[name];
         const label = name === "Settings" ? "sr-only" : "hidden @min-[62rem]:inline";
         return (

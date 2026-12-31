@@ -46,6 +46,7 @@ export function playingName(loaded: string | null): string | null {
   if (loaded === "scene") return "Soundscape";
   if (loaded === "agent") return "Agent’s sound";
   const [kind, id = "", index] = loaded.split(":");
+  if (kind === "preset") return useSfx.getState().presets.find((p) => p.id === id)?.name ?? null;
   if (kind === "asset") return useLibrary.getState().library.assets.find((a) => a.id === id)?.name ?? null;
   if (kind === "pattern") {
     const pattern = useMusic.getState().song?.patterns.find((p) => p.id === id);

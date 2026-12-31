@@ -69,6 +69,8 @@ type LibraryStore = {
   restore: (id: string) => Promise<void>;
   /** Save over a sound, or bring a version back, and take up what changed. */
   replaceSound: (write: (session: string) => Promise<SoundUpdate>) => Promise<SoundUpdate | null>;
+  /** The project's copy of a built-in sound, made if there is none. */
+  addBuiltin: (id: string) => Promise<Asset | null>;
   relink: (id: string) => Promise<void>;
 };
 
@@ -170,6 +172,20 @@ export const useLibrary = create<LibraryStore>((set, get) => ({
     await get().refresh();
     await useMusic.getState().load();
     return update;
+  },
+  addBuiltin: async (id) => {
+    const session = projectSession();
+    if (!session) {
+      useStore.setState({ notice: "Open a project to use this sound." });
+      return null;
+    }
+    let added: Asset | null = null;
+    await enqueueWrite(`builtin:${id}`, async (current) => {
+      added = await ipc.addBuiltin(id, current);
+    });
+    if (!added || session !== projectSession()) return null;
+    await get().refresh();
+    return added;
   },
   relink: async (id) => {
     await guard(() => ipc.relinkAsset(id));

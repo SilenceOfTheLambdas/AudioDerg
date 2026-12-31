@@ -6,6 +6,7 @@ import { guard } from "./store.ts";
 
 export function targetKey(target: PlayTarget) {
   if (target.kind === "asset") return `asset:${target.id}`;
+  if (target.kind === "preset") return `preset:${target.id}`;
   if (target.kind === "variation" || target.kind === "draft") {
     return `${target.kind}:${target.generation}:${target.index}`;
   }

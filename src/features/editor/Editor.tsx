@@ -38,7 +38,7 @@ export function Editor() {
         <p>
           {asset
             ? "This asset's file is missing. Relink it from the inspector."
-            : "Choose a sound in the library to edit it."}
+            : "Double-click a sound in the library to edit it."}
         </p>
         <Button onClick={() => useStore.getState().show("Library")}>Open the library</Button>
       </div>
