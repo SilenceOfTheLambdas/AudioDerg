@@ -39,6 +39,8 @@ Added on 2026-12-30 (decision D7). Synth parts matter most; the drum machine sha
 - A pattern is 1 to 4 bars of steps, four to a beat (64 steps at most in 4/4), with swing.
 - **Synth tracks:** built-in bass, lead, pad and chiptune instruments made with the synthesis engine. Notes go on a grid whose rows follow the chosen key and scale, with note length and volume. Controls: oscillator, envelope, filter and distortion.
 - **Drum tracks:** synthesised kick, snare, hats, toms, clap and cymbals. Each hit is a step with its own volume.
+- Any step can also have a chance of sounding (decided by the pattern's seed, so every repeat and export agrees) and be split into 2 to 4 hits.
+- **Beat map:** a pad that blends original drum grooves and writes kick, snare and closed hat steps, with a density for each and seeded variation.
 - Any library sound can be assigned to a drum pad.
 - Patterns A to D. A pattern is placed on the arrangement as a clip and can be exported as a seamless loop.
 - Changing tempo re-times patterns; nothing is stretched.

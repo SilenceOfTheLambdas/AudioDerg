@@ -419,6 +419,23 @@ for (const [width, height] of [
       await expect(page.getByRole("button", { name: "Reroll" })).toBeVisible();
       await mode.getByRole("button", { name: "Notes" }).click();
       expect(await overflow()).toBe(0);
+      // The beat map writes drum steps only once it is moved, as one undo.
+      await page.getByRole("button", { name: "Beat map" }).click();
+      const pad = page.getByRole("application", { name: "Beat pad" });
+      const written = page.locator('[aria-label^="Closed hat step"][aria-pressed="true"]');
+      await expect(written).toHaveCount(0);
+      const square = await pad.boundingBox();
+      if (!square) throw new Error("no pad");
+      await page.mouse.move(square.x + 30, square.y + square.height - 30);
+      await page.mouse.down();
+      await page.mouse.move(square.x + square.width - 30, square.y + 30, { steps: 8 });
+      await page.mouse.up();
+      await expect(written.first()).toBeVisible();
+      expect(await overflow()).toBe(0);
+      await page.screenshot({ path: `test-results/shots/${width}-beatmap.png` });
+      await page.keyboard.press("Control+z");
+      await expect(written).toHaveCount(0);
+      await page.getByRole("button", { name: "Beat map" }).click();
       // The note grid stays put while drums are being entered.
       await expect(page.getByRole("group", { name: "Bass notes" })).toBeVisible();
       await page.getByRole("button", { name: "Bass", exact: true }).last().click();

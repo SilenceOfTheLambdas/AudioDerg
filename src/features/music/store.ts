@@ -8,6 +8,7 @@ import { RATE } from "../../lib/format.ts";
 import { ipc } from "../../lib/ipc.ts";
 import { enqueueWrite, flushWrites, guard, projectSession, useStore, waitForWrite } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
+import type { BeatSettings } from "./beatmap.ts";
 import { duplicateClip, newId, newPattern, removeClip, type Snap, songFrames, splitClip } from "./edit.ts";
 
 const HISTORY = 100;
@@ -32,13 +33,24 @@ type Music = {
   part: number;
   /** The loop generator is open. */
   composing: boolean;
+  /** Where each pattern's beat map was left, until the app closes. */
+  beats: Record<string, BeatSettings>;
   load: () => Promise<void>;
   reset: () => void;
   set: (
     changes: Partial<
       Pick<
         Music,
-        "view" | "snap" | "zoom" | "cursor" | "trackId" | "clipId" | "patternId" | "part" | "composing"
+        | "view"
+        | "snap"
+        | "zoom"
+        | "cursor"
+        | "trackId"
+        | "clipId"
+        | "patternId"
+        | "part"
+        | "composing"
+        | "beats"
       >
     >,
   ) => void;
@@ -68,6 +80,7 @@ const clean = {
   patternId: null,
   part: 0,
   composing: false,
+  beats: {},
 };
 
 let era = 0;

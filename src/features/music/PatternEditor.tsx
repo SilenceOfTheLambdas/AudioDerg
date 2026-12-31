@@ -1,4 +1,4 @@
-import { Copy, Dices, Plus, Repeat, Square, Trash2 } from "lucide-react";
+import { Copy, Dices, Grid2x2, Plus, Repeat, Square, Trash2 } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { Range } from "../../design-system/Range.tsx";
@@ -14,6 +14,7 @@ import { useTransport } from "../../lib/transport.ts";
 import { useExport } from "../export/store.ts";
 import { useLibrary } from "../library/store.ts";
 import { usePlayhead } from "../sfx/SoundStudio.tsx";
+import { BeatMap } from "./BeatMap.tsx";
 import {
   changePart,
   changePattern,
@@ -308,6 +309,7 @@ export function PatternEditor({ song }: { song: Song }) {
   const { patternId, part: chosen, set, edit, addPattern } = useMusic();
   const [velocity, setVelocity] = useState(0.8);
   const [mode, setMode] = useState<StepMode>("notes");
+  const [mapping, setMapping] = useState(false);
   const [length, setLength] = useState(2);
   const [octave, setOctave] = useState<number | null>(null);
   const pattern = song.patterns.find((p) => p.id === patternId);
@@ -457,6 +459,9 @@ export function PatternEditor({ song }: { song: Song }) {
               </select>
             </label>
             <AddPart pattern={pattern} />
+            <Button aria-pressed={mapping} onClick={() => setMapping(!mapping)}>
+              <Grid2x2 size={14} /> Beat map
+            </Button>
             <Button
               title="Save this pattern as a seamless loop"
               onClick={() =>
@@ -478,6 +483,7 @@ export function PatternEditor({ song }: { song: Song }) {
         </p>
       ) : (
         <div className="min-h-0 flex-1 space-y-4 overflow-auto px-4 pt-1 pb-4">
+          {mapping && <BeatMap key={pattern.id} song={song} pattern={pattern} />}
           <StepRows
             key={pattern.id}
             song={song}

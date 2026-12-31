@@ -10,10 +10,10 @@ use crate::{AppError, ErrorCode, Result};
 pub const STEPS_PER_BEAT: u32 = 4;
 pub const MAX_TRACKS: usize = 16;
 pub const MAX_PATTERNS: usize = 64;
-/// Ten minutes at 48 kHz.
 /// Most hits one note can be split into.
 pub const MAX_ROLL: u8 = 4;
 
+/// Ten minutes at 48 kHz.
 pub const MAX_SONG_FRAMES: u32 = 10 * 60 * 48_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

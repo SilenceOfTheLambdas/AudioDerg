@@ -96,7 +96,7 @@ When you next see an odd bug, note the workspace, the last few actions and wheth
 
 ## 5. After the above
 
-- **Beat Systems:** per-step velocity, seeded chance and rolls are **done on 2026-12-31**. Each step of a pattern has its own volume (100, 75, 50 or 25 %), chance and 1–4 hits. A pattern's seed decides which notes with a chance sound, so every repeat, reopen and export is the same; **Reroll** picks another seed. Next: beat maps or live pads.
+- **Beat Systems:** per-step velocity, seeded chance and rolls are **done on 2026-12-31**. Each step of a pattern has its own volume (100, 75, 50 or 25 %), chance and 1–4 hits. A pattern's seed decides which notes with a chance sound, so every repeat, reopen and export is the same; **Reroll** picks another seed. **Beat maps** were chosen over live pads and are **done on 2026-12-31**: a pad blends nine original drum grooves (steady to broken, laid back to driving), with a density for kick, snare and hats and a seeded per-bar variation. It writes ordinary steps. The pad's position is kept until the app closes; how the grooves sound has not been judged by ear.
 - **Release readiness:** measured on 2026-12-31 with [`measure.mjs`](../../tests/native/measure.mjs), [results](../project/testing.md#measured-on-2026-12-31). The RPM builds with its menu entry, icons and licences.
   Open:
   - Install the RPM on a clean Fedora KDE system; check the icon in the menu, taskbar and window.
