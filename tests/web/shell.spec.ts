@@ -12,6 +12,7 @@ async function mockBackend(page: Page, open: boolean) {
     };
     const state = {
       version: "0.1.0",
+      errorLog: "/home/dev/.config/AudioDerg/errors.log",
       project: open ? project : null,
       projectSession: open ? "test" : null,
       recents: [
@@ -246,6 +247,7 @@ async function mockBackend(page: Page, open: boolean) {
           })),
           collections: [{ id: "c", name: "Level one" }],
           orphans: 0,
+          trash: [{ id: "gone", name: "Old whoosh" }],
         };
       }
       if (command === "waveform") {

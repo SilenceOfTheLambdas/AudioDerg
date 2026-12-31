@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import type { Asset } from "../../generated/Asset.ts";
 import type { AssetKind } from "../../generated/AssetKind.ts";
+import type { AssetUsage } from "../../generated/AssetUsage.ts";
 import { seconds } from "../../lib/format.ts";
-import { useStore } from "../../lib/store.ts";
+import { ipc } from "../../lib/ipc.ts";
+import { guard, useStore } from "../../lib/store.ts";
 import { useExport } from "../export/store.ts";
 import { useSfx } from "../sfx/store.ts";
 import { openInEditor } from "./Library.tsx";
@@ -27,10 +29,21 @@ function Saved({ label, value, onSave }: { label: string; value: string; onSave:
   );
 }
 
+function describe({ clips, tracks, patterns }: AssetUsage) {
+  const uses = [
+    clips > 0 && `${clips === 1 ? "a clip" : `${clips} clips`} on ${tracks.join(", ")}`,
+    patterns.length > 0 && `a pad in ${patterns.map((name) => `pattern ${name}`).join(", ")}`,
+  ].filter(Boolean);
+  if (uses.length === 0) return "Not used in the music. It can be restored from Deleted sounds.";
+  return `Also removes ${uses.join(" and ")}. Restoring it from Deleted sounds puts them back.`;
+}
+
 export function AssetDetails({ asset }: { asset: Asset }) {
   const { library, update, remove, relink } = useLibrary();
   const workspace = useStore((s) => s.workspace);
-  const [confirming, setConfirming] = useState(false);
+  /** Where the sound is used, once deletion has been asked for. */
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const askToDelete = () => void guard(async () => setConfirming(describe(await ipc.assetUsage(asset.id))));
   const save = (changes: Parameters<typeof update>[1]) => void update(asset.id, changes);
   const facts = [
     ["Duration", seconds(asset.frames)],
@@ -114,13 +127,18 @@ export function AssetDetails({ asset }: { asset: Asset }) {
       <Saved label="Usage note" value={asset.termsNote} onSave={(termsNote) => save({ termsNote })} />
       <Button
         onClick={() => {
-          if (!confirming) return setConfirming(true);
+          if (confirming === null) return askToDelete();
           void remove(asset.id);
         }}
-        onBlur={() => setConfirming(false)}
+        onBlur={() => setConfirming(null)}
       >
-        {confirming ? "Confirm: move to project trash and remove from music" : "Delete"}
+        {confirming === null ? "Delete" : "Confirm delete"}
       </Button>
+      {confirming !== null && (
+        <p role="status" className="text-warning">
+          {confirming}
+        </p>
+      )}
     </div>
   );
 }

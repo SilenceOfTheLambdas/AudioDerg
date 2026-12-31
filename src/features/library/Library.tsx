@@ -108,7 +108,8 @@ function ImportSummary() {
 
 export function Library() {
   const project = useStore((s) => s.app?.project);
-  const { library, filters, filter, refresh, pickAndImport, importPaths, markedIds, mark } = useLibrary();
+  const { library, filters, filter, refresh, pickAndImport, importPaths, markedIds, mark, restore } =
+    useLibrary();
   const [collectionName, setCollectionName] = useState("");
   const [path, setPath] = useState("");
   if (!project) return <p className="p-6 text-text-muted">Open a project to use its library.</p>;
@@ -258,6 +259,21 @@ export function Library() {
         </div>
       )}
       <ImportSummary />
+      {library.trash.length > 0 && (
+        <details className="text-text-muted">
+          <summary className="cursor-pointer">Deleted sounds ({library.trash.length})</summary>
+          <ul className="mt-1 max-h-32 space-y-1 overflow-y-auto">
+            {library.trash.map((sound) => (
+              <li key={sound.id} className="flex items-center gap-2">
+                <Button aria-label={`Restore ${sound.name}`} onClick={() => void restore(sound.id)}>
+                  Restore
+                </Button>
+                <span className="truncate text-text">{sound.name}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {library.orphans > 0 && (
         <div className="flex items-center gap-3 rounded-xl bg-warning/10 px-4 py-2">
           <span>{library.orphans} audio file(s) in the project are not listed.</span>

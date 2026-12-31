@@ -820,3 +820,126 @@ test("keep three of eight variations and export only those sounds", { timeout: 1
   await assertNoAlerts(browser);
   await app.quit();
 });
+
+test("delete and restore a sound in use, then hammer the arrangement and reopen", {
+  timeout: 180_000,
+}, async () => {
+  let app = await launch();
+  let { browser } = app;
+  const until = (check) => browser.waitUntil(check, { timeout: 20_000 });
+  const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
+  /** What the timeline shows: every clip and where it is, and the mutes. */
+  const shown = () =>
+    browser.execute(() =>
+      [
+        ...Array.from(document.querySelectorAll('[role="button"][aria-label^="Clip "]'), (clip) =>
+          [clip.getAttribute("aria-label"), clip.style.left, clip.style.width].join(" "),
+        ),
+        ...Array.from(document.querySelectorAll('[aria-label^="Mute "]'), (mute) =>
+          [mute.getAttribute("aria-label"), mute.getAttribute("aria-pressed")].join(" "),
+        ),
+      ].sort(),
+    );
+  const arranged = async () => {
+    await workspace("Music Studio");
+    await until(async () => (await shown()).length > 5);
+    return shown();
+  };
+
+  // The earlier test left another project open.
+  await workspace("Overview");
+  await button(browser, "Close project").click();
+  await browser.$('//button[.//*[normalize-space(.)="Native Check"]]').waitForExist();
+  await browser.$('//button[.//*[normalize-space(.)="Native Check"]]').click();
+  await until(async () => (await browser.$("header").getText()).includes("Native Check"));
+  const before = await arranged();
+  // The library sound on the fifth track, rather than its own pattern.
+  const used = before
+    .map((line) => line.match(/^Clip (.+) on Track 5 /)?.[1])
+    .find((name) => name && name !== "A");
+  assert.ok(used, before.join("\n"));
+  await workspace("Asset Library");
+  const row = `//ul[@aria-label="Assets"]/li[.//button[@aria-label="Play ${used}"]]`;
+  const named = `${row}//button[@aria-pressed and not(@aria-label)]`;
+  // Two sounds share the name; only one of them is in the music.
+  const warned = '//button[normalize-space(.)="Confirm delete"]/following::p[@role="status"]';
+  let warning = "";
+  for (let n = 1; n <= (await browser.$$(named)).length && !warning.includes("Also removes"); n++) {
+    await browser.$(`(${named})[${n}]`).click();
+    await button(browser, "Delete").click();
+    await button(browser, "Confirm delete").waitForExist();
+    warning = await browser.$(warned).getText();
+  }
+  assert.match(warning, /Also removes .*Track 5/);
+  await button(browser, "Confirm delete").click();
+  await browser.$("summary*=Deleted sounds").waitForExist();
+  assert.ok((await arranged()).length < before.length, "its clips are gone");
+  await workspace("Asset Library");
+  await browser.$("summary*=Deleted sounds").click();
+  await label(browser, `Restore ${used}`).click();
+  await browser.$("summary*=Deleted sounds").waitForExist({ reverse: true });
+  await until(async () => (await arranged()).join() === before.join());
+
+  // Rapid edits, undo, redo and drags, without waiting for anything to settle.
+  let seed = 7;
+  const random = (below) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % below;
+  };
+  if (!process.env.AUDIODERG_NO_AUDIO) await label(browser, "Play").click();
+  for (let i = 0; i < 80; i++) {
+    const action = ["drag", "drag", "right", "left", "copy", "delete", "undo", "redo", "mute"][random(9)];
+    await browser.execute(
+      (action, pick, dx, dy) => {
+        const all = (selector) => document.querySelectorAll(selector);
+        const clips = all('[role="button"][aria-label^="Clip "]');
+        const clip = clips[pick % clips.length];
+        const key = (name, ctrlKey = false) =>
+          clip?.dispatchEvent(new KeyboardEvent("keydown", { key: name, ctrlKey, bubbles: true }));
+        if (action === "undo" || action === "redo") {
+          document.querySelector(`[aria-label="${action === "undo" ? "Undo" : "Redo"}"]`).click();
+        } else if (action === "mute") {
+          const mutes = all('[aria-label^="Mute "]');
+          mutes[pick % mutes.length].click();
+        } else if (action === "right") key("ArrowRight");
+        else if (action === "left") key("ArrowLeft");
+        else if (action === "copy") key("d", true);
+        else if (action === "delete" && clips.length > 6) key("Delete");
+        else if (action === "drag" && clip) {
+          const box = clip.getBoundingClientRect();
+          const send = (target, type, x, y, buttons) =>
+            target.dispatchEvent(
+              new PointerEvent(type, {
+                clientX: x,
+                clientY: y,
+                buttons,
+                button: 0,
+                bubbles: true,
+                pointerId: 1,
+              }),
+            );
+          const [x, y] = [box.left + box.width / 2, box.top + 20];
+          send(clip, "pointerdown", x, y, 1);
+          send(window, "pointermove", x + dx, y + dy, 1);
+          send(window, "pointerup", x + dx, y + dy, 0);
+        }
+      },
+      action,
+      random(1000),
+      random(400) - 200,
+      (random(3) - 1) * 72,
+    );
+  }
+  if (!process.env.AUDIODERG_NO_AUDIO) await label(browser, "Stop").click();
+  await label(browser, "Save project").click();
+  await browser.$('//*[@role="status" and contains(., "Project saved")]').waitForExist();
+  const after = await shown();
+  assert.notDeepEqual(after, before, "the edits changed something");
+  await assertNoAlerts(browser);
+  await app.quit();
+
+  app = await launch();
+  browser = app.browser;
+  await until(async () => (await arranged()).join() === after.join());
+  await app.quit();
+});

@@ -244,6 +244,7 @@ impl Project {
             assets,
             collections,
             orphans: self.orphans()?.len() as u32,
+            trash: self.trash()?,
         })
     }
 
@@ -366,7 +367,7 @@ impl Project {
     }
 
     /// Run several statements as one: all of them happen or none.
-    fn transaction<T>(&self, work: impl FnOnce() -> Result<T>) -> Result<T> {
+    pub(crate) fn transaction<T>(&self, work: impl FnOnce() -> Result<T>) -> Result<T> {
         let transaction = self.db.unchecked_transaction().map_err(database_error)?;
         let value = work()?;
         transaction.commit().map_err(database_error)?;
@@ -624,31 +625,6 @@ impl Project {
         let (first, second) =
             self.transaction(|| Ok((part(1, 0, at)?, part(2, at, asset.frames)?)))?;
         Ok((self.asset(&first)?, self.asset(&second)?))
-    }
-
-    /// Remove an asset. Its audio moves to the project's `trash` folder once
-    /// nothing else uses it.
-    pub fn delete_asset(&mut self, id: &str) -> Result<()> {
-        let (source, _, path, _) = self.source_of(id)?;
-        let sql = format!("UPDATE asset SET deleted_at={NOW} WHERE id=?1");
-        self.db.execute(&sql, [id]).map_err(database_error)?;
-        self.remove_from_song(id)?;
-        let in_use: u32 = self
-            .db
-            .query_row(
-                "SELECT count(*) FROM asset WHERE source_id=?1 AND deleted_at IS NULL",
-                [&source],
-                |r| r.get(0),
-            )
-            .map_err(database_error)?;
-        if in_use == 0
-            && path.is_file()
-            && let Some(name) = path.file_name()
-        {
-            let target = self.dir.join("trash").join(name);
-            fs::rename(&path, &target).map_err(|e| io_error("move", &path, e))?;
-        }
-        Ok(())
     }
 
     /// Restore a missing source from a file with exactly the same contents.

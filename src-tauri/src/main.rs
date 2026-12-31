@@ -38,6 +38,11 @@ fn main() {
             };
             let documents = app.path().document_dir().ok();
             let store = AppStore::new(config)?;
+            let (log, report) = (store.log_path(), std::panic::take_hook());
+            std::panic::set_hook(Box::new(move |panic| {
+                ad_project::append_log(&log, &format!("panic: {panic}"));
+                report(panic);
+            }));
             let settings = store.settings();
             app.manage(audio::Audio::new(ad_engine::Engine::new(
                 settings.audio_device,
@@ -74,6 +79,7 @@ fn main() {
             mcp::mcp_reply,
             audio::describe_sound,
             commands::app_state,
+            commands::log_error,
             commands::create_project,
             commands::open_project,
             commands::close_project,
@@ -97,6 +103,8 @@ fn main() {
             library::set_edits,
             library::split_asset,
             library::delete_asset,
+            library::asset_usage,
+            library::restore_asset,
             library::relink_asset,
             library::recover_orphans,
             library::create_collection,

@@ -10,8 +10,9 @@ mod sound;
 
 pub use ad_dsp::{DrumVoice, Layer, SynthPatch};
 pub use library::{
-    Asset, AssetDetails, AssetKind, Collection, EditOp, ExportFormat, ExportRecord, ExportSettings,
-    FadeCurve, ImportReport, Library, Origin, Peaks, Rejected, SampleDepth,
+    Asset, AssetDetails, AssetKind, AssetUsage, Collection, EditOp, ExportFormat, ExportRecord,
+    ExportSettings, FadeCurve, ImportReport, Library, Origin, Peaks, Rejected, Restored,
+    SampleDepth, TrashedSound,
 };
 pub use scene::{Chord, ChordKind, MAX_SCENE_FRAMES, Role, Scene, SceneLayer, SceneRequest};
 pub use song::{
@@ -116,4 +117,6 @@ pub struct AppState {
     pub project_session: Option<String>,
     pub recents: Vec<RecentProject>,
     pub settings: AppSettings,
+    /// Where what went wrong is written down.
+    pub error_log: String,
 }

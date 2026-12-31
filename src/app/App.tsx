@@ -21,6 +21,7 @@ import { useSynth } from "../features/synth/store.ts";
 import { ipc } from "../lib/ipc.ts";
 import { guard, projectSession, useStore, type Workspace } from "../lib/store.ts";
 import { useTransport } from "../lib/transport.ts";
+import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Inspector } from "./Inspector.tsx";
 import { useShortcuts } from "./shortcuts.ts";
 import { Toolbar } from "./Toolbar.tsx";
@@ -114,9 +115,13 @@ export function App() {
       <Banner />
       <div className="flex min-h-0 flex-1">
         <main aria-label={workspace} className="min-w-0 flex-1 overflow-auto">
-          <WorkspaceView workspace={workspace} />
+          <ErrorBoundary key={workspace}>
+            <WorkspaceView workspace={workspace} />
+          </ErrorBoundary>
         </main>
-        <Inspector />
+        <ErrorBoundary key={`inspector:${workspace}`}>
+          <Inspector />
+        </ErrorBoundary>
       </div>
       <Transport />
       {dialog === "new" && <NewProjectDialog />}

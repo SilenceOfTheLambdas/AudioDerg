@@ -54,6 +54,10 @@ impl Project {
     }
 
     pub fn save_song(&mut self, song: Song) -> Result<Song> {
+        self.write_song(song)
+    }
+
+    pub(crate) fn write_song(&self, song: Song) -> Result<Song> {
         let song = song.validated()?;
         let json = serde_json::to_string(&song).map_err(database_error)?;
         self.db
@@ -64,26 +68,6 @@ impl Project {
             )
             .map_err(database_error)?;
         Ok(song)
-    }
-
-    /// Take a deleted sound out of the arrangement.
-    pub(crate) fn remove_from_song(&mut self, asset_id: &str) -> Result<()> {
-        let mut song = self.song()?;
-        let used = sound_ids(&song.patterns, Some(&song)).contains(asset_id);
-        if !used {
-            return Ok(());
-        }
-        for track in &mut song.tracks {
-            track
-                .clips
-                .retain(|c| !matches!(&c.source, ClipSource::Asset { id } if id == asset_id));
-        }
-        for pattern in &mut song.patterns {
-            pattern.parts.retain(
-                |p| !matches!(&p.instrument, Instrument::Sample { asset_id: id } if id == asset_id),
-            );
-        }
-        self.save_song(song).map(|_| ())
     }
 
     fn load_sounds(&self, ids: BTreeSet<&str>) -> Result<Sounds> {

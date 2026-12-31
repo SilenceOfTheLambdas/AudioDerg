@@ -76,6 +76,12 @@ export function Settings() {
       <Section title="Agent access (MCP)">
         <AgentAccess />
       </Section>
+      <Section title="Error log">
+        <p className="text-text-muted">
+          Failures are noted in this local file. Attach it when reporting odd behaviour.
+        </p>
+        <p className="mt-1 break-all select-text">{app.errorLog}</p>
+      </Section>
       <Section title="Shortcuts">
         <dl className="grid grid-cols-[12rem_1fr] gap-y-1">
           {SHORTCUTS.map(([action, keys]) => (

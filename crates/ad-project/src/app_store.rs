@@ -27,6 +27,10 @@ impl AppStore {
         Ok(Self { dir })
     }
 
+    pub fn log_path(&self) -> PathBuf {
+        self.dir.join("errors.log")
+    }
+
     /// A missing file gives the default. An unreadable one is set aside, not
     /// overwritten, and also gives the default.
     fn read<T: DeserializeOwned + Default>(&self, file: &str) -> T {

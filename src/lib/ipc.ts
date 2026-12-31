@@ -4,6 +4,7 @@ import type { AppSettings } from "../generated/AppSettings.ts";
 import type { AppState } from "../generated/AppState.ts";
 import type { Asset } from "../generated/Asset.ts";
 import type { AssetDetails } from "../generated/AssetDetails.ts";
+import type { AssetUsage } from "../generated/AssetUsage.ts";
 import type { AudioDevice } from "../generated/AudioDevice.ts";
 import type { Chord } from "../generated/Chord.ts";
 import type { ComposeRequest } from "../generated/ComposeRequest.ts";
@@ -19,6 +20,7 @@ import type { Mood } from "../generated/Mood.ts";
 import type { Peaks } from "../generated/Peaks.ts";
 import type { PlayTarget } from "../generated/PlayTarget.ts";
 import type { PresetInfo } from "../generated/PresetInfo.ts";
+import type { Restored } from "../generated/Restored.ts";
 import type { Scene } from "../generated/Scene.ts";
 import type { SceneRequest } from "../generated/SceneRequest.ts";
 import type { Song } from "../generated/Song.ts";
@@ -45,11 +47,19 @@ export function toAppError(error: unknown): AppError {
   return { code: "io.failed", message: "Something went wrong.", detail: String(error), retryable: true };
 }
 
+/** Write a line to the local error log. */
+export function logError(message: string) {
+  // Nowhere to report a failure to report.
+  invoke("log_error", { message })?.catch(() => {});
+}
+
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(command, args);
   } catch (error) {
-    throw toAppError(error);
+    const made = toAppError(error);
+    logError(`${command}: ${made.message} ${made.detail ?? ""}`);
+    throw made;
   }
 }
 
@@ -100,6 +110,9 @@ export const ipc = {
   splitAsset: (id: string, at: number, expectedSession: string) =>
     call<null>("split_asset", { expectedSession, id, at }),
   deleteAsset: (id: string) => call<null>("delete_asset", { id }),
+  assetUsage: (id: string) => call<AssetUsage>("asset_usage", { id }),
+  restoreAsset: (id: string, expectedSession: string) =>
+    call<Restored>("restore_asset", { expectedSession, id }),
   relinkAsset: (id: string) => call<boolean>("relink_asset", { id }),
   recoverOrphans: () => call<number>("recover_orphans"),
   createCollection: (name: string) => call<null>("create_collection", { name }),

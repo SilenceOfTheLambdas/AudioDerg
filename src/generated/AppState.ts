@@ -6,4 +6,8 @@ import type { RecentProject } from "./RecentProject";
 /**
  * Everything the UI needs to draw itself.
  */
-export type AppState = { version: string, project: ProjectInfo | null, projectSession: string | null, recents: Array<RecentProject>, settings: AppSettings, };
+export type AppState = { version: string, project: ProjectInfo | null, projectSession: string | null, recents: Array<RecentProject>, settings: AppSettings, 
+/**
+ * Where what went wrong is written down.
+ */
+errorLog: string, };

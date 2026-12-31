@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use ad_core::{
-    AppError, Asset, AssetDetails, EditOp, ErrorCode, ExportRecord, ExportSettings, ImportReport,
-    Library, Rejected, Result,
+    AppError, Asset, AssetDetails, AssetUsage, EditOp, ErrorCode, ExportRecord, ExportSettings,
+    ImportReport, Library, Rejected, Restored, Result,
 };
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
@@ -120,6 +120,20 @@ pub fn split_asset(
 #[tauri::command(async)]
 pub fn delete_asset(session: State<'_, Session>, id: String) -> Result<()> {
     session.with_project(|p| p.delete_asset(&id))
+}
+
+#[tauri::command(async)]
+pub fn asset_usage(session: State<'_, Session>, id: String) -> Result<AssetUsage> {
+    session.with_project(|p| p.asset_usage(&id))
+}
+
+#[tauri::command(async)]
+pub fn restore_asset(
+    session: State<'_, Session>,
+    expected_session: String,
+    id: String,
+) -> Result<Restored> {
+    session.with_session(&expected_session, |p| p.restore_asset(&id))
 }
 
 /// Ask for the lost file. `false` if the user cancelled.

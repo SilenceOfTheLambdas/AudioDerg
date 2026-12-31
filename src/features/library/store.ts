@@ -4,7 +4,7 @@ import type { AssetDetails } from "../../generated/AssetDetails.ts";
 import type { ImportReport } from "../../generated/ImportReport.ts";
 import type { Library } from "../../generated/Library.ts";
 import { ipc } from "../../lib/ipc.ts";
-import { enqueueWrite, guard, projectSession, useStore } from "../../lib/store.ts";
+import { enqueueWrite, guard, projectSession, useStore, waitForWrite } from "../../lib/store.ts";
 
 export type Filters = {
   search: string;
@@ -64,10 +64,11 @@ type LibraryStore = {
   pickAndImport: () => Promise<void>;
   update: (id: string, changes: Partial<AssetDetails>) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  restore: (id: string) => Promise<void>;
   relink: (id: string) => Promise<void>;
 };
 
-const EMPTY: Library = { assets: [], collections: [], orphans: 0 };
+const EMPTY: Library = { assets: [], collections: [], orphans: 0, trash: [] };
 
 export const useLibrary = create<LibraryStore>((set, get) => ({
   library: EMPTY,
@@ -132,6 +133,7 @@ export const useLibrary = create<LibraryStore>((set, get) => ({
     await get().refresh();
   },
   remove: async (id) => {
+    if (!(await arrangementSaved())) return;
     await guard(async () => {
       await ipc.stop();
       await ipc.deleteAsset(id);
@@ -139,10 +141,34 @@ export const useLibrary = create<LibraryStore>((set, get) => ({
     set({ selectedId: null });
     await get().refresh();
   },
+  restore: async (id) => {
+    const session = projectSession();
+    if (!session || !(await arrangementSaved())) return;
+    await guard(async () => {
+      const { skipped } = await ipc.restoreAsset(id, session);
+      if (skipped > 0) {
+        const places = skipped === 1 ? "1 place" : `${skipped} places`;
+        useStore.setState({ notice: `Restored. ${places} in the music had since been taken.` });
+      }
+    });
+    await get().refresh();
+    if (get().library.assets.some((a) => a.id === id)) set({ selectedId: id });
+  },
   relink: async (id) => {
     await guard(() => ipc.relinkAsset(id));
     await get().refresh();
   },
 }));
+
+/**
+ * Deleting and restoring change the stored arrangement, so what is waiting to
+ * be written goes first; a later retry would otherwise undo them.
+ */
+async function arrangementSaved() {
+  if (await waitForWrite("song")) return true;
+  const message = "The arrangement has unsaved changes. Save the project, then try again.";
+  useStore.setState({ error: { code: "io.failed", message, detail: null, retryable: true } });
+  return false;
+}
 
 export const selectedAsset = (s: LibraryStore) => s.library.assets.find((a) => a.id === s.selectedId);

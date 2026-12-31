@@ -107,9 +107,52 @@ fn deleting_a_sound_takes_it_out_of_the_song() -> Result {
         }],
         ..Song::default()
     };
-    project.save_song(song)?;
+    project.save_song(song.clone())?;
+
+    let usage = project.asset_usage(&id)?;
+    assert_eq!(
+        (usage.clips, usage.tracks, usage.patterns),
+        (1, vec!["T".into()], vec!["A".into()])
+    );
+
+    // Either the whole deletion happens or none of it.
+    let db = rusqlite::Connection::open(project.path().join("project.db"))?;
+    db.execute("UPDATE song SET json = 'not a song'", [])?;
+    assert!(project.delete_asset(&id).is_err());
+    assert_eq!(project.library()?.assets.len(), 1);
+    assert!(project.source_path(&id)?.is_file());
+    project.save_song(song.clone())?;
+
     project.delete_asset(&id)?;
     let after = project.song()?;
     assert!(after.tracks[0].clips.is_empty() && after.patterns[0].parts.is_empty());
+    let trash = project.library()?.trash;
+    assert_eq!(trash.len(), 1);
+    assert_eq!(trash[0].id, id);
+
+    let restored = project.restore_asset(&id)?;
+    assert_eq!((restored.restored, restored.skipped), (2, 0));
+    assert_eq!(project.song()?, song.validated()?);
+    assert!(project.source_path(&id)?.is_file());
+    assert!(project.library()?.trash.is_empty());
+
+    // What was put on the track since is left alone.
+    project.delete_asset(&id)?;
+    let mut later = project.song()?;
+    let other = project.import(&source)?.id;
+    later.tracks[0].clips.push(SongClip {
+        id: "d".into(),
+        source: ClipSource::Asset { id: other },
+        start: 100,
+        source_in: 0,
+        length: 480,
+        gain_db: 0.0,
+        fade_in: 0,
+        fade_out: 0,
+    });
+    project.save_song(later.clone())?;
+    let restored = project.restore_asset(&id)?;
+    assert_eq!((restored.restored, restored.skipped), (1, 1));
+    assert_eq!(project.song()?.tracks[0].clips, later.tracks[0].clips);
     Ok(())
 }

@@ -43,6 +43,7 @@ impl Session {
             project_session,
             recents: self.store.recents(),
             settings,
+            error_log: self.store.log_path().to_string_lossy().into_owned(),
         })
     }
 
@@ -95,6 +96,12 @@ impl Session {
             None => Err(AppError::new(ErrorCode::NoProject, "No project is open.")),
         }
     }
+}
+
+/// Note something that went wrong in the webview.
+#[tauri::command(async)]
+pub fn log_error(session: State<'_, Session>, message: String) {
+    ad_project::append_log(&session.store.log_path(), &message);
 }
 
 #[tauri::command(async)]

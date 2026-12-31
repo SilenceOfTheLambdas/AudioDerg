@@ -112,6 +112,35 @@ pub struct Library {
     pub collections: Vec<Collection>,
     /// Audio files in the project that no asset refers to.
     pub orphans: u32,
+    /// Deleted sounds that can be restored, the latest first.
+    pub trash: Vec<TrashedSound>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct TrashedSound {
+    pub id: String,
+    pub name: String,
+}
+
+/// Where a sound is used in the arrangement.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct AssetUsage {
+    pub clips: u32,
+    /// Names of the tracks holding those clips.
+    pub tracks: Vec<String>,
+    /// Names of the patterns with a pad that plays it.
+    pub patterns: Vec<String>,
+}
+
+/// What restoring a sound could put back into the arrangement.
+#[derive(Debug, Clone, Default, Serialize, TS)]
+#[ts(export)]
+pub struct Restored {
+    pub restored: u32,
+    /// Uses whose place has since been taken or removed.
+    pub skipped: u32,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]

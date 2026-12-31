@@ -3,11 +3,14 @@
 mod app_store;
 mod fsutil;
 mod library;
+mod log;
 mod project;
 mod scene;
 mod song;
+mod trash;
 
 pub use app_store::AppStore;
 pub use library::Generated;
+pub use log::append_log;
 pub use project::Project;
 pub use song::sound_ids;

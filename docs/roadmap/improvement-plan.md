@@ -75,19 +75,14 @@ The piano roll has no dragging (notes are clicked on and off), so it needed no c
 
 ## 3. Odd bugs and reliability
 
-These come from reading the code and have **not** been reproduced yet. Each fix starts with a failing test.
+**Done on 2026-12-31.**
 
-| Likely symptom | Cause | Fix |
-| --- | --- | --- |
-| Sounds removed from the arrangement without warning | [Deleting a sound](../../crates/ad-project/src/library.rs) removes its clips, outside a transaction | Show what uses it, use one transaction, offer Restore from Trash |
+- Deleting a sound says which clips and pads go with it, happens in one transaction (a failed delete used to remove the sound anyway), and can be undone from **Deleted sounds** in the library. Restoring never overwrites what was added to the arrangement since.
+- Failed commands, interface errors and native panics are written to a local `errors.log`, shown in Settings. A view that crashes says so and can be retried.
+- A native test deletes and restores a sound, then runs 80 quick edits, drags, undos and redos during playback and compares the reopened project with the screen. It found no difference.
+- A test covers that export settings and saved marks do not follow you into another project.
 
-Also:
-
-- **Catch what is not noticed.** Write errors, panics and failed renders to a local log file (no telemetry), and add an error boundary so one broken view does not blank the window.
-- **Stress test.** Script rapid edit, undo, drag, project switch and playback sequences against the native app, and check that the saved song matches the screen.
-- **Project isolation.** Finish and verify: export settings and saved markers belong to one project, and replacing files always starts off.
-
-When you next see an odd bug, note the workspace, the last few actions and whether sound was playing.
+When you next see an odd bug, note the workspace, the last few actions and whether sound was playing, and attach the error log.
 
 ## 4. Carried over from the first proposal
 

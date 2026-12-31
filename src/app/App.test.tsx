@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEditor } from "../features/editor/store.ts";
 import { useExport } from "../features/export/store.ts";
+import { useSoundSelection } from "../features/export/variations.ts";
 import { useLibrary } from "../features/library/store.ts";
 import { useMusic } from "../features/music/store.ts";
 import { MODULES } from "../features/sfx/graph.ts";
@@ -72,6 +73,7 @@ beforeEach(() => {
   generations = 0;
   state = {
     version: "0.1.0",
+    errorLog: "/home/dev/.config/AudioDerg/errors.log",
     project: null,
     projectSession: null,
     recents: [{ name: "Old", path: "/gone/Old.adproj", missing: true }],
@@ -120,7 +122,7 @@ beforeEach(() => {
       generations += 1;
       return { id: generations, request, variations };
     }
-    if (command === "library") return { assets, collections: [], orphans: 0 };
+    if (command === "library") return { assets, collections: [], orphans: 0, trash: [] };
     if (command === "waveform") return { frames: 48000, channels: [[-0.5, 0.5]] };
     if (command === "set_edits") {
       const { id, edits, loopPoints } = args as {
@@ -546,7 +548,7 @@ describe("pending project writes", () => {
     useStore.setState({ app: state });
     useMusic.getState().reset();
     useMusic.setState({ song });
-    useLibrary.setState({ library: { assets, collections: [], orphans: 0 } });
+    useLibrary.setState({ library: { assets, collections: [], orphans: 0, trash: [] } });
     useEditor.getState().open("a1");
   });
 
@@ -718,5 +720,21 @@ describe("pending project writes", () => {
     ]);
     await useLibrary.getState().reset(true);
     expect(useLibrary.getState().library.assets[0]?.edits).toEqual([reverse, gain]);
+  });
+});
+
+describe("changing project", () => {
+  it("carries no export choices or saved marks into the next one", async () => {
+    state = {
+      ...state,
+      projectSession: "A",
+      project: { id: "1", name: "A", path: "/p/A.adproj", description: "", createdAt: "" },
+    };
+    await start();
+    useExport.getState().change({ folder: "/out/a", replace: true });
+    useSoundSelection.setState({ items: [], marked: [0], saved: { 0: "a1" } });
+    useStore.setState({ app: { ...state, projectSession: "B" } });
+    await waitFor(() => expect(useExport.getState().settings).toMatchObject({ folder: "", replace: false }));
+    expect(useSoundSelection.getState()).toMatchObject({ marked: [], saved: {} });
   });
 });

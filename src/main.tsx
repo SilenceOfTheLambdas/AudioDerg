@@ -3,10 +3,18 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App.tsx";
-import { ipc } from "./lib/ipc.ts";
+import { ipc, logError } from "./lib/ipc.ts";
 import { guard, projectSession, useStore } from "./lib/store.ts";
 import "@fontsource-variable/instrument-sans/wght.css";
 import "./design-system/tokens.css";
+
+if (isTauri()) {
+  // What nothing else caught.
+  window.addEventListener("error", (e) => logError(`script: ${e.error?.stack ?? e.message}`));
+  window.addEventListener("unhandledrejection", (e) =>
+    logError(`promise: ${e.reason?.stack ?? JSON.stringify(e.reason)}`),
+  );
+}
 
 // Install once for the life of the main window. The native close button and
 // Alt+F4 must wait for the same writes as Close project.
