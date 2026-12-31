@@ -59,7 +59,12 @@ async function assertNoAlerts(browser) {
   const alerts = await browser.execute(() =>
     Array.from(document.querySelectorAll('[role="alert"]'), (el) => el.textContent),
   );
-  assert.deepEqual(alerts, []);
+  // A machine with no sound server, as in CI, rightly says so when asked to play.
+  const expected = process.env.AUDIODERG_NO_AUDIO ? "No usable audio output was found." : null;
+  assert.deepEqual(
+    alerts.filter((text) => text !== expected),
+    [],
+  );
 }
 
 const button = (browser, text) => browser.$(`//button[normalize-space(.)="${text}"]`);
@@ -253,36 +258,47 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   await addModule(browser, "Sample").click();
   await until(async () => (await count('[aria-label="Sample"] rect')) > 0);
   // Fit the graph before hit-testing its scaled ports. Measure and dispatch
-  // in one frame so a layout update cannot shift the target mid-drag.
-  await label(browser, "Show all").click();
+  // in one frame so a layout update cannot shift the target mid-drag, and try
+  // again while either port is still out of sight.
   const wires = () => count("[data-wire]");
   const joined = await wires();
-  await browser.execute(() => {
-    const canvas = document.querySelector('[data-testid="canvas"]');
-    const center = (name) => {
-      const element = canvas.querySelector(`[aria-label="${name}"]`);
-      const rect = element.getBoundingClientRect();
-      const clientX = rect.left + rect.width / 2;
-      const clientY = rect.top + rect.height / 2;
-      const hit = document.elementFromPoint(clientX, clientY);
-      if (!element.contains(hit)) throw new Error(`${name} obscured at ${clientX}, ${clientY}`);
-      return { clientX, clientY };
-    };
-    const from = center("Drag a wire from Sample");
-    const to = center("Filter 1");
-    // WebKit cannot capture a synthetic pointer. Deliver its captured
-    // events to the canvas and restore native capture immediately.
-    const send = (target, type, point, buttons) =>
-      target.dispatchEvent(new PointerEvent(type, { ...point, buttons, bubbles: true, pointerId: 1 }));
-    canvas.setPointerCapture = () => {};
-    try {
-      send(document.elementFromPoint(from.clientX, from.clientY), "pointerdown", from, 1);
-      send(canvas, "pointermove", to, 1);
-      send(canvas, "pointerup", to, 0);
-    } finally {
-      delete canvas.setPointerCapture;
-    }
-  });
+  let blocked = null;
+  const drag = async () => {
+    await label(browser, "Show all").click();
+    blocked = await browser.execute(() => {
+      const canvas = document.querySelector('[data-testid="canvas"]');
+      const center = (name) => {
+        const rect = canvas.querySelector(`[aria-label="${name}"]`).getBoundingClientRect();
+        return { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+      };
+      const names = ["Drag a wire from Sample", "Filter 1"];
+      const [from, to] = names.map(center);
+      const hidden = [from, to].findIndex((point, i) => {
+        const element = canvas.querySelector(`[aria-label="${names[i]}"]`);
+        return !element.contains(document.elementFromPoint(point.clientX, point.clientY));
+      });
+      if (hidden >= 0) {
+        const { top, bottom, width } = canvas.getBoundingClientRect();
+        const at = [from, to][hidden];
+        return `${names[hidden]} hidden at ${at.clientX}, ${at.clientY}; window ${innerWidth}x${innerHeight}, canvas ${width} wide from ${top} to ${bottom}`;
+      }
+      // WebKit cannot capture a synthetic pointer. Deliver its captured
+      // events to the canvas and restore native capture immediately.
+      const send = (target, type, point, buttons) =>
+        target.dispatchEvent(new PointerEvent(type, { ...point, buttons, bubbles: true, pointerId: 1 }));
+      canvas.setPointerCapture = () => {};
+      try {
+        send(document.elementFromPoint(from.clientX, from.clientY), "pointerdown", from, 1);
+        send(canvas, "pointermove", to, 1);
+        send(canvas, "pointerup", to, 0);
+      } finally {
+        delete canvas.setPointerCapture;
+      }
+      return null;
+    });
+    return blocked === null;
+  };
+  await until(drag).catch(() => assert.fail(blocked ?? "the wire could not be dragged"));
   await until(async () => (await wires()) === joined + 1);
   await assertNoAlerts(browser);
   await browser.saveScreenshot(join(shots, "graph-sample.png"));
