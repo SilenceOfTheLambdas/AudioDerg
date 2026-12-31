@@ -102,9 +102,9 @@ export function AgentAccess() {
   return (
     <>
       <p className="text-text-muted">
-        Share “{project.name}”, library names, the Sound FX graph, the arrangement and audio measurements with
-        a trusted MCP client. Its agent may send this information to its provider. Audio files and paths stay
-        local.
+        Share “{project.name}”, library names, the graph in Sounds, the arrangement and audio measurements
+        with a trusted MCP client. Its agent may send this information to its provider. Audio files and paths
+        stay local.
       </p>
       {grant ? (
         <>

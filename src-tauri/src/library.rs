@@ -218,6 +218,11 @@ pub fn reveal_export(session: State<'_, Session>, id: String) -> Result<()> {
         .parent()
         .filter(|f| f.is_dir())
         .ok_or_else(|| AppError::new(ErrorCode::Io, "The export folder no longer exists."))?;
+    open_folder(folder)
+}
+
+/// Show a folder in the desktop's file manager.
+pub fn open_folder(folder: &Path) -> Result<()> {
     std::process::Command::new("xdg-open")
         .arg(folder)
         .spawn()

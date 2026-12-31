@@ -14,19 +14,17 @@ type Playable = { key: string; play: () => Promise<void> };
 export function current(): Playable | null {
   const { workspace } = useStore.getState();
   const library = useLibrary.getState();
-  if (workspace === "Music Studio") {
+  if (workspace === "Music") {
     const target = musicTarget();
     return target && { key: targetKey(target), play: () => useMusic.getState().play() };
   }
-  if (workspace === "Synth Studio") {
-    const family = useFamily.getState();
-    if (family.designing) {
-      const { preview } = family;
-      return preview && { key: `variation:${preview.id}:0`, play: family.play };
-    }
+  if (workspace === "Ambience")
     return useSynth.getState().scene ? { key: "scene", play: () => useSynth.getState().play() } : null;
+  if (workspace === "Sounds" && useSfx.getState().designing) {
+    const { preview, play } = useFamily.getState();
+    return preview && { key: `variation:${preview.id}:0`, play };
   }
-  if (workspace === "Audio Editor") {
+  if (workspace === "Audio") {
     const { assetId, cursor, selection } = useEditor.getState();
     const asset = library.library.assets.find((a) => a.id === assetId && !a.missing);
     return asset ? { key: `asset:${asset.id}`, play: () => playAsset(asset, cursor, selection) } : null;
@@ -38,7 +36,7 @@ export function current(): Playable | null {
   const variation = generation
     ? { key: `variation:${generation.id}:${index}`, play: () => useSfx.getState().play() }
     : null;
-  return workspace === "Sound FX Studio" ? variation : (sound ?? variation);
+  return workspace === "Sounds" ? variation : (sound ?? variation);
 }
 
 /** A name for what the transport holds. */

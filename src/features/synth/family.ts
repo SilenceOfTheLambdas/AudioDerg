@@ -4,7 +4,7 @@ import { ipc } from "../../lib/ipc.ts";
 import { guard } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
 import { useSynthSelection } from "../export/variations.ts";
-import { requestOf } from "../sfx/store.ts";
+import { requestOf, useSfx } from "../sfx/store.ts";
 import { breed, type Design, designSound, starters } from "./design.ts";
 
 export type Family = {
@@ -16,7 +16,6 @@ export type Family = {
   seed: number;
 };
 type State = {
-  designing: boolean;
   family: Family;
   past: Family[];
   future: Family[];
@@ -41,7 +40,6 @@ export const useFamily = create<State>((set, get) => {
     set({ family, past, future, ...(changed && { preview: null }) });
   }
   return {
-    designing: false,
     family: initial,
     past: [],
     future: [],
@@ -88,7 +86,7 @@ export async function renderDesign(requested?: Design) {
   });
   useFamily.setState({ busy: false });
   const latest = useFamily.getState();
-  if (latest.designing && latest.family.current !== family.current) void renderDesign();
+  if (useSfx.getState().designing && latest.family.current !== family.current) void renderDesign();
 }
 
 useFamily.subscribe(({ family }, previous) => {

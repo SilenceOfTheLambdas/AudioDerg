@@ -19,20 +19,21 @@ const PRESSABLE = 'button, input[type="checkbox"]';
 /** The asset the current workspace is showing, if any. */
 export function focusedAsset() {
   const { workspace } = useStore.getState();
-  if (workspace === "Audio Editor") return useEditor.getState().assetId;
-  return workspace === "Asset Library" || workspace === "Overview" ? useLibrary.getState().selectedId : null;
+  if (workspace === "Audio") return useEditor.getState().assetId;
+  return workspace === "Library" || workspace === "Home" ? useLibrary.getState().selectedId : null;
 }
 
 /** Export what is in front: the mixdown in the Music Studio, else a sound. */
 export function exportFocused() {
   const { workspace } = useStore.getState();
-  if (workspace === "Sound FX Studio") return void useSoundSelection.getState().exportSelected();
-  if (workspace === "Synth Studio" && useFamily.getState().designing)
-    return void useSynthSelection.getState().exportSelected();
+  if (workspace === "Sounds") {
+    const selection = useSfx.getState().designing ? useSynthSelection : useSoundSelection;
+    return void selection.getState().exportSelected();
+  }
   const { markedIds } = useLibrary.getState();
-  if (workspace === "Asset Library" && markedIds.length) return useExport.getState().open(markedIds);
+  if (workspace === "Library" && markedIds.length) return useExport.getState().open(markedIds);
   const { song, saved } = useMusic.getState();
-  if (useStore.getState().workspace === "Music Studio") {
+  if (useStore.getState().workspace === "Music") {
     if (!song || songFrames(song) === 0) return;
     void saved().then((ok) => {
       if (!ok) return;
@@ -49,7 +50,7 @@ function withCtrl(event: KeyboardEvent): boolean {
   const key = event.key.toLowerCase();
   const { show, openDialog, save, workspace } = useStore.getState();
   const typing = event.target instanceof Element && event.target.matches(TEXT_FIELD);
-  if (key === "z" && workspace === "Audio Editor" && !typing) {
+  if (key === "z" && workspace === "Audio" && !typing) {
     const editor = useEditor.getState();
     void (event.shiftKey ? editor.redo() : editor.undo());
     return true;
@@ -60,7 +61,7 @@ function withCtrl(event: KeyboardEvent): boolean {
     else sfx.undo();
     return true;
   }
-  if (workspace === "Music Studio" && !typing) {
+  if (workspace === "Music" && !typing) {
     const music = useMusic.getState();
     if (key === "z") {
       void (event.shiftKey ? music.redo() : music.undo());
@@ -71,9 +72,14 @@ function withCtrl(event: KeyboardEvent): boolean {
       return true;
     }
   }
-  if (workspace === "Synth Studio" && key === "z" && !typing) {
-    const synth = useFamily.getState().designing ? useFamily.getState() : useSynth.getState();
+  const designing = workspace === "Sounds" && useSfx.getState().designing;
+  if ((designing || workspace === "Ambience") && key === "z" && !typing) {
+    const synth = designing ? useFamily.getState() : useSynth.getState();
     void (event.shiftKey ? synth.redo() : synth.undo());
+    return true;
+  }
+  if (key === "s" && event.shiftKey) {
+    if (useStore.getState().app?.project) openDialog("saveAs");
     return true;
   }
   if (event.shiftKey) return false;
@@ -87,12 +93,10 @@ function withCtrl(event: KeyboardEvent): boolean {
     void save();
   } else if (key === "i") void useLibrary.getState().pickAndImport();
   else if (key === "e") exportFocused();
-  else if (key === "enter" && workspace === "Sound FX Studio") void useSfx.getState().generate();
-  else if (key === "enter" && workspace === "Synth Studio") {
-    const family = useFamily.getState();
-    if (family.designing) family.breed();
-    else void useSynth.getState().create();
-  } else return false;
+  else if (key === "enter" && designing) useFamily.getState().breed();
+  else if (key === "enter" && workspace === "Sounds") void useSfx.getState().generate();
+  else if (key === "enter" && workspace === "Ambience") void useSynth.getState().create();
+  else return false;
   return true;
 }
 
@@ -102,6 +106,7 @@ function single(event: KeyboardEvent): boolean {
   if (focus?.matches(TEXT_FIELD)) return false;
   const { workspace } = useStore.getState();
   const key = event.key.toLowerCase();
+  const variations = workspace === "Sounds" && !useSfx.getState().designing;
   const { stop, toggleLoop } = useTransport.getState();
   if (key === " ") {
     if (focus?.matches(PRESSABLE)) return false;
@@ -115,17 +120,17 @@ function single(event: KeyboardEvent): boolean {
     void toggleLoop();
   } else if ((key === "delete" || key === "backspace") && editingGraph()) {
     useSfx.getState().removePicked();
-  } else if (/^[1-9]$/.test(key) && workspace === "Sound FX Studio") {
+  } else if (/^[1-9]$/.test(key) && variations) {
     void useSfx.getState().select(Number(key) - 1);
-  } else if (key === "k" && workspace === "Sound FX Studio") {
+  } else if (key === "k" && variations) {
     const { generation, selected } = useSfx.getState();
     if (!generation || generation.variations.length < 2) return false;
     useSoundSelection.getState().toggle(selected);
-  } else if (key === "a" && workspace === "Sound FX Studio") {
+  } else if (key === "a" && variations) {
     void useSfx.getState().swap();
-  } else if (key === "s" && workspace === "Music Studio" && useMusic.getState().view === "arrange") {
+  } else if (key === "s" && workspace === "Music" && useMusic.getState().view === "arrange") {
     void useMusic.getState().split();
-  } else if (key === "s" && workspace === "Audio Editor") {
+  } else if (key === "s" && workspace === "Audio") {
     void useEditor.getState().split();
   } else {
     return false;

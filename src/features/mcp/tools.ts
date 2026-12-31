@@ -147,7 +147,7 @@ async function openAsset(id: string): Promise<{ sound: Sound; note?: string }> {
   };
 }
 
-/** What the Sound view holds, if it is a graph. */
+/** What the Sounds view holds, if it is a graph. */
 function shown(): Sound | null {
   const { mode, sound } = useSfx.getState();
   return mode === "graph" ? sound : null;
@@ -157,7 +157,7 @@ function shown(): Sound | null {
 function target() {
   const { generation, selected } = useSfx.getState();
   if (!generation || isGenerating())
-    throw new ToolError("No finished Sound FX render. Inspect or create a sound first.");
+    throw new ToolError("No finished sound render. Inspect or create a sound first.");
   return { kind: "variation" as const, generation: generation.id, index: selected };
 }
 
@@ -218,7 +218,7 @@ export function summary({ name, args }: McpCall, result: object): string {
     stop_playback: "Stopped playback",
     inspect_arrangement: "Looked at the arrangement",
     undo_arrangement: "Undid its last arrangement change",
-    show_sound: "Put its sound in the Sound view",
+    show_sound: "Put its sound in the Sounds view",
     undo_sound: "Undid its last edit",
   };
   return plain[name] ?? name;
@@ -232,7 +232,7 @@ export function sessionTools(
   onWork: (sound: Sound) => void = () => {},
 ) {
   const reports = new Map<string, Report>();
-  // The agent's own sound and render: the Sound view is left as the user has it.
+  // The agent's own sound and render: the Sounds view is left as the user has it.
   let work: { sound: Sound; generation: number } | null = null;
   const past: Sound[] = [];
   function check(expected?: number) {
@@ -275,7 +275,7 @@ export function sessionTools(
         workspace: app.workspace,
         access: edit ? "edit" : "inspect",
         revision,
-        selectedAssetId: app.workspace === "Audio Editor" ? useEditor.getState().assetId : selectedId,
+        selectedAssetId: app.workspace === "Audio" ? useEditor.getState().assetId : selectedId,
         mode: sfx.mode,
         rendering: isGenerating(),
         presetId: sound?.presetId ?? sfx.form.presetId,

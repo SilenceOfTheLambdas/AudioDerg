@@ -11,7 +11,7 @@ import { useLibrary } from "../features/library/store.ts";
 import { MusicStudio } from "../features/music/MusicStudio.tsx";
 import { useMusic } from "../features/music/store.ts";
 import { Overview } from "../features/overview/Overview.tsx";
-import { NewProjectDialog, OpenProjectDialog } from "../features/projects/ProjectDialogs.tsx";
+import { NewProjectDialog, OpenProjectDialog, SaveAsDialog } from "../features/projects/ProjectDialogs.tsx";
 import { Settings } from "../features/settings/Settings.tsx";
 import { SoundStudio } from "../features/sfx/SoundStudio.tsx";
 import { useSfx } from "../features/sfx/store.ts";
@@ -28,13 +28,25 @@ import { useShortcuts } from "./shortcuts.ts";
 import { Toolbar } from "./Toolbar.tsx";
 import { Transport } from "./Transport.tsx";
 
+/** What each section is for, said at the top of it. */
+const PURPOSE: Record<Workspace, string> = {
+  Home: "Start something new, or pick up where you left off.",
+  Sounds: "Make one-off sound effects, then save the ones you want to the library.",
+  Ambience: "Make long, layered background soundscapes.",
+  Music: "Arrange sounds and patterns on tracks to make a finished piece.",
+  Audio: "Trim, fade and clean up a recording or a saved sound.",
+  Library: "Every sound in this project: find, play, tag and export them.",
+  Settings: "How AudioDerg behaves on this computer.",
+  Exports: "The files you have exported from this project.",
+};
+
 function WorkspaceView({ workspace }: { workspace: Workspace }) {
-  if (workspace === "Overview") return <Overview />;
+  if (workspace === "Home") return <Overview />;
   if (workspace === "Settings") return <Settings />;
-  if (workspace === "Sound FX Studio") return <SoundStudio />;
-  if (workspace === "Synth Studio") return <SynthStudio />;
-  if (workspace === "Audio Editor") return <Editor />;
-  if (workspace === "Asset Library") return <Library />;
+  if (workspace === "Sounds") return <SoundStudio />;
+  if (workspace === "Ambience") return <SynthStudio />;
+  if (workspace === "Audio") return <Editor />;
+  if (workspace === "Library") return <Library />;
   if (workspace === "Exports") return <Exports />;
   return <MusicStudio />;
 }
@@ -109,17 +121,20 @@ export function App() {
       </div>
     );
   }
-  const musical = workspace === "Music Studio" || workspace === "Synth Studio";
+  const musical = workspace === "Music" || workspace === "Ambience";
   const accent = `var(--color-accent-${musical ? "music" : "sfx"})`;
   return (
     <div inert={switching} className="flex h-screen flex-col" style={{ "--accent": accent } as CSSProperties}>
       <Toolbar />
       <Banner />
       <div className="flex min-h-0 flex-1">
-        <main aria-label={workspace} className="min-w-0 flex-1 overflow-auto">
-          <ErrorBoundary key={workspace}>
-            <WorkspaceView workspace={workspace} />
-          </ErrorBoundary>
+        <main aria-label={workspace} className="flex min-w-0 flex-1 flex-col">
+          {app.project && <p className="shrink-0 px-4 pb-1.5 text-text-muted">{PURPOSE[workspace]}</p>}
+          <div className="min-h-0 flex-1 overflow-auto">
+            <ErrorBoundary key={workspace}>
+              <WorkspaceView workspace={workspace} />
+            </ErrorBoundary>
+          </div>
         </main>
         <ErrorBoundary key={`inspector:${workspace}`}>
           <Inspector />
@@ -128,6 +143,7 @@ export function App() {
       <Transport />
       {dialog === "new" && <NewProjectDialog />}
       {dialog === "open" && <OpenProjectDialog />}
+      {dialog === "saveAs" && <SaveAsDialog />}
       {exporting && <ExportDialog />}
     </div>
   );

@@ -8,6 +8,7 @@ import { ClipDetails, PartDetails } from "../features/music/MusicInspector.tsx";
 import { useMusic } from "../features/music/store.ts";
 import { GraphInspector } from "../features/sfx/GraphInspector.tsx";
 import { useSfx } from "../features/sfx/store.ts";
+import { DesignerControls } from "../features/synth/Designer.tsx";
 import { SynthInspector } from "../features/synth/SynthInspector.tsx";
 import { useStore } from "../lib/store.ts";
 
@@ -38,8 +39,9 @@ function SoundDetails() {
 
 export function Inspector() {
   const workspace = useStore((s) => s.workspace);
-  const hasSound = useSfx((s) => s.generation !== null) && workspace === "Sound FX Studio";
-  const graph = useSfx((s) => s.mode === "graph") && workspace === "Sound FX Studio";
+  const designing = useSfx((s) => s.designing) && workspace === "Sounds";
+  const hasSound = useSfx((s) => s.generation !== null) && workspace === "Sounds";
+  const graph = useSfx((s) => s.mode === "graph") && workspace === "Sounds" && !designing;
   const { app, changeSettings } = useStore();
   const collapsed = app?.settings.inspectorCollapsed ?? false;
   const project = app?.project;
@@ -47,11 +49,7 @@ export function Inspector() {
   const musicView = useMusic((s) => s.view);
   const picked = useLibrary((s) => s.selectedId);
   const shownId =
-    workspace === "Audio Editor"
-      ? editing
-      : workspace === "Asset Library" || workspace === "Overview"
-        ? picked
-        : null;
+    workspace === "Audio" ? editing : workspace === "Library" || workspace === "Home" ? picked : null;
   const asset = useLibrary((s) => s.library.assets.find((a) => a.id === shownId));
   const toggle = (
     <Button
@@ -74,11 +72,13 @@ export function Inspector() {
         <h2 className="font-semibold">Inspector</h2>
         {toggle}
       </div>
-      {graph ? (
+      {designing ? (
+        <DesignerControls />
+      ) : graph ? (
         <GraphInspector />
-      ) : workspace === "Synth Studio" ? (
+      ) : workspace === "Ambience" ? (
         <SynthInspector />
-      ) : workspace === "Music Studio" && project ? (
+      ) : workspace === "Music" && project ? (
         musicView === "patterns" ? (
           <PartDetails />
         ) : (
@@ -86,7 +86,7 @@ export function Inspector() {
         )
       ) : asset ? (
         <div key={asset.id} className="space-y-3 overflow-auto px-4 pt-1 pb-4">
-          {workspace === "Audio Editor" && <EditList asset={asset} />}
+          {workspace === "Audio" && <EditList asset={asset} />}
           <AssetDetails asset={asset} />
         </div>
       ) : hasSound ? (

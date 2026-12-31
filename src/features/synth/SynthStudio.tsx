@@ -2,7 +2,6 @@ import { Dices, Music, Play, Save, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
 import { Range } from "../../design-system/Range.tsx";
-import { Segmented } from "../../design-system/Segmented.tsx";
 import type { ChordKind } from "../../generated/ChordKind.ts";
 import type { Mood } from "../../generated/Mood.ts";
 import type { Role } from "../../generated/Role.ts";
@@ -11,8 +10,6 @@ import { useStore } from "../../lib/store.ts";
 import { PITCH_NAMES, SCALES } from "../music/edit.ts";
 import { newSeed } from "../sfx/store.ts";
 import { chordName, KINDS } from "./chords.ts";
-import { Designer } from "./Designer.tsx";
-import { useFamily } from "./family.ts";
 import { framesPerBar, Journey } from "./Journey.tsx";
 import { SoundPad } from "./SoundPad.tsx";
 import { useSynth } from "./store.ts";
@@ -34,28 +31,12 @@ export const ROLE_NAMES: Record<Role, string> = {
 const title = (word: string) => word[0]?.toUpperCase() + word.slice(1);
 const clock = (secs: number) => `${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, "0")}`;
 
-function Mode() {
-  const designing = useFamily((s) => s.designing);
-  return (
-    <Segmented
-      label="Synth mode"
-      value={designing ? "design" : "scene"}
-      options={[
-        ["scene", "Soundscape"],
-        ["design", "Sound design"],
-      ]}
-      onChange={(mode) => useFamily.setState({ designing: mode === "design" })}
-    />
-  );
-}
-
 /** What the next soundscape is made from, and the button that makes it. */
 function NewScene() {
   const { recipe, set, create, scene } = useSynth();
   const [busy, setBusy] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-      <Mode />
       <label className="flex items-center gap-1 text-text-muted">
         Mood
         <select
@@ -351,13 +332,6 @@ export function SynthStudio() {
   const project = useStore((s) => s.app?.projectSession);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another project has another scene
   useEffect(() => void load(), [project, load]);
-  const designing = useFamily((s) => s.designing);
-  if (designing)
-    return (
-      <div className="@container flex h-full min-h-fit flex-col gap-3 px-4 py-1">
-        <Designer mode={<Mode />} />
-      </div>
-    );
   const picked = scene?.layers.find((l) => l.role === role);
   return (
     <div className="flex h-full min-h-fit flex-col gap-3 px-4 py-1">

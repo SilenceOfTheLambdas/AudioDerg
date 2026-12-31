@@ -8,7 +8,6 @@ import { useLibrary } from "../library/store.ts";
 import { useMusic } from "../music/store.ts";
 import { RecentList } from "../projects/RecentList.tsx";
 import { useSfx } from "../sfx/store.ts";
-import { useFamily } from "../synth/family.ts";
 
 export function Overview() {
   const { app, switchProject, openDialog, show } = useStore();
@@ -24,7 +23,9 @@ export function Overview() {
       <div className="mx-auto flex max-w-xl flex-col items-center gap-5 p-6 pt-14">
         <Logo size={104} />
         <h1 className="text-2xl font-semibold">AudioDerg</h1>
-        <p className="text-text-muted">Create a project or open one to start.</p>
+        <p className="text-center text-text-muted">
+          Make sound effects, backgrounds and music for your game. Create a project or open one to start.
+        </p>
         <div className="flex gap-2">
           <Button variant="primary" onClick={() => openDialog("new")}>
             New project
@@ -35,6 +36,37 @@ export function Overview() {
       </div>
     );
   }
+  const sounds = (go: () => void) => () => {
+    show("Sounds");
+    go();
+  };
+  const starts: [string, string, () => void][] = [
+    [
+      "Quick variations",
+      "Pick a preset and get several takes on it.",
+      sounds(() => void useSfx.getState().setMode("quick")),
+    ],
+    [
+      "Edit graph",
+      "Build a sound effect from modules and curves.",
+      sounds(() => void useSfx.getState().setMode("graph")),
+    ],
+    [
+      "Design a riser or drone",
+      "Shape a riser, sweep or drone and breed new ones.",
+      sounds(() => useSfx.setState({ designing: true })),
+    ],
+    ["Make a soundscape", "A long background from a mood and a key.", () => show("Ambience")],
+    [
+      "Make a loop",
+      "Have drums, bass, chords and melody written for you.",
+      () => {
+        useMusic.getState().set({ composing: true });
+        show("Music");
+      },
+    ],
+    ["Import audio", "Bring in your own recordings.", () => void pickAndImport()],
+  ];
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 pt-4 pb-6">
       <div>
@@ -62,44 +94,22 @@ export function Overview() {
           className="control h-auto! w-full resize-none py-2"
         />
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="primary"
-          onClick={() => {
-            show("Sound FX Studio");
-            void useSfx.getState().setMode("quick");
-          }}
-        >
-          Quick variations
-        </Button>
-        <Button
-          onClick={() => {
-            show("Sound FX Studio");
-            void useSfx.getState().setMode("graph");
-          }}
-        >
-          Edit graph
-        </Button>
-        <Button
-          onClick={() => {
-            useFamily.setState({ designing: true });
-            show("Synth Studio");
-          }}
-        >
-          Design a synth sound
-        </Button>
-        <Button
-          onClick={() => {
-            useMusic.getState().set({ composing: true });
-            show("Music Studio");
-          }}
-        >
-          Make a loop
-        </Button>
-        <Button onClick={() => void pickAndImport()}>Import audio</Button>
-        <div className="flex-1" />
-        <Button onClick={() => void switchProject(ipc.closeProject)}>Close project</Button>
-      </div>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
+        {starts.map(([name, what, go]) => (
+          <li key={name}>
+            <button
+              type="button"
+              aria-label={name}
+              aria-description={what}
+              onClick={go}
+              className="h-full w-full rounded-2xl bg-panel px-4 py-3 text-left hover:bg-elevated"
+            >
+              <span className="block font-semibold">{name}</span>
+              <span className="block text-text-muted">{what}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
       {recent.length > 0 && (
         <section>
           <h2 className="mb-2 text-sm font-semibold">Recent sounds</h2>

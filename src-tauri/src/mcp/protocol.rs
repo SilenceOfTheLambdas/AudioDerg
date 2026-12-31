@@ -13,7 +13,7 @@ fn tool(name: &str, description: &str, fields: Value, required: &[&str], read: b
 }
 
 fn tools() -> Vec<Value> {
-    let revision = json!({"type":"integer","minimum":0,"description":"Current Sound FX revision from inspect_session or the latest change."});
+    let revision = json!({"type":"integer","minimum":0,"description":"Current Sounds revision from inspect_session or the latest change."});
     let label = json!({"type":"string","minLength":1,"maxLength":80});
     let duration = json!({"type":"number","minimum":0.05,"maximum":30});
     let asset = json!({"type":"string","minLength":1,"maxLength":100,"description":"Existing library asset ID in this project."});
@@ -50,14 +50,14 @@ fn tools() -> Vec<Value> {
         ),
         tool(
             "open_sound",
-            "Make your working copy from a saved library sound with its editable modules (trim and other library edits are not part of it), or, without assetId, from what is in the Sound view.",
+            "Make your working copy from a saved library sound with its editable modules (trim and other library edits are not part of it), or, without assetId, from what is in the Sounds view.",
             json!({"revision":revision,"assetId":asset}),
             &["revision"],
             false,
         ),
         tool(
             "show_sound",
-            "Put your working copy in the user's Sound view. Their graph stays in that view's undo history.",
+            "Put your working copy in the user's Sounds view. Their graph stays in that view's undo history.",
             json!({"revision":revision}),
             &["revision"],
             false,
@@ -73,7 +73,7 @@ fn tools() -> Vec<Value> {
         ),
         tool(
             "describe_sound",
-            "Measure the current Sound FX render or a library asset including edits. Give a label to retain this report for comparison. Lower centroid is darker. overCeilingDb above 0 means the render was turned down to fit. Flatness near zero suggests concentrated energy, higher values suggest noise. Null means unavailable.",
+            "Measure the current sound render or a library asset including edits. Give a label to retain this report for comparison. Lower centroid is darker. overCeilingDb above 0 means the render was turned down to fit. Flatness near zero suggests concentrated energy, higher values suggest noise. Null means unavailable.",
             json!({
                 "assetId":asset,"label":label
             }),
@@ -89,7 +89,7 @@ fn tools() -> Vec<Value> {
         ),
         tool(
             "create_sound",
-            "Create and render an editable graph in your own working copy, leaving the user's Sound view alone. Supply exactly one source: presetId (e.g. scifi.laser), design (Riser, Sweep, Drone), or assetId to sample an edited library sound (up to 30 seconds). Does not play or save.",
+            "Create and render an editable graph in your own working copy, leaving the user's Sounds view alone. Supply exactly one source: presetId (e.g. scifi.laser), design (Riser, Sweep, Drone), or assetId to sample an edited library sound (up to 30 seconds). Does not play or save.",
             json!({
                 "revision":revision,"seed":{"type":"integer","minimum":0,"maximum":4294967295u32},
                 "presetId":label,"assetId":asset,"design":{"type":"string","enum":["Riser","Sweep","Drone"]},
@@ -101,7 +101,7 @@ fn tools() -> Vec<Value> {
         ),
         tool(
             "edit_sound",
-            "Edit and render your working copy (copied from the Sound view if you have none), without auto-play. Pitch, duration, output gain, fades and reverse are absolute. Filters and room are inserted before output. Use lowpassHz to darken without changing duration.",
+            "Edit and render your working copy (copied from the Sounds view if you have none), without auto-play. Pitch, duration, output gain, fades and reverse are absolute. Filters and room are inserted before output. Use lowpassHz to darken without changing duration.",
             json!({
                 "revision":revision,"durationSecs":duration,"pitchSemitones":{"type":"number","minimum":-24,"maximum":24},
                 "lowpassHz":{"type":"number","minimum":20,"maximum":20000},
@@ -123,7 +123,7 @@ fn tools() -> Vec<Value> {
         ),
         tool(
             "preview_sound",
-            "Play your working copy (or the Sound view's sound) once on the user's output device at the current volume.",
+            "Play your working copy (or the Sounds view's sound) once on the user's output device at the current volume.",
             json!({"revision":revision}),
             &["revision"],
             false,
@@ -144,7 +144,7 @@ fn tools() -> Vec<Value> {
         ),
         tool(
             "save_variation",
-            "Save your working copy (or the Sound view's sound) as a separate new asset in this project.",
+            "Save your working copy (or the Sounds view's sound) as a separate new asset in this project.",
             json!({"revision":revision,"name":label}),
             &["revision", "name"],
             false,

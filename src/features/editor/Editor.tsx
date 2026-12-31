@@ -40,7 +40,7 @@ export function Editor() {
             ? "This asset's file is missing. Relink it from the inspector."
             : "Choose a sound in the library to edit it."}
         </p>
-        <Button onClick={() => useStore.getState().show("Asset Library")}>Open the library</Button>
+        <Button onClick={() => useStore.getState().show("Library")}>Open the library</Button>
       </div>
     );
   }

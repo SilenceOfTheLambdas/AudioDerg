@@ -51,7 +51,8 @@ export function Transport() {
   useLibrary((s) => `${s.selectedId} ${s.library.assets.length}`);
   useEditor((s) => s.assetId);
   useMusic((s) => `${s.view} ${s.patternId} ${s.song?.patterns.length} ${s.song && songFrames(s.song) > 0}`);
-  useFamily((s) => s.designing && s.preview);
+  useSfx((s) => s.designing);
+  useFamily((s) => s.preview);
   useSynth((s) => s.scene !== null);
   const empty = current() === null;
   const playing = status === "playing";

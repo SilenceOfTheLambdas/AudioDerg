@@ -224,7 +224,7 @@ export const useSynth = create<Synth>((set, get) => {
           return;
         await useMusic.getState().edit(() => next);
         useMusic.getState().set({ view: "arrange", cursor: next.loopRegion?.[0] ?? 0 });
-        useStore.getState().show("Music Studio");
+        useStore.getState().show("Music");
         // As `add_scene` does it: notes are spread out to a near double tempo.
         const ratio = next.tempo / scene.tempo;
         const played = Math.round(next.tempo / (ratio >= 2.83 ? 4 : ratio >= 1.42 ? 2 : 1));

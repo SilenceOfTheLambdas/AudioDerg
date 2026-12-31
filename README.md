@@ -22,16 +22,29 @@ npm run tauri build -- --no-bundle     # release binary: target/release/audioder
 npm run tauri build                    # RPM in target/release/bundle/rpm/
 ```
 
+## Projects and sections
+
+The project name at the top left opens the **Project** menu: new, open, recent projects, save, **Save project as** (Ctrl+Shift+S), show the folder, export history and close. Changes are saved as you make them; the word beside the name says whether they have reached the project folder. **Save project as** copies the whole project under a new name and carries on in the copy.
+
+| Tab | For |
+| --- | --- |
+| Home | Start something new, or reopen recent work |
+| Sounds | One-off sound effects: graph, quick variations, risers, sweeps and drones |
+| Ambience | Long, layered background soundscapes |
+| Music | Arranging sounds and patterns on tracks |
+| Audio | Trimming, fading and cleaning up a recording or saved sound |
+| Library | Every sound in the project |
+
 ## Design a sound
 
-Open **Synth → Sound design** and choose **Riser**, **Sweep** or **Drone**. Adjust the inspector and use **Play sound** to audition the result. **Set A** and **Set B** capture two parents. Use **Breed variations** (Ctrl+Enter) to make four children. Select a child, then use **Set A** or **Set B** to breed another generation.
+Open **Sounds → Design** and choose **Riser**, **Sweep** or **Drone**. Adjust the inspector and use **Play sound** to audition the result. **Set A** and **Set B** capture two parents. Use **Breed variations** (Ctrl+Enter) to make four children. Select a child, then use **Set A** or **Set B** to breed another generation.
 
-**Send to graph editor** opens the selected sound in Sound FX. **Save to library** keeps the rendered audio and editable graph in the open project. Save individual sounds you want to keep before closing the project. The parents and variation list are temporary.
+**Send to graph editor** opens the selected sound in the graph. **Save to library** keeps the rendered audio and editable graph in the open project. Save individual sounds you want to keep before closing the project. The parents and variation list are temporary.
 
 ## Export a set of sounds
 
-1. Open a project. Generate variations in **Sound → Quick** or **Graph**, or breed a family in **Synth → Sound design**.
-2. Check the variations you want to keep. Clicking a variation still auditions or opens it. In Sound FX, use **1–9** to audition, **K** to check or uncheck the current variation and **Ctrl+E** to export the checked set.
+1. Open a project. Generate variations in **Sounds → Quick** or **Graph**, or breed a family in **Sounds → Design**.
+2. Check the variations you want to keep. Clicking a variation still auditions or opens it. In Quick or Graph, use **1–9** to audition, **K** to check or uncheck the current variation and **Ctrl+E** to export the checked set.
 3. Choose **Save & export**. This saves the checked sounds and their recipes to the library, reuses sounds already saved from this batch and opens export settings. Cancelling the dialog keeps the library copies.
 4. Pick **Godot SFX** for mono WAV files. Try `impact_{index}` for `impact_01.wav`, `impact_02.wav` and so on. Check the filenames, then choose **Export**. If a file fails, use **Retry** beside that result.
 

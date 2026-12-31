@@ -288,7 +288,7 @@ for (const [width, height] of [
     test("quick sound studio", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");
-      await page.getByRole("button", { name: "Sound FX Studio" }).click();
+      await page.getByRole("button", { name: "Sounds", exact: true }).click();
       await page.getByRole("button", { name: "Quick" }).click();
       await page.getByRole("button", { name: "Generate" }).click();
       await expect(page.getByRole("button", { name: "Variation 8" })).toBeInViewport();
@@ -318,7 +318,7 @@ for (const [width, height] of [
     test("library, editor and export", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");
-      await page.getByRole("button", { name: "Asset Library" }).click();
+      await page.getByRole("button", { name: "Library", exact: true }).click();
       await page.getByRole("button", { name: /^Door slam/ }).click();
       const main = page.getByRole("main");
       const overflow = () => main.evaluate((m) => m.scrollWidth - m.clientWidth);
@@ -344,7 +344,7 @@ for (const [width, height] of [
     test("music studio", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");
-      await page.getByRole("button", { name: "Music Studio" }).click();
+      await page.getByRole("button", { name: "Music", exact: true }).click();
       const main = page.getByRole("main");
       const overflow = () => main.evaluate((m) => m.scrollWidth - m.clientWidth);
       const clips = page.getByRole("button", { name: /^Clip / });
@@ -458,7 +458,7 @@ for (const [width, height] of [
     test("a clip drag can be cancelled, refused and carried past the edge", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");
-      await page.getByRole("button", { name: "Music Studio" }).click();
+      await page.getByRole("button", { name: "Music", exact: true }).click();
       const clip = page.getByRole("button", { name: "Clip A on Drums" }).first();
       const left = async () => Math.round((await clip.boundingBox())?.x ?? Number.NaN);
       await expect(clip).toBeVisible();
@@ -523,8 +523,8 @@ for (const [width, height] of [
     }) => {
       await mockBackend(page, true);
       await page.goto("/");
-      const home = () => page.getByRole("button", { name: "Overview" }).click();
-      for (const name of ["Quick variations", "Edit graph", "Design a synth sound", "Make a loop"]) {
+      const home = () => page.getByRole("button", { name: "Home", exact: true }).click();
+      for (const name of ["Quick variations", "Edit graph", "Design a riser or drone", "Make a loop"]) {
         await expect(page.getByRole("button", { name })).toBeInViewport();
       }
       await page.getByRole("button", { name: "Make a loop" }).click();
@@ -540,14 +540,27 @@ for (const [width, height] of [
       await expect(page.getByRole("dialog")).toBeVisible();
     });
 
+    test("the project menu holds saving and opening", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Project menu" }).click();
+      for (const name of ["New project", "Open project", "Save project", "Save project as"]) {
+        await expect(page.getByRole("menuitem", { name, exact: true })).toBeInViewport();
+      }
+      await page.screenshot({ path: `test-results/shots/${width}-menu.png` });
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await expect(page.getByRole("status", { name: "Save state" })).toHaveText("Saved");
+    });
+
     test("nothing spills out at the largest interface scale", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");
       await page.evaluate(() => {
         document.documentElement.style.fontSize = "24px";
       });
-      for (const name of ["Sound FX Studio", "Synth Studio", "Music Studio", "Asset Library"]) {
-        await page.getByRole("button", { name }).click();
+      for (const name of ["Sounds", "Ambience", "Music", "Library"]) {
+        await page.getByRole("button", { name, exact: true }).click();
         const spill = await page.evaluate(
           () =>
             [...document.querySelectorAll("header, footer, header button, footer button")].filter(
@@ -562,7 +575,7 @@ for (const [width, height] of [
     test("synth studio", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");
-      await page.getByRole("button", { name: "Synth Studio" }).click();
+      await page.getByRole("button", { name: "Ambience", exact: true }).click();
       await page.getByRole("button", { name: "New soundscape" }).click();
       const pad = page.getByRole("application", { name: "Sound pad" });
       await expect(pad).toBeVisible();
@@ -609,8 +622,8 @@ for (const [width, height] of [
       await mockBackend(page, true);
       await page.goto("/");
       const button = (name: string) => page.getByRole("button", { name, exact: true });
-      await button("Synth Studio").click();
-      await button("Sound design").click();
+      await button("Sounds").click();
+      await button("Design").click();
       await button("Drone").click();
       await button("Set A").click();
       await button("Breed variations").click();
@@ -633,16 +646,17 @@ for (const [width, height] of [
       await button("Send to graph editor").click();
       await expect(page.locator("[data-node]")).toHaveCount(12);
       await expect(page.locator("[data-wire]")).toHaveCount(13);
-      await button("Synth Studio").click();
+      // The family is still there on the way back.
+      await button("Design").click();
       await expect(button("Select parent B")).toHaveAttribute("aria-pressed", "true");
-      await button("Soundscape").click();
+      await button("Ambience").click();
       await expect(button("New soundscape")).toBeVisible();
     });
 
     test("graph editor", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");
-      await page.getByRole("button", { name: "Sound FX Studio" }).click();
+      await page.getByRole("button", { name: "Sounds", exact: true }).click();
       const canvas = page.getByTestId("canvas");
       const node = (name: string) => canvas.getByRole("button", { name, exact: true });
       const wires = page.locator("[data-wire]");

@@ -187,3 +187,31 @@ fn drafts_survive_reopening_and_refuse_rubbish() -> Result {
     assert_eq!(project.draft("sound")?.as_deref(), Some(r#"{"seed":2}"#));
     Ok(())
 }
+
+#[test]
+fn a_copy_carries_everything_and_leaves_the_original_alone() -> Result {
+    let dir = tempfile::tempdir()?;
+    let mut original = Project::create(dir.path(), "First")?;
+    original.set_description("as it was")?;
+    std::fs::write(original.path().join("sources/a.wav"), b"audio")?;
+
+    let mut copy = original.save_copy(dir.path(), "Second")?;
+    assert_eq!(copy.info()?.name, "Second");
+    assert_ne!(copy.info()?.id, original.info()?.id);
+    assert_eq!(copy.info()?.description, "as it was");
+    assert_eq!(std::fs::read(copy.path().join("sources/a.wav"))?, b"audio");
+    copy.set_description("changed in the copy")?;
+    assert_eq!(original.info()?.description, "as it was");
+
+    // Nothing is overwritten, and a project cannot be copied into itself.
+    assert!(original.save_copy(dir.path(), "Second").is_err());
+    assert!(original.save_copy(original.path(), "Inside").is_err());
+    drop(copy);
+    assert_eq!(
+        Project::open(&dir.path().join("Second.adproj"))?
+            .info()?
+            .description,
+        "changed in the copy"
+    );
+    Ok(())
+}

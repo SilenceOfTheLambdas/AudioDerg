@@ -63,7 +63,7 @@ export function AssetDetails({ asset }: { asset: Asset }) {
             Relink file
           </Button>
         )}
-        {workspace !== "Audio Editor" && (
+        {workspace !== "Audio" && (
           <Button disabled={asset.missing} onClick={() => openInEditor(asset.id)}>
             Edit
           </Button>

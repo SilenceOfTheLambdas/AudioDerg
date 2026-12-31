@@ -21,7 +21,7 @@ On Linux the native GTK title bar continues the graphite window background above
 | `text`              | `#F1F1EF`                                         | primary; fill of the main button          |
 | `text-muted`        | `#A3A6AD`                                         | secondary                                 |
 | `accent-sfx`        | `#5FD4FF`                                         | accent everywhere but Music               |
-| `accent-music`      | `#B6A2FF`                                         | accent in the Synth and Music studios     |
+| `accent-music`      | `#B6A2FF`                                         | accent in Ambience and Music     |
 | `voice-1`–`voice-5` | `#5FD4FF` `#FF8A5C` `#FFD84D` `#B6A2FF` `#7BE495` | parts, lanes, tracks and dials            |
 | `warning`           | `#FFD84D`                                         | warnings, mute and solo                   |
 | `danger`            | `#FF8478`                                         | errors, clipping                          |
@@ -40,7 +40,8 @@ A dragon head whose frill is made of level bars. `src-tauri/icons/logo.svg` is t
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│ ◆ My Game  + ▢ ⭳   (Overview Sound Synth Music Editor Library Exports ⚙)  ↶ ↷ [Export] │ 56
+│ ◆ My Game ▾ Saved   (Home Sounds Ambience Music Audio Library ⚙)    ↶ ↷ [Export] │ 56
+│ What the open section is for, in one line                            │
 │                                                      ╭─────────────╮ │
 │                                                      │ Inspector   │ │
 │                     workspace                        │ (selection) │ │
@@ -52,16 +53,18 @@ A dragon head whose frill is made of level bars. `src-tauri/icons/logo.svg` is t
 
 The tabs drop their labels when the window or the interface scale leaves no room. Collections are chosen from the library's filter bar.
 
-## Overview
+The project name opens the **Project** menu (new, open, recent, save, save as, show folder, export history, close). Arrow keys move through it and Escape closes it. Beside the name: **Saved**, **Saving…** or **Not saved**. Exports has no tab; it is reached from the menu.
 
-Project name and location, recent assets (playable), "New sound", "New loop", "Import". Empty project: those three actions only.
+## Home
 
-## Sound FX Studio
+Project name and location, recent sounds (playable), and a card for each way of starting: quick variations, graph, riser or drone, soundscape, loop, import.
 
-Two views. **Graph** builds a sound; **Quick** turns a preset's dials and makes variations. "Open in graph" takes the variation in front from Quick to Graph.
+## Sounds
+
+Three views. **Design** breeds risers, sweeps and drones (below). **Graph** builds a sound; **Quick** turns a preset's dials and makes variations. "Open in graph" takes the variation in front from Quick to Graph.
 
 ```text
-┌ (Graph|Quick)  Laser ▾  [Auto-play]      1 2 3 4 [Variations] [Save] ┐
+┌ (Graph|Quick|Design)  Laser ▾  [Auto-play]      1 2 3 4 [Variations] [Save] ┐
 │ ● Oscillator Noise Sample ● Filter Drive … ● Echo … ● Curve LFO      │
 │  ┌Oscillator┐   ┌Filter┐   ┌Level┐                                   │
 │  │ ∿∿  880Hz├───┤ ▁▃▅  ├───┤ ▇▅▂ ├──┐ ┌Output┐                       │
@@ -78,13 +81,15 @@ Two views. **Graph** builds a sound; **Quick** turns a preset's dials and makes 
 - Drag from a module's outlet to another module, or to one of its ports. The same can be done with "Connect to…" in the inspector, which also sets depths.
 - The graph is rendered again after each change. If the sound is looping it carries on with the change in it; otherwise "Auto-play" plays it again.
 - Choosing a variation puts its graph on the canvas, so changing it starts from there. Undo goes back.
-- Checkboxes beside variations in Quick, Graph and Synth Sound design mark the export set. The count, Select all or Clear, and Save & export sit beside the results. A checked sound can be auditioned or compared without changing the set. Once all checked sounds are saved, the action reads Export selected.
+- Checkboxes beside variations in Quick, Graph and Design mark the export set. The count, Select all or Clear, and Save & export sit beside the results. A checked sound can be auditioned or compared without changing the set. Once all checked sounds are saved, the action reads Export selected.
 - The library uses separate checkboxes for export and keeps the inspector on the focused row. Missing files cannot be checked. The batch dialog previews filenames and flags replacements. The `{index}` token counts from 01 in export order. Conflicting names receive suffixes unless replacement is enabled, in which case duplicate destinations block the export.
 - Wheel zooms, Shift+wheel or dragging the background pans, arrows move the selected module, Delete removes it.
 
-## Synth
+### Design
 
-Switch between **Soundscape** and **Sound design** without losing either workspace. Sound design shows the waveform, peak level and playback controls above two parent slots and four selectable variations. The inspector edits duration, pitch, filter travel, noise, spread, reverb and seed. Select a parent to recall it or use Set A/B to replace it. Mutation controls how far children can stray. The breed seed advances after each batch. Ctrl+Enter breeds, and undo restores the previous batch and seed.
+Design shows the waveform, peak level and playback controls above two parent slots and four selectable variations. The inspector edits duration, pitch, filter travel, noise, spread, reverb and seed. Select a parent to recall it or use Set A/B to replace it. Mutation controls how far children can stray. The breed seed advances after each batch. Ctrl+Enter breeds, and undo restores the previous batch and seed.
+
+## Ambience
 
 ```text
 ┌ Mood  Key  Length  Seed  [New soundscape] ───────────────────────────┐
@@ -123,7 +128,7 @@ Inspector: the picked layer's busyness, joining height and four corner sounds
 
 The timeline takes all spare height. Generation options open as a popover. Clip and track properties live in the inspector.
 
-## Audio Editor
+## Audio
 
 ```text
 ┌ asset name │ Trim Split Gain Fade Reverse Normalise Loop │ zoom ┐
@@ -148,13 +153,14 @@ Inspector: edit list (reorder not supported; toggle/remove), file info
 | Play/pause · stop             | Space · Shift+Space      |
 | Undo · redo                   | Ctrl+Z · Ctrl+Shift+Z    |
 | Save · export · import        | Ctrl+S · Ctrl+E · Ctrl+I |
+| Save project as               | Ctrl+Shift+S             |
 | Generate                      | Ctrl+Enter               |
 | Loop toggle                   | L                        |
 | Split at playhead · duplicate | S · Ctrl+D               |
 | Zoom                          | Ctrl+wheel, `+`/`-`      |
 | Audition variation            | 1–9                      |
-| Toggle current Sound FX variation for export | K |
-| Workspaces                    | Ctrl+1…8                 |
+| Toggle current variation for export | K |
+| Workspaces                    | Ctrl+1…7                 |
 
 - Single-key shortcuts are ignored while a text field has focus; Space on a focused button activates that button.
 - Every slider and dial has an editable number, arrow-key steps (Shift = ×10) and double-click reset. Dials turn by dragging up or down; Shift makes the drag finer.

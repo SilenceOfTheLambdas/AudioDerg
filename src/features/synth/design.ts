@@ -41,7 +41,7 @@ export function breed(a: Design, b: Design, seed: number, mutation: number): Des
   });
 }
 
-/** The same editable graph drives preview, library saves and the Sound FX canvas. */
+/** The same editable graph drives preview, library saves and the graph canvas. */
 export function designSound(d: Design): Sound {
   const graph: Graph = { nodes: [], wires: [] };
   function node(x: number, y: number, module: Module) {

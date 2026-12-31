@@ -109,7 +109,7 @@ export const useLibrary = create<LibraryStore>((set, get) => ({
     if (session !== projectSession()) return;
     const first = report.imported[0];
     if (first) set({ selectedId: first, filters: NO_FILTERS });
-    useStore.getState().show("Asset Library");
+    useStore.getState().show("Library");
   },
   importPaths: async (paths) => {
     if (paths.length === 0) return;

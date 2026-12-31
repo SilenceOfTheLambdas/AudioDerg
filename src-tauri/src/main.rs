@@ -86,6 +86,8 @@ fn main() {
             commands::open_project,
             commands::close_project,
             commands::save_project,
+            commands::save_project_as,
+            commands::reveal_project,
             commands::set_description,
             commands::forget_recent,
             commands::update_settings,

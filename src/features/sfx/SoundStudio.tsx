@@ -8,6 +8,7 @@ import { useStore } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
 import { Mark, SelectionActions } from "../export/Selection.tsx";
 import { useSoundSelection } from "../export/variations.ts";
+import { Designer } from "../synth/Designer.tsx";
 import { CurvePanel } from "./CurvePanel.tsx";
 import { GraphEditor } from "./GraphEditor.tsx";
 import { Knob } from "./Slider.tsx";
@@ -341,26 +342,37 @@ function GraphStudio() {
 }
 
 function ModeSwitch() {
-  const { mode, setMode } = useSfx();
+  const { mode, designing, setMode } = useSfx();
   return (
     <Segmented
-      label="Sound studio view"
-      value={mode}
+      label="Sounds view mode"
+      value={designing ? "design" : mode}
       options={[
         ["graph", "Graph"],
         ["quick", "Quick"],
+        ["design", "Design"],
       ]}
-      onChange={(next) => void setMode(next)}
+      onChange={(next) => {
+        if (next === "design") useSfx.setState({ designing: true });
+        else void setMode(next);
+      }}
     />
   );
 }
 
 export function SoundStudio() {
   const mode = useSfx((s) => s.mode);
+  const designing = useSfx((s) => s.designing);
   const ready = useSfx((s) => s.presets.length > 0);
   useEffect(() => {
     if (ready) void useSfx.getState().opened();
   }, [ready]);
+  if (designing)
+    return (
+      <div className="@container flex h-full min-h-fit flex-col gap-3 px-4 py-1">
+        <Designer mode={<ModeSwitch />} />
+      </div>
+    );
   return mode === "graph" ? <GraphStudio /> : <QuickStudio />;
 }
 

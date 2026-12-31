@@ -184,7 +184,8 @@ describe("shell", () => {
     await user.click(within(dialog).getByRole("button", { name: "Create project" }));
     expect(calls).toContainEqual(["create_project", { parent: "/home/dev/AudioDerg", name: "My Game" }]);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("button", { name: "Save project" })).toHaveProperty("disabled", false);
+    await user.click(screen.getByRole("button", { name: "Project menu" }));
+    expect(screen.getByRole("menuitem", { name: "Save project" })).toHaveProperty("disabled", false);
     expect(screen.getByRole("complementary", { name: "Inspector" }).textContent).toContain("My Game.adproj");
   });
 
@@ -220,10 +221,36 @@ describe("shell", () => {
     expect(screen.getByText("Not found")).toBeDefined();
   });
 
+  it("saves a copy under a new name from the project menu", async () => {
+    state = {
+      ...state,
+      projectSession: "editing",
+      project: { id: "1", name: "Game", path: "/p/Game.adproj", description: "", createdAt: "" },
+    };
+    const user = await start();
+    await user.click(screen.getByRole("button", { name: "Project menu" }));
+    // Arrow keys move through the menu and Escape gives the focus back.
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("New project");
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Open project");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Project menu");
+
+    await user.keyboard("{Control>}{Shift>}s{/Shift}{/Control}");
+    const dialog = screen.getByRole("dialog", { name: "Save project as" });
+    expect(within(dialog).getByLabelText("Name")).toHaveProperty("value", "Game copy");
+    await user.click(within(dialog).getByRole("button", { name: "Save as" }));
+    expect(calls).toContainEqual([
+      "save_project_as",
+      { parent: "/p", name: "Game copy", expectedSession: "editing" },
+    ]);
+  });
+
   it("switches workspace by keyboard and only saves when a project is open", async () => {
     const user = await start();
     await user.keyboard("{Control>}4{/Control}");
-    expect(screen.getByRole("main", { name: "Music Studio" })).toBeDefined();
+    expect(screen.getByRole("main", { name: "Music" })).toBeDefined();
     await user.keyboard("{Control>}s{/Control}");
     expect(calls.map(([c]) => c)).not.toContain("save_project");
   });
@@ -236,7 +263,7 @@ describe("shell", () => {
   });
 });
 
-describe("Sound FX Studio", () => {
+describe("Sounds", () => {
   const sent = (command: string) => calls.filter(([c]) => c === command).map(([, args]) => args);
 
   async function studio() {

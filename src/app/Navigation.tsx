@@ -5,21 +5,19 @@ import {
   type LucideIcon,
   Music,
   Settings as SettingsIcon,
-  Share,
   SlidersHorizontal,
   Waves,
 } from "lucide-react";
 import { useStore, WORKSPACES, type Workspace } from "../lib/store.ts";
 
-const TABS: Record<Workspace, [LucideIcon, string]> = {
-  Overview: [House, "Overview"],
-  "Sound FX Studio": [SlidersHorizontal, "Sound"],
-  "Synth Studio": [Waves, "Synth"],
-  "Music Studio": [Music, "Music"],
-  "Audio Editor": [AudioWaveform, "Editor"],
-  "Asset Library": [Library, "Library"],
-  Exports: [Share, "Exports"],
-  Settings: [SettingsIcon, "Settings"],
+const TABS: Record<Exclude<Workspace, "Exports">, LucideIcon> = {
+  Home: House,
+  Sounds: SlidersHorizontal,
+  Ambience: Waves,
+  Music,
+  Audio: AudioWaveform,
+  Library,
+  Settings: SettingsIcon,
 };
 
 /** Labels give way to icons when the window or the interface scale leaves no room. */
@@ -28,7 +26,8 @@ export function Navigation() {
   return (
     <nav aria-label="Workspaces" className="flex gap-0.5 rounded-full bg-panel p-1">
       {WORKSPACES.map((name, index) => {
-        const [Icon, text] = TABS[name];
+        if (name === "Exports") return null;
+        const Icon = TABS[name];
         const label = name === "Settings" ? "sr-only" : "hidden @min-[62rem]:inline";
         return (
           <button
@@ -41,7 +40,7 @@ export function Navigation() {
             className="flex h-8 items-center gap-2 rounded-full px-3 text-text-muted hover:text-text aria-[current]:bg-[#34363c] aria-[current]:text-text"
           >
             <Icon size={15} aria-hidden />
-            <span className={label}>{text}</span>
+            <span className={label}>{name}</span>
           </button>
         );
       })}

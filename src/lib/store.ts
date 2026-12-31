@@ -5,21 +5,24 @@ import type { AppState } from "../generated/AppState.ts";
 import { ipc, toAppError } from "./ipc.ts";
 
 export const WORKSPACES = [
-  "Overview",
-  "Sound FX Studio",
-  "Synth Studio",
-  "Music Studio",
-  "Audio Editor",
-  "Asset Library",
-  "Exports",
+  "Home",
+  "Sounds",
+  "Ambience",
+  "Music",
+  "Audio",
+  "Library",
   "Settings",
+  // Reached from the Project menu rather than a tab.
+  "Exports",
 ] as const;
 export type Workspace = (typeof WORKSPACES)[number];
 
 type Store = {
   app: AppState | null;
   workspace: Workspace;
-  dialog: "new" | "open" | null;
+  dialog: "new" | "open" | "saveAs" | null;
+  /** Whether everything changed has reached the project folder. */
+  saveState: "saved" | "saving" | "failed";
   error: AppError | null;
   notice: string | null;
   show: (workspace: Workspace) => void;
@@ -35,8 +38,9 @@ type Store = {
 
 export const useStore = create<Store>((set, get) => ({
   app: null,
-  workspace: "Overview",
+  workspace: "Home",
   dialog: null,
+  saveState: "saved",
   error: null,
   notice: null,
   show: (workspace) => set({ workspace }),
@@ -109,6 +113,7 @@ useStore.subscribe((state, before) => {
     pending.clear();
     inFlight.clear();
     failed.clear();
+    useStore.setState({ saveState: "saved" });
   }
 });
 
@@ -135,10 +140,13 @@ export function enqueueWrite(key: string, write: Write, draft = false): Promise<
     } finally {
       inFlight.delete(result);
       if (pending.get(key) === result) pending.delete(key);
+      if (!inFlight.size && session === projectSession())
+        useStore.setState({ saveState: failed.size ? "failed" : "saved" });
     }
   });
   inFlight.add(result);
   pending.set(key, result);
+  useStore.setState({ saveState: "saving" });
   return result;
 }
 

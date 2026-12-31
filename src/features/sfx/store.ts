@@ -46,6 +46,8 @@ export function presetDefaults(preset: PresetInfo) {
 }
 
 type Sfx = {
+  /** Designing a riser, sweep or drone, in front of the graph or quick view. */
+  designing: boolean;
   presets: PresetInfo[];
   mode: "graph" | "quick";
   form: Form;
@@ -205,11 +207,12 @@ export const useSfx = create<Sfx>((set, get) => {
     push(sound);
     // What the quick view made does not belong to this graph.
     const generation = get().mode === "graph" ? get().generation : null;
-    set({ mode: "graph", generation, picked: null, fit: get().fit + 1 });
+    set({ designing: false, mode: "graph", generation, picked: null, fit: get().fit + 1 });
     return render(1, audible);
   }
 
   return {
+    designing: false,
     presets: [],
     mode: "graph",
     form: {
@@ -257,6 +260,7 @@ export const useSfx = create<Sfx>((set, get) => {
       });
     },
     setMode: async (mode) => {
+      set({ designing: false });
       if (mode === get().mode) return;
       if (mode === "graph") {
         const { generation, selected } = get();
@@ -325,7 +329,8 @@ export const useSfx = create<Sfx>((set, get) => {
     varyAgain: async (asset) => {
       const { request } = asset;
       if (!request) return;
-      useStore.getState().show("Sound FX Studio");
+      set({ designing: false });
+      useStore.getState().show("Sounds");
       if (!request.graph && !request.layers) {
         await get().setMode("quick");
         set({ form: { ...request, seedLocked: true } });
@@ -355,7 +360,7 @@ export const useSfx = create<Sfx>((set, get) => {
       clearTimeout(hearing);
       set({ generation: null });
       const ready = load(sound, false);
-      useStore.getState().show("Sound FX Studio");
+      useStore.getState().show("Sounds");
       return ready;
     },
     startFrom: async (presetId) => {
@@ -425,7 +430,9 @@ export const useSfx = create<Sfx>((set, get) => {
 
 /** Undo and redo act on the graph while it is in front. */
 export const editingGraph = () =>
-  useStore.getState().workspace === "Sound FX Studio" && useSfx.getState().mode === "graph";
+  useStore.getState().workspace === "Sounds" &&
+  !useSfx.getState().designing &&
+  useSfx.getState().mode === "graph";
 
 export const isGenerating = () => rendering || useSfx.getState().busy;
 

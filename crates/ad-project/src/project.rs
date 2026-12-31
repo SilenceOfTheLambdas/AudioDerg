@@ -129,6 +129,29 @@ fn migrate(db: &mut Connection, dir: &Path) -> Result<()> {
         .map_err(database_error)
 }
 
+/// Copy a folder's files and subfolders. Links are left behind.
+fn copy_files(from: &Path, to: &Path) -> Result<()> {
+    fs::create_dir_all(to).map_err(|e| io_error("create", to, e))?;
+    let entries = match fs::read_dir(from) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(io_error("read", from, e)),
+    };
+    for entry in entries {
+        let entry = entry.map_err(|e| io_error("read", from, e))?;
+        let (source, target) = (entry.path(), to.join(entry.file_name()));
+        let kind = entry
+            .file_type()
+            .map_err(|e| io_error("read", &source, e))?;
+        if kind.is_dir() {
+            copy_files(&source, &target)?;
+        } else if kind.is_file() {
+            fs::copy(&source, &target).map_err(|e| io_error("copy", &source, e))?;
+        }
+    }
+    Ok(())
+}
+
 impl Project {
     /// Create `<parent>/<name>.adproj`. Never writes into an existing folder.
     pub fn create(parent: &Path, name: &str) -> Result<Self> {
@@ -222,6 +245,38 @@ impl Project {
             session_id: uuid::Uuid::now_v7().to_string(),
             _lock: lock,
         })
+    }
+
+    /// Copy the whole project to `<parent>/<name>.adproj` and open the copy.
+    /// This one is left as it is, and the copy gets an identity of its own.
+    pub fn save_copy(&self, parent: &Path, name: &str) -> Result<Self> {
+        if parent.starts_with(&self.dir) {
+            return Err(AppError::new(
+                ErrorCode::InvalidInput,
+                "Choose a folder outside this project.",
+            ));
+        }
+        // Creating first refuses an existing folder, so nothing is overwritten.
+        let mut copy = Self::create(parent, name)?;
+        let filled = (|| {
+            for sub in DIRECTORIES {
+                // Backups belong to the old database's history.
+                if sub != "backups" {
+                    copy_files(&self.dir.join(sub), &copy.dir.join(sub))?;
+                }
+            }
+            Backup::new(&self.db, &mut copy.db)
+                .and_then(|b| b.run_to_completion(64, Duration::ZERO, None))
+                .map_err(database_error)
+        })();
+        if let Err(e) = filled {
+            // Only the folder made above.
+            let dir = copy.dir.clone();
+            drop(copy);
+            let _ = fs::remove_dir_all(dir);
+            return Err(e);
+        }
+        Ok(copy)
     }
 
     /// Identifies this open handle. Never written to the project.

@@ -164,6 +164,25 @@ pub fn save_project(session: State<'_, Session>, expected_session: String) -> Re
 }
 
 #[tauri::command(async)]
+pub fn save_project_as(
+    session: State<'_, Session>,
+    parent: String,
+    name: String,
+    expected_session: String,
+) -> Result<AppState> {
+    let copy = session.with_session(&expected_session, |p| {
+        p.save_copy(Path::new(parent.trim()), &name)
+    })?;
+    session.adopt(copy)
+}
+
+#[tauri::command(async)]
+pub fn reveal_project(session: State<'_, Session>) -> Result<()> {
+    let folder = session.with_project(|p| Ok(p.path().to_owned()))?;
+    crate::library::open_folder(&folder)
+}
+
+#[tauri::command(async)]
 pub fn set_description(
     session: State<'_, Session>,
     expected_session: String,

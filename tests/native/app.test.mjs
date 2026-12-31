@@ -69,6 +69,11 @@ async function assertNoAlerts(browser) {
 
 const button = (browser, text) => browser.$(`//button[normalize-space(.)="${text}"]`);
 const label = (browser, name) => browser.$(`[aria-label="${name}"]`);
+/** Choose something from the Project menu. */
+const menu = async (browser, name) => {
+  await label(browser, "Project menu").click();
+  await browser.$(`[role="menuitem"][aria-label="${name}"]`).click();
+};
 /** The button that adds this kind of module to the graph. */
 const addModule = (browser, name) =>
   browser.$(`//*[@aria-label="Add a module"]//button[normalize-space(.)="${name}"]`);
@@ -99,8 +104,8 @@ test("create, save, reopen and lock a project", { timeout: 120_000 }, async () =
   await description.waitForExist();
   assert.ok(existsSync(join(dir, "project.db")));
   await description.setValue("Written through the real app");
-  await label(browser, "Save project").click(); // leaving the field stores it
-  await browser.$('[role="status"]').waitForExist();
+  await menu(browser, "Save project"); // leaving the field stores it
+  await browser.$('//*[@role="status" and contains(., "Project saved")]').waitForExist();
   await browser.saveScreenshot(join(shots, "project.png"));
   assert.ok(
     await browser.execute(() => document.fonts.check('13px "Instrument Sans Variable"')),
@@ -110,7 +115,7 @@ test("create, save, reopen and lock a project", { timeout: 120_000 }, async () =
   // A second window must not be able to take the same project.
   const second = await launch();
   await button(second.browser, "New project").waitForExist();
-  await label(second.browser, "Open project").click();
+  await menu(second.browser, "Open project");
   await (await field(second.browser, "Project folder (.adproj)")).setValue(dir);
   await button(second.browser, "Open").click();
   const alert = await second.browser.$('dialog [role="alert"]');
@@ -123,7 +128,7 @@ test("create, save, reopen and lock a project", { timeout: 120_000 }, async () =
   const again = await launch();
   await again.browser.$("#description").waitForExist();
   assert.equal(await again.browser.$("#description").getValue(), "Written through the real app");
-  await button(again.browser, "Close project").click();
+  await menu(again.browser, "Close project");
   await button(again.browser, "New project").waitForExist();
   await again.quit();
 
@@ -150,7 +155,7 @@ test("generate, play, pause and loop on the real audio stack", {
   writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), volume: 0 }));
   const app = await launch();
   const { browser } = app;
-  await browser.$('//nav//button[contains(., "Sound FX") or @aria-label="Sound FX Studio"]').click();
+  await browser.$('//nav//button[@aria-label="Sounds"]').click();
   await button(browser, "Quick").waitForExist();
   await button(browser, "Quick").click();
   await button(browser, "Generate").waitForEnabled();
@@ -215,7 +220,7 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   const rows = 'ul[aria-label="Assets"] > li';
   const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
 
-  await workspace("Sound FX Studio");
+  await workspace("Sounds");
   await label(browser, "Output").waitForExist();
   // Muting the volume still opens a device on each graph edit.
   if (process.env.AUDIODERG_NO_AUDIO) {
@@ -230,7 +235,7 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   await button(browser, "Saved").waitForExist();
   await browser.saveScreenshot(join(shots, "saved.png"));
 
-  await workspace("Asset Library");
+  await workspace("Library");
   await label(browser, "File path to import").setValue(resolve("tests/fixtures/tone.mp3"));
   await button(browser, "Import path").click();
   await until(async () => (await count(rows)) === 2);
@@ -302,7 +307,7 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   await until(async () => (await wires()) === joined + 1);
   await assertNoAlerts(browser);
   await browser.saveScreenshot(join(shots, "graph-sample.png"));
-  await workspace("Asset Library");
+  await workspace("Library");
   await until(async () => (await count(rows)) === 2);
   // This driver does not send double-clicks, so go through the inspector.
   await chooseSecond();
@@ -313,7 +318,7 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
   await browser.execute(() => {
     const buttons = Array.from(document.querySelectorAll('[role="toolbar"][aria-label="Edit"] button'));
     for (const name of ["Reverse", "Normalise"]) buttons.find((b) => b.textContent.trim() === name).click();
-    document.querySelector('button[aria-label="Save project"]').click();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true }));
   });
   await browser.$('//*[@role="status" and contains(., "Project saved")]').waitForExist();
   assert.equal(await edits(), 2);
@@ -353,14 +358,14 @@ test("save, import, edit, export and reopen", { timeout: 180_000 }, async () => 
 
   app = await launch();
   browser = app.browser;
-  await workspace("Asset Library");
+  await workspace("Library");
   await until(async () => (await count(rows)) === 2);
   await chooseSecond();
   await button(browser, "Edit").click();
   await until(async () => (await edits()) === 2);
   const list = await browser.$('section[aria-label="Edits"]').getText();
   assert.match(list, /Reverse[\s\S]*Normalise/);
-  await workspace("Exports");
+  await menu(browser, "Export history");
   await until(async () => (await count("tbody tr")) === 3);
   await app.quit();
 
@@ -389,7 +394,7 @@ test("compose, build patterns, arrange, mix down and reopen", { timeout: 180_000
   const tracks = 'fieldset[aria-label^="Track "]';
   const pressed = (name) => label(browser, name).getAttribute("aria-pressed");
 
-  await workspace("Music Studio");
+  await workspace("Music");
   await button(browser, "Generate loop").click();
   const seed = await field(browser, "Seed (the same seed and settings give the same loop)");
   await seed.setValue("42");
@@ -489,7 +494,7 @@ test("compose, build patterns, arrange, mix down and reopen", { timeout: 180_000
 
   app = await launch();
   browser = app.browser;
-  await workspace("Music Studio");
+  await workspace("Music");
   await until(async () => (await count(clips)) === 11);
   assert.equal(await count(tracks), 5);
   await app.quit();
@@ -508,7 +513,7 @@ test("shape a soundscape, keep it and send it to the arrangement", { timeout: 18
   const measured = () => browser.$('//*[@role="status" and contains(., "Peak")]');
   const pad = () => label(browser, "Sound pad");
 
-  await workspace("Synth Studio");
+  await workspace("Ambience");
   let started = Date.now();
   await button(browser, "New soundscape").click();
   await until(() => measured().isExisting());
@@ -546,7 +551,7 @@ test("shape a soundscape, keep it and send it to the arrangement", { timeout: 18
   await assertNoAlerts(browser);
   await browser.saveScreenshot(join(shots, "synth-tracks.png"));
 
-  await workspace("Asset Library");
+  await workspace("Library");
   await browser.$('//ul[@aria-label="Assets"]//button[contains(., "Native bed")]').click();
   await browser.$('//header//button[normalize-space(.)="Export"]').click();
   const out = join(work, "soundscape");
@@ -560,7 +565,7 @@ test("shape a soundscape, keep it and send it to the arrangement", { timeout: 18
 
   app = await launch();
   browser = app.browser;
-  await workspace("Synth Studio");
+  await workspace("Ambience");
   await pad().waitForExist({ timeout: 30_000 });
   assert.equal(await described(), shaped, "the soundscape was kept with the project");
   await app.quit();
@@ -572,8 +577,8 @@ test("render synth designs, breed, save and open the editable graph", { timeout:
   const app = await launch();
   const { browser } = app;
   const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
-  await workspace("Synth Studio");
-  await button(browser, "Sound design").click();
+  await workspace("Sounds");
+  await button(browser, "Design").click();
   const ready = async (kind) => {
     await button(browser, "Play sound").waitForEnabled({ timeout: 30_000 });
     const text = await browser.$('main [role="status"]').getText();
@@ -605,13 +610,14 @@ test("render synth designs, breed, save and open the editable graph", { timeout:
   await label(browser, "Waveform of the sound").waitForExist({ timeout: 30000 });
   await assertNoAlerts(browser);
   await browser.saveScreenshot(join(shots, "bred-graph.png"));
-  await workspace("Synth Studio");
+  await workspace("Sounds");
+  await button(browser, "Design").click();
   await ready("Drone");
   // A different graph must not evict the Synth preview.
   await label(browser, "Sound name").setValue("Second copy");
   await button(browser, "Save to library").click();
   await browser.$('//*[@role="status" and contains(., "Second copy")]').waitForExist({ timeout: 15000 });
-  await workspace("Asset Library");
+  await workspace("Library");
   await browser.$('//ul[@aria-label="Assets"]//button[contains(., "Bred drone")]').waitForExist();
   await app.quit();
 });
@@ -625,7 +631,7 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
   const app = await launch();
   const { browser } = app;
   const settings = () => browser.$('nav [aria-label="Settings"]').click();
-  await browser.$('nav [aria-label="Asset Library"]').click();
+  await browser.$('nav [aria-label="Library"]').click();
   // Wait for this import to finish even if an earlier test imported the same fixture.
   const rows = async () => (await browser.$$('ul[aria-label="Assets"] > li')).length;
   const count = await rows();
@@ -791,8 +797,7 @@ test("local MCP grant, render comparison, stale edits, library save and revocati
     await call("edit_sound", { revision: sampled.revision, gain: 0.4 }, true);
     await settings();
     await browser.saveScreenshot(join(shots, "mcp.png"));
-    await browser.$('nav [aria-label="Overview"]').click();
-    await button(browser, "Close project").click();
+    await menu(browser, "Close project");
     await button(browser, "New project").waitForExist();
     await call("inspect_session", {}, true);
   } finally {
@@ -805,7 +810,7 @@ test("keep three of eight variations and export only those sounds", { timeout: 1
   const app = await launch();
   const { browser } = app;
   const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
-  await label(browser, "New project").click();
+  await menu(browser, "New project");
   await (await field(browser, "Name")).setValue("Variations");
   await (await field(browser, "Create in")).setValue(projects);
   await button(browser, "Create project").click();
@@ -814,7 +819,7 @@ test("keep three of eight variations and export only those sounds", { timeout: 1
   const project = join(projects, "Variations.adproj");
   const out = join(project, "exports");
   const sources = () => readdirSync(join(project, "sources")).length;
-  await workspace("Sound FX Studio");
+  await workspace("Sounds");
   await button(browser, "Quick").waitForExist();
   await button(browser, "Quick").click();
   await button(browser, "Generate").waitForEnabled();
@@ -844,8 +849,8 @@ test("keep three of eight variations and export only those sounds", { timeout: 1
   assert.equal(sources(), 4);
   if (process.env.GODOT) console.log(checkInGodot(process.env.GODOT, out).join("\n"));
 
-  await workspace("Synth Studio");
-  await button(browser, "Sound design").click();
+  await workspace("Sounds");
+  await button(browser, "Design").click();
   await button(browser, "Breed variations").click();
   await label(browser, "Select variation 2").click();
   await label(browser, "Select variation 4").click();
@@ -878,14 +883,14 @@ test("delete and restore a sound in use, then hammer the arrangement and reopen"
       ].sort(),
     );
   const arranged = async () => {
-    await workspace("Music Studio");
+    await workspace("Music");
     await until(async () => (await shown()).length > 5);
     return shown();
   };
 
   // The earlier test left another project open.
-  await workspace("Overview");
-  await button(browser, "Close project").click();
+  await workspace("Home");
+  await menu(browser, "Close project");
   await browser.$('//button[.//*[normalize-space(.)="Native Check"]]').waitForExist();
   await browser.$('//button[.//*[normalize-space(.)="Native Check"]]').click();
   await until(async () => (await browser.$("header").getText()).includes("Native Check"));
@@ -895,7 +900,7 @@ test("delete and restore a sound in use, then hammer the arrangement and reopen"
     .map((line) => line.match(/^Clip (.+) on Track 5 /)?.[1])
     .find((name) => name && name !== "A");
   assert.ok(used, before.join("\n"));
-  await workspace("Asset Library");
+  await workspace("Library");
   const row = `//ul[@aria-label="Assets"]/li[.//button[@aria-label="Play ${used}"]]`;
   const named = `${row}//button[@aria-pressed and not(@aria-label)]`;
   // Two sounds share the name; only one of them is in the music.
@@ -911,7 +916,7 @@ test("delete and restore a sound in use, then hammer the arrangement and reopen"
   await button(browser, "Confirm delete").click();
   await browser.$("summary*=Deleted sounds").waitForExist();
   assert.ok((await arranged()).length < before.length, "its clips are gone");
-  await workspace("Asset Library");
+  await workspace("Library");
   await browser.$("summary*=Deleted sounds").click();
   await label(browser, `Restore ${used}`).click();
   await browser.$("summary*=Deleted sounds").waitForExist({ reverse: true });
@@ -968,7 +973,7 @@ test("delete and restore a sound in use, then hammer the arrangement and reopen"
     );
   }
   if (!process.env.AUDIODERG_NO_AUDIO) await label(browser, "Stop").click();
-  await label(browser, "Save project").click();
+  await menu(browser, "Save project");
   await browser.$('//*[@role="status" and contains(., "Project saved")]').waitForExist();
   const after = await shown();
   assert.notDeepEqual(after, before, "the edits changed something");
@@ -987,19 +992,19 @@ test("a design in progress is back after a restart", { timeout: 120_000 }, async
   const until = (check) => browser.waitUntil(check, { timeout: 20_000 });
   const workspace = (name) => browser.$(`nav [aria-label="${name}"]`).click();
   const modules = async () => (await browser.$$("[data-node]")).length;
-  await workspace("Sound FX Studio");
+  await workspace("Sounds");
   await until(async () => (await modules()) > 1);
   const before = await modules();
   await addModule(browser, "Echo").click();
   await until(async () => (await modules()) === before + 1);
-  await label(browser, "Save project").click();
+  await menu(browser, "Save project");
   await browser.$('//*[@role="status" and contains(., "Project saved")]').waitForExist();
   await assertNoAlerts(browser);
   await app.quit();
 
   app = await launch();
   browser = app.browser;
-  await workspace("Sound FX Studio");
+  await workspace("Sounds");
   await until(async () => (await modules()) === before + 1);
   await assertNoAlerts(browser);
   await app.quit();

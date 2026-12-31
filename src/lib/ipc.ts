@@ -78,6 +78,9 @@ export const ipc = {
   saveProject: (expectedSession: string) => call<null>("save_project", { expectedSession }),
   setDescription: (description: string, expectedSession: string) =>
     call<AppState>("set_description", { expectedSession, description }),
+  saveProjectAs: (parent: string, name: string, expectedSession: string) =>
+    call<AppState>("save_project_as", { parent, name, expectedSession }),
+  revealProject: () => call<null>("reveal_project"),
   forgetRecent: (path: string) => call<AppState>("forget_recent", { path }),
   updateSettings: (settings: AppSettings) => call<AppState>("update_settings", { settings }),
   pickFolder: () => call<string | null>("pick_folder"),

@@ -12,7 +12,7 @@ import { matches, useLibrary } from "./store.ts";
 
 export function openInEditor(id: string) {
   useEditor.getState().open(id);
-  useStore.getState().show("Audio Editor");
+  useStore.getState().show("Audio");
 }
 
 export function AssetRow({ asset, selectable = false }: { asset: Asset; selectable?: boolean }) {
