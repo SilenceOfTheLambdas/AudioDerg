@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
-import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { memo, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { create } from "zustand";
 import { Button } from "../../design-system/Button.tsx";
 import { Range } from "../../design-system/Range.tsx";
 import { Waveform } from "../../design-system/Waveform.tsx";
@@ -7,12 +8,14 @@ import type { Pattern } from "../../generated/Pattern.ts";
 import type { Song } from "../../generated/Song.ts";
 import type { SongClip } from "../../generated/SongClip.ts";
 import type { Track } from "../../generated/Track.ts";
+import { startDrag } from "../../lib/drag.ts";
 import { RATE } from "../../lib/format.ts";
 import { useLibrary } from "../library/store.ts";
 import { usePlayhead } from "../sfx/SoundStudio.tsx";
 import {
   changeTrack,
   findClip,
+  fits,
   framesPerStep,
   newId,
   patternFrames,
@@ -27,23 +30,39 @@ import { useMusic } from "./store.ts";
 
 const HEADER = "w-56 shrink-0 bg-bg";
 const ROW = 72;
+/** Longest audio, in pixels, drawn whole so that trimming only crops it. */
+const WHOLE = 8000;
 
-/** Follow the pointer until it is released. */
-function drag(event: ReactPointerEvent, move: (dx: number, dy: number) => void, done: () => void) {
-  const { clientX, clientY } = event;
-  const onMove = (e: PointerEvent) => move(e.clientX - clientX, e.clientY - clientY);
-  const onUp = () => {
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp);
-    done();
-  };
-  window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", onUp);
+/** Where the clip being dragged would land. Only that clip listens. */
+type Ghost = {
+  id: string;
+  trackId: string;
+  start: number;
+  sourceIn: number;
+  length: number;
+  /** False on top of another clip, where it cannot be dropped. */
+  free: boolean;
+};
+const useGhost = create<{ ghost: Ghost | null }>(() => ({ ghost: null }));
+
+/** The scrolling area around the timeline, and the headers that cover its left. */
+function scrolling(element: Element) {
+  const scroller = element.closest<HTMLElement>("[data-timeline]");
+  return { scroller, inset: scroller?.querySelector("[data-headers]")?.clientWidth ?? 0 };
+}
+
+/** Bar and beat, both counted from 1. */
+function barAndBeat(song: Song, frames: number) {
+  const beats = frames / (framesPerStep(song.tempo) * 4);
+  const bar = Math.floor(beats / song.beatsPerBar + 1e-6);
+  const beat = Math.max(0, beats - bar * song.beatsPerBar) + 1;
+  return `${bar + 1}:${Number(beat.toFixed(2))}`;
 }
 
 function Ruler({ song, width, toPx }: { song: Song; width: number; toPx: (frames: number) => number }) {
-  const { zoom, snap, set, edit, seek, cursor } = useMusic();
-  const playhead = usePlayhead("song");
+  const zoom = useMusic((m) => m.zoom);
+  const snap = useMusic((m) => m.snap);
+  const { edit, seek } = useMusic.getState();
   const [region, setRegion] = useState<[number, number] | null>(null);
   const bar = framesPerStep(song.tempo) * 4 * song.beatsPerBar;
   const bars = Math.ceil(width / toPx(bar));
@@ -55,35 +74,22 @@ function Ruler({ song, width, toPx }: { song: Song; width: number; toPx: (frames
   const pointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const origin = toFrames(event.clientX - event.currentTarget.getBoundingClientRect().left);
     let chosen: [number, number] | null = null;
-    drag(
-      event,
-      (dx) => {
-        if (Math.abs(dx) < 4) return;
-        const a = snapTo(song, snap, origin);
-        const b = snapTo(song, snap, origin + toFrames(dx));
+    startDrag(event, {
+      ...scrolling(event.currentTarget),
+      move: (dx, _, { shiftKey }) => {
+        const by = shiftKey ? "off" : snap;
+        const a = snapTo(song, by, origin);
+        const b = snapTo(song, by, origin + toFrames(dx));
         chosen = a === b ? null : [Math.min(a, b), Math.max(a, b)];
         setRegion(chosen);
       },
-      () => {
+      drop: () => {
         setRegion(null);
         if (chosen) void edit((s) => ({ ...s, loopRegion: chosen }));
         else void seek(snapTo(song, snap, origin));
       },
-    );
-  };
-
-  const scrub = (event: ReactPointerEvent) => {
-    event.stopPropagation();
-    const from = cursor;
-    let to = from;
-    drag(
-      event,
-      (dx) => {
-        to = Math.max(0, snapTo(song, snap, from + toFrames(dx)));
-        set({ cursor: to });
-      },
-      () => void seek(to),
-    );
+      cancel: () => setRegion(null),
+    });
   };
 
   return (
@@ -111,26 +117,74 @@ function Ruler({ song, width, toPx }: { song: Song; width: number; toPx: (frames
           style={{ left: toPx(shown[0]), width: toPx(shown[1] - shown[0]) }}
         />
       )}
-      <button
-        type="button"
-        aria-label="Playhead"
-        title="Drag to scrub. Arrow keys move by the snap size."
-        className="absolute top-0 -ml-1.5 h-full w-3 cursor-ew-resize rounded-full bg-text"
-        style={{ left: toPx(playhead ?? cursor) }}
-        onPointerDown={scrub}
-        onKeyDown={(e) => {
-          const way = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
-          if (!way) return;
-          e.preventDefault();
-          void seek(snapTo(song, snap, cursor + way * Math.max(snapFrames(song, snap), RATE / 10)));
-        }}
-      />
+      <Handle song={song} toFrames={toFrames} toPx={toPx} />
     </div>
   );
 }
 
-function TrackHeader({ track, selected }: { track: Track; selected: boolean }) {
-  const { edit, set } = useMusic();
+/** The playhead on the ruler. It alone follows playback. */
+function Handle({
+  song,
+  toFrames,
+  toPx,
+}: {
+  song: Song;
+  toFrames: (px: number) => number;
+  toPx: (frames: number) => number;
+}) {
+  const snap = useMusic((m) => m.snap);
+  const cursor = useMusic((m) => m.cursor);
+  const playhead = usePlayhead("song");
+  const { set, seek } = useMusic.getState();
+
+  const scrub = (event: ReactPointerEvent) => {
+    event.stopPropagation();
+    const from = cursor;
+    let to = from;
+    startDrag(event, {
+      ...scrolling(event.currentTarget),
+      move: (dx, _, { shiftKey }) => {
+        to = Math.max(0, snapTo(song, shiftKey ? "off" : snap, from + toFrames(dx)));
+        set({ cursor: to });
+      },
+      drop: () => void seek(to),
+      cancel: () => set({ cursor: from }),
+    });
+  };
+
+  return (
+    <button
+      type="button"
+      aria-label="Playhead"
+      title="Drag to scrub. Arrow keys move by the snap size."
+      className="absolute top-0 -ml-1.5 h-full w-3 cursor-ew-resize touch-none rounded-full bg-text"
+      style={{ left: toPx(playhead ?? cursor) }}
+      onPointerDown={scrub}
+      onKeyDown={(e) => {
+        const way = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+        if (!way) return;
+        e.preventDefault();
+        void seek(snapTo(song, snap, cursor + way * Math.max(snapFrames(song, snap), RATE / 10)));
+      }}
+    />
+  );
+}
+
+/** The playhead across one lane. */
+function Playhead({ toPx }: { toPx: (frames: number) => number }) {
+  const cursor = useMusic((m) => m.cursor);
+  const playhead = usePlayhead("song");
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-y-0 w-px bg-text"
+      style={{ left: toPx(playhead ?? cursor) }}
+    />
+  );
+}
+
+const TrackHeader = memo(function TrackHeader({ track, selected }: { track: Track; selected: boolean }) {
+  const { edit, set } = useMusic.getState();
   const change = (changes: Partial<Track>, tag?: string) =>
     void edit((s) => changeTrack(s, track.id, changes), tag && `${tag}:${track.id}`);
   /** Set while a fader is held, so that the whole drag is one step of undo. */
@@ -229,12 +283,18 @@ function TrackHeader({ track, selected }: { track: Track; selected: boolean }) {
       </label>
     </fieldset>
   );
-}
+});
 
 /** The notes of a pattern, small: pitch upwards, time across. */
-function Notes(props: { pattern: Pattern; song: Song; color: string; left: number; width: number }) {
-  const { pattern, song } = props;
-  const steps = patternSteps(pattern, song.beatsPerBar);
+const Notes = memo(function Notes(props: {
+  pattern: Pattern;
+  beatsPerBar: number;
+  color: string;
+  left: number;
+  width: number;
+}) {
+  const { pattern } = props;
+  const steps = patternSteps(pattern, props.beatsPerBar);
   const pitched = pattern.parts.flatMap((p) => (p.instrument.type === "synth" ? p.notes : []));
   const low = Math.min(...pitched.map((n) => n.pitch));
   const span = Math.max(1, Math.max(...pitched.map((n) => n.pitch)) - low);
@@ -270,75 +330,97 @@ function Notes(props: { pattern: Pattern; song: Song; color: string; left: numbe
       )}
     </svg>
   );
+});
+
+/** Move or trim a clip, following the pointer until it is dropped. */
+function dragClip(event: ReactPointerEvent, id: string, edge?: "start" | "end") {
+  const { song, snap, zoom, set, edit } = useMusic.getState();
+  const found = song && findClip(song, id);
+  if (!song || !found) return;
+  const { track, clip } = found;
+  set({ clipId: id, trackId: track.id });
+  const row = song.tracks.indexOf(track);
+  const end = clip.start + clip.length;
+  let ghost: Ghost | null = null;
+  const show = (next: Ghost | null) => {
+    ghost = next;
+    useGhost.setState({ ghost });
+  };
+  startDrag(event, {
+    ...scrolling(event.currentTarget),
+    move: (dx, dy, { shiftKey }) => {
+      const by = shiftKey ? "off" : snap;
+      const delta = (dx / zoom) * RATE;
+      if (edge) {
+        const frame = snapTo(song, by, (edge === "start" ? clip.start : end) + delta);
+        const next = trimClip(song, id, edge, frame);
+        // Running into a neighbour: stay at the last length that fitted.
+        const trimmed = next !== song && findClip(next, id)?.clip;
+        if (trimmed) show({ ...trimmed, trackId: track.id, free: true });
+      } else {
+        const lane = Math.max(0, Math.min(song.tracks.length - 1, row + Math.round(dy / ROW)));
+        const target = song.tracks[lane] as Track;
+        const start = snapTo(song, by, clip.start + delta);
+        show({ ...clip, trackId: target.id, start, free: fits(target, { ...clip, start }) });
+      }
+    },
+    drop: () => {
+      const done = ghost;
+      show(null);
+      if (!done?.free) return;
+      const unmoved = done.trackId === track.id && done.start === clip.start && done.length === clip.length;
+      if (unmoved) return;
+      // Applied to the song as it is now, which may have changed meanwhile.
+      void edit((s) => {
+        const now = findClip(s, id);
+        if (!now) return s;
+        if (edge) return trimClip(s, id, edge, edge === "start" ? done.start : done.start + done.length);
+        return placeClip(s, done.trackId, { ...now.clip, start: done.start });
+      });
+    },
+    cancel: () => show(null),
+  });
 }
 
-function Clip({
-  song,
+const Clip = memo(function Clip({
   track,
   clip,
-  toPx,
+  row,
+  song,
+  zoom,
 }: {
-  song: Song;
   track: Track;
   clip: SongClip;
-  toPx: (frames: number) => number;
+  row: number;
+  /** For its timing and patterns; see `same`. */
+  song: Song;
+  zoom: number;
 }) {
-  const { clipId, snap, zoom, set, edit, duplicate, remove } = useMusic();
-  const assets = useLibrary((s) => s.library.assets);
-  const [preview, setPreview] = useState<{ song: Song; trackId: string } | null>(null);
+  const { set, edit, duplicate, remove } = useMusic.getState();
+  const selected = useMusic((m) => m.clipId === clip.id);
+  const ghost = useGhost((g) => (g.ghost?.id === clip.id ? g.ghost : null));
+  const found = useLibrary((s) =>
+    clip.source.kind === "asset" ? s.library.assets.find((a) => a.id === clip.source.id) : undefined,
+  );
+  const toPx = (frames: number) => (frames / RATE) * zoom;
   const pattern =
     clip.source.kind === "pattern" ? song.patterns.find((p) => p.id === clip.source.id) : undefined;
-  const asset = clip.source.kind === "asset" && assets.find((a) => a.id === clip.source.id && !a.missing);
+  const asset = found && !found.missing ? found : undefined;
   const name =
-    clip.source.kind === "pattern"
-      ? (pattern?.name ?? "Missing pattern")
-      : (assets.find((a) => a.id === clip.source.id)?.name ?? "Missing sound");
-  const selected = clipId === clip.id;
-  const moved = preview && findClip(preview.song, clip.id);
-  const shown = moved?.clip ?? clip;
-  const dy = preview
-    ? (preview.song.tracks.findIndex((t) => t.id === preview.trackId) -
-        preview.song.tracks.findIndex((t) => t.id === track.id)) *
-      ROW
-    : 0;
-
-  const pointerDown = (event: ReactPointerEvent, edge?: "start" | "end") => {
-    event.stopPropagation();
-    set({ clipId: clip.id, trackId: track.id });
-    const row = song.tracks.findIndex((t) => t.id === track.id);
-    let result: { song: Song; trackId: string } | null = null;
-    drag(
-      event,
-      (dx, offset) => {
-        if (Math.abs(dx) < 3 && Math.abs(offset) < 8) return;
-        const delta = (dx / zoom) * RATE;
-        if (edge) {
-          const from = edge === "start" ? clip.start : clip.start + clip.length;
-          const next = trimClip(song, clip.id, edge, snapTo(song, snap, from + delta));
-          if (next !== song) result = { song: next, trackId: track.id };
-        } else {
-          const target = song.tracks[row + Math.round(offset / ROW)] ?? track;
-          const start = snapTo(song, snap, clip.start + delta);
-          const next = placeClip(song, target.id, { ...clip, start });
-          // Over another clip: stay at the last place that was free.
-          if (next !== song) result = { song: next, trackId: target.id };
-        }
-        setPreview(result);
-      },
-      () => {
-        setPreview(null);
-        const done = result;
-        if (done) void edit(() => done.song);
-      },
-    );
-  };
+    clip.source.kind === "pattern" ? (pattern?.name ?? "Missing pattern") : (found?.name ?? "Missing sound");
+  const shown = ghost ?? clip;
+  const lane = ghost ? song.tracks.findIndex((t) => t.id === ghost.trackId) : row;
+  const dy = (lane - row) * ROW;
+  const whole = asset !== undefined && toPx(asset.frames) <= WHOLE;
 
   const nudge = (way: number) => {
+    const { snap } = useMusic.getState();
     const size = Math.max(snapFrames(song, snap), RATE / 100);
-    void edit(
-      (s) => placeClip(s, track.id, { ...clip, start: Math.round(clip.start + way * size) }),
-      "nudge",
-    );
+    void edit((s) => {
+      const now = findClip(s, clip.id);
+      if (!now) return s;
+      return placeClip(s, now.track.id, { ...now.clip, start: Math.round(now.clip.start + way * size) });
+    }, "nudge");
   };
 
   return (
@@ -348,16 +430,20 @@ function Clip({
       tabIndex={0}
       aria-label={`Clip ${name} on ${track.name}`}
       aria-pressed={selected}
-      className={`absolute top-1 cursor-grab overflow-hidden rounded-lg px-2 py-1 ${selected ? "outline-2 outline-text" : ""}`}
+      title="Drag to move or trim. Hold Shift to ignore snap, Escape to cancel."
+      className={`absolute top-1 cursor-grab touch-none overflow-hidden rounded-lg px-2 py-1 ${selected ? "outline-2 outline-text" : ""} ${ghost ? "shadow-lg" : ""} ${ghost && !ghost.free ? "opacity-60 outline-warning! outline-dashed" : ""}`}
       style={{
         left: toPx(shown.start),
         width: Math.max(6, toPx(shown.length)),
         height: ROW - 8,
         background: `color-mix(in srgb, ${track.color} 24%, var(--color-bg))`,
         transform: dy ? `translateY(${dy}px)` : undefined,
-        zIndex: preview ? 2 : undefined,
+        zIndex: ghost ? 2 : undefined,
       }}
-      onPointerDown={(e) => pointerDown(e)}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        dragClip(e, clip.id);
+      }}
       onFocus={() => set({ clipId: clip.id, trackId: track.id })}
       onKeyDown={(e) => {
         if (e.key === "Delete" || e.key === "Backspace") void remove();
@@ -372,39 +458,83 @@ function Clip({
       {pattern && (
         <Notes
           pattern={pattern}
-          song={song}
+          beatsPerBar={song.beatsPerBar}
           color={track.color}
           left={-toPx(shown.sourceIn)}
           width={toPx(patternFrames(pattern, song))}
         />
       )}
       {asset && (
-        <Waveform
-          target={{ kind: "asset", id: asset.id }}
-          revision={JSON.stringify(asset.edits)}
-          view={{ start: shown.sourceIn, end: Math.min(asset.frames, shown.sourceIn + shown.length) }}
-          label=""
-          color={track.color}
-          className="pointer-events-none absolute inset-x-0 bottom-1 h-9 w-full"
-        />
+        <span
+          className="pointer-events-none absolute bottom-1 h-9"
+          style={
+            whole
+              ? { left: -toPx(shown.sourceIn), width: toPx(asset.frames) }
+              : // Too long to draw whole: what the clip held before this drag.
+                { left: toPx(clip.sourceIn - shown.sourceIn), width: toPx(clip.length) }
+          }
+        >
+          <Waveform
+            target={{ kind: "asset", id: asset.id }}
+            revision={JSON.stringify(asset.edits)}
+            view={
+              whole
+                ? { start: 0, end: asset.frames }
+                : { start: clip.sourceIn, end: Math.min(asset.frames, clip.sourceIn + clip.length) }
+            }
+            label=""
+            color={track.color}
+            className="h-full w-full"
+          />
+        </span>
       )}
-      <span className="relative block truncate">{name}</span>
+      <span className="relative block truncate">
+        {name}
+        {ghost && (
+          <span className="ml-2 text-text-muted">
+            {ghost.free ? barAndBeat(song, ghost.start) : "occupied"}
+          </span>
+        )}
+      </span>
       {(["start", "end"] as const).map((edge) => (
         <span
           key={edge}
           aria-hidden
           data-testid={`trim-${edge}`}
           className={`absolute inset-y-0 w-1.5 cursor-ew-resize hover:bg-text-muted ${edge === "start" ? "left-0" : "right-0"}`}
-          onPointerDown={(e) => pointerDown(e, edge)}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            dragClip(e, clip.id, edge);
+          }}
         />
       ))}
     </div>
   );
+}, same);
+
+/** A clip is drawn again only when something it shows has changed. */
+function same(
+  before: { track: Track; clip: SongClip; row: number; song: Song; zoom: number },
+  after: typeof before,
+) {
+  return (
+    before.clip === after.clip &&
+    before.row === after.row &&
+    before.zoom === after.zoom &&
+    before.track.name === after.track.name &&
+    before.track.color === after.track.color &&
+    before.song.tempo === after.song.tempo &&
+    before.song.beatsPerBar === after.song.beatsPerBar &&
+    before.song.patterns === after.song.patterns &&
+    before.song.tracks.length === after.song.tracks.length
+  );
 }
 
-export function Timeline({ song }: { song: Song }) {
-  const { zoom, trackId, cursor, set } = useMusic();
-  const playhead = usePlayhead("song");
+export const Timeline = memo(function Timeline({ song }: { song: Song }) {
+  const zoom = useMusic((m) => m.zoom);
+  const trackId = useMusic((m) => m.trackId);
+  const cursor = useMusic((m) => m.cursor);
+  const { set } = useMusic.getState();
   const toPx = (frames: number) => (frames / RATE) * zoom;
   const beat = framesPerStep(song.tempo) * 4;
   const bar = beat * song.beatsPerBar;
@@ -423,13 +553,13 @@ export function Timeline({ song }: { song: Song }) {
   }, [cursor]);
   const grid = `repeating-linear-gradient(90deg, var(--color-border) 0 1px, transparent 1px ${toPx(bar)}px)`;
   return (
-    <div ref={view} className="min-h-0 flex-1 overflow-auto pl-2">
+    <div ref={view} data-timeline className="min-h-0 flex-1 overflow-auto pl-2">
       <div className="w-max min-w-full">
         <div className="sticky top-0 z-10 flex">
           <div data-headers className={`${HEADER} sticky left-0 z-10 h-7`} />
           <Ruler song={song} width={length} toPx={toPx} />
         </div>
-        {song.tracks.map((track) => (
+        {song.tracks.map((track, row) => (
           <div key={track.id} className="flex">
             <div className="sticky left-0 z-[5]">
               <TrackHeader track={track} selected={trackId === track.id} />
@@ -443,17 +573,13 @@ export function Timeline({ song }: { song: Song }) {
               onClick={(e) => e.target === e.currentTarget && set({ trackId: track.id, clipId: null })}
             >
               {track.clips.map((clip) => (
-                <Clip key={clip.id} song={song} track={track} clip={clip} toPx={toPx} />
+                <Clip key={clip.id} song={song} track={track} clip={clip} row={row} zoom={zoom} />
               ))}
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 w-px bg-text"
-                style={{ left: toPx(playhead ?? cursor) }}
-              />
+              <Playhead toPx={toPx} />
             </div>
           </div>
         ))}
       </div>
     </div>
   );
-}
+});

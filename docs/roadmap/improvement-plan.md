@@ -28,7 +28,7 @@ CI on `main` fails two native tests. A fix in `tests/native/app.test.mjs` passes
 
 ## 1. Changes are heard quickly
 
-**Done on 2026-12-31, apart from the items marked open. Not yet committed.**
+**Done on 2026-12-31, apart from the items marked open.**
 
 - Instrument parts are cached, so mixer and arrangement changes only mix and a note edit renders one part. The cache holds up to about 190 MB beyond what is in use.
 - Changes made while a replay renders share the next one, and replay no longer waits for the save.
@@ -56,14 +56,22 @@ A generated 32-bar loop takes 0.13 s after one note changes. Editing a note in a
 
 ## 2. Dragging on the timeline
 
-1. **Preview only what moves.** During a drag, move a lightweight ghost. Compute the new song once, on release, and apply it to the *current* song.
-2. **Redraw less.** Select single values from the stores, memoise clips and note drawings, and move the playhead as its own element.
-3. **Handle the pointer properly.** Capture it, cancel on Escape or lost pointer, and scroll when dragging near an edge.
-4. **Show the result before the drop.** Draw the ghost in the target lane with the snapped time, mark an occupied spot, and allow a modifier key to bypass snap.
-5. **Trim without flicker.** Fetch a clip's waveform once and crop it while trimming.
-6. Apply the same treatment to loop-region dragging, piano-roll notes and graph modules.
+**Done on 2026-12-31.**
 
-**Acceptance:** with 8 tracks and 100 clips during playback, a drag shows no stall over 50 ms; Escape restores the clip; a clip can be dragged past the visible edge; returning a clip to its start leaves it there.
+- Only the dragged clip is redrawn. The change is applied to the current song on release, and playback no longer redraws the clips.
+- A clip can be dragged past the visible edge. Escape or a lost pointer puts it back.
+- The clip shows its bar and beat while held, and says when a spot is occupied; dropping there does nothing. Shift ignores snap.
+- Sound clips up to about 8000 pixels wide are drawn whole, so trimming only crops them. Longer ones are redrawn after release.
+- Loop-region and playhead drags use the same handling. A graph module is stored only when dropped, and Escape cancels.
+
+A headless Chromium run with 100 clips, a moving playhead and a drag held 16.7 ms a frame. The WebKit view the app uses was not timed.
+
+**Open**
+
+- Panning the graph canvas when a module or wire reaches its edge.
+- Curve points and Synth Studio's journey chart keep their old dragging.
+
+The piano roll has no dragging (notes are clicked on and off), so it needed no change.
 
 ## 3. Odd bugs and reliability
 
@@ -71,9 +79,6 @@ These come from reading the code and have **not** been reproduced yet. Each fix 
 
 | Likely symptom | Cause | Fix |
 | --- | --- | --- |
-| A clip dragged away and back again drops in the wrong place | The last preview is kept when the pointer returns within 3 px of the start | Section 2.1 |
-| A clip sticks to the pointer after an interrupted drag | No `pointercancel` handling | Section 2.3 |
-| A change made during a drag is undone on release | Release saves the song as it was when the drag began | Section 2.1 |
 | Sounds removed from the arrangement without warning | [Deleting a sound](../../crates/ad-project/src/library.rs) removes its clips, outside a transaction | Show what uses it, use one transaction, offer Restore from Trash |
 
 Also:

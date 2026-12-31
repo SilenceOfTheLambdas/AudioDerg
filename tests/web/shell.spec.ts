@@ -420,6 +420,69 @@ for (const [width, height] of [
       await page.screenshot({ path: `test-results/shots/${width}-compose.png` });
     });
 
+    test("a clip drag can be cancelled, refused and carried past the edge", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Music Studio" }).click();
+      const clip = page.getByRole("button", { name: "Clip A on Drums" }).first();
+      const left = async () => Math.round((await clip.boundingBox())?.x ?? Number.NaN);
+      await expect(clip).toBeVisible();
+      const home = await clip.boundingBox();
+      if (!home) throw new Error("no clip");
+      const y = home.y + 20;
+      const grab = async () => {
+        await page.mouse.move(home.x + 40, y);
+        await page.mouse.down();
+      };
+      const by = (dx: number) => page.mouse.move(home.x + 40 + dx, y, { steps: 3 });
+
+      // Escape puts it back, and the release that follows does nothing.
+      await grab();
+      await by(240);
+      await expect.poll(left).toBe(Math.round(home.x + 240));
+      await page.keyboard.press("Escape");
+      await expect.poll(left).toBe(Math.round(home.x));
+      await page.mouse.up();
+      await expect.poll(left).toBe(Math.round(home.x));
+
+      // Dragged away and back again, it stays where it began.
+      await grab();
+      await by(240);
+      await by(1);
+      await page.mouse.up();
+      await expect.poll(left).toBe(Math.round(home.x));
+
+      // Its neighbour starts two bars on: that spot is shown and refused.
+      await grab();
+      await by(180);
+      await expect(clip).toContainText("occupied");
+      await page.mouse.up();
+      await expect.poll(left).toBe(Math.round(home.x));
+
+      // Trimming the end shortens the clip once it is let go.
+      const end = await clip.getByTestId("trim-end").boundingBox();
+      if (!end) throw new Error("no trim handle");
+      await page.mouse.move(end.x + end.width / 2, end.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(end.x + end.width / 2 - 60, end.y + 20, { steps: 3 });
+      await page.mouse.up();
+      await expect.poll(async () => (await clip.boundingBox())?.width).toBeCloseTo(home.width - 60, 0);
+      await page.keyboard.press("Control+z");
+      await expect.poll(async () => (await clip.boundingBox())?.width).toBeCloseTo(home.width, 0);
+
+      // Held at the right edge, the timeline scrolls and the clip goes on.
+      const timeline = page.locator("[data-timeline]");
+      const area = await timeline.boundingBox();
+      if (!area) throw new Error("no timeline");
+      await grab();
+      await page.mouse.move(area.x + area.width - 4, y, { steps: 3 });
+      await expect.poll(() => timeline.evaluate((e) => e.scrollLeft)).toBeGreaterThan(200);
+      await page.mouse.up();
+      const moved = await timeline.evaluate((e) => e.scrollLeft);
+      const carried = page.getByRole("button", { name: "Clip A on Drums" }).last();
+      expect(((await carried.boundingBox())?.x ?? 0) + moved).toBeGreaterThan(area.x + area.width - 100);
+    });
+
     test("nothing spills out at the largest interface scale", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");

@@ -251,7 +251,8 @@ function AddBar() {
 
 type Drag =
   | { kind: "pan"; from: Point; view: View; moved: boolean }
-  | { kind: "node"; id: number; from: Point; at: Point; tag: string }
+  /** `to` is where it has been dragged, stored only when it is dropped. */
+  | { kind: "node"; id: number; from: Point; at: Point; to?: Point; tag: string }
   | { kind: "wire"; id: number };
 
 const STEPS: Record<string, Point> = {
@@ -270,9 +271,11 @@ export function GraphEditor() {
   /** Set once the user has chosen their own view. */
   const own = useRef(false);
   const drag = useRef<Drag | null>(null);
+  /** Where the module being dragged is, until it is dropped. */
+  const [moving, setMoving] = useState<{ id: number; x: number; y: number } | null>(null);
   /** The loose end of a wire being dragged. */
   const [loose, setLoose] = useState<{ from: number; to: Point } | null>(null);
-  const graph = sound?.graph;
+  const graph = sound && moving ? moveNode(sound.graph, moving.id, moving.x, moving.y) : sound?.graph;
 
   const showAll = useCallback(() => {
     const nodes = useSfx.getState().sound?.graph.nodes ?? [];
@@ -319,6 +322,22 @@ export function GraphEditor() {
       return { zoom, x: at.x - (at.x - v.x) * by, y: at.y - (at.y - v.y) * by };
     });
   }, []);
+
+  /** Let go of whatever is held, changing nothing. */
+  const abandon = useCallback(() => {
+    drag.current = null;
+    setLoose(null);
+    setMoving(null);
+  }, []);
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || !drag.current) return;
+      event.stopPropagation();
+      abandon();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [abandon]);
 
   useEffect(() => {
     const element = surface.current;
@@ -374,11 +393,9 @@ export function GraphEditor() {
       const snap = (v: number) => Math.round(v / GRID) * GRID;
       const x = snap(now.at.x + at.x - now.from.x);
       const y = snap(now.at.y + at.y - now.from.y);
-      const node = findNode(useSfx.getState().sound?.graph ?? graph, now.id);
-      if (node && (node.x !== x || node.y !== y)) {
-        own.current = true;
-        editGraph((g) => moveNode(g, now.id, x, y), { tag: now.tag, silent: true });
-      }
+      own.current = true;
+      now.to = { x, y };
+      setMoving({ id: now.id, x, y });
     } else {
       setLoose({ from: now.id, to: world(event) });
     }
@@ -388,7 +405,15 @@ export function GraphEditor() {
     const now = drag.current;
     drag.current = null;
     setLoose(null);
+    setMoving(null);
     if (now?.kind === "pan" && !now.moved) pick(null);
+    if (now?.kind === "node" && now.to) {
+      const { x, y } = now.to;
+      const node = findNode(sound.graph, now.id);
+      if (node && (node.x !== x || node.y !== y)) {
+        editGraph((g) => moveNode(g, now.id, x, y), { tag: now.tag, silent: true });
+      }
+    }
     if (now?.kind !== "wire") return;
     // The pointer is captured, so look for what is under it.
     const under = document.elementFromPoint(event.clientX, event.clientY);
@@ -419,10 +444,7 @@ export function GraphEditor() {
           }}
           onPointerMove={move}
           onPointerUp={release}
-          onPointerCancel={() => {
-            drag.current = null;
-            setLoose(null);
-          }}
+          onPointerCancel={abandon}
         >
           <div
             className="absolute top-0 left-0 origin-top-left"
