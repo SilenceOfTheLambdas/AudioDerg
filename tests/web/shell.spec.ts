@@ -574,8 +574,24 @@ for (const [width, height] of [
       await page.keyboard.press("Control+z");
       await expect(at("C3", 29)).toBeVisible();
       await page.getByRole("button", { name: "Suggest a melody" }).click();
+      // Another instrument shows the bass behind it, on the same pitches, out of reach.
+      const bassNotes = await grid.getByRole("button").count();
+      await page.getByLabel("Add instrument").selectOption("synth:Velvet pad");
+      const pad2 = page.getByRole("application", { name: "Velvet pad notes" });
+      await expect(pad2.locator("[data-ghost]")).toHaveCount(bassNotes);
+      await expect(pad2.getByRole("button")).toHaveCount(0);
+      await page.getByRole("button", { name: "Find Bass" }).click();
+      const ghost = pad2.locator("[data-ghost]").first();
+      await expect(ghost).toBeInViewport();
+      // A click passes through it and places this instrument's note.
+      const under = await ghost.boundingBox();
+      if (!under) throw new Error("no ghost");
+      await page.mouse.click(under.x + 4, under.y + under.height / 2);
+      await expect(pad2.getByRole("button")).not.toHaveCount(0);
       expect(await overflow()).toBe(0);
       await page.screenshot({ path: `test-results/shots/${width}-pattern.png` });
+      await page.getByLabel("Show others").uncheck();
+      await expect(pad2.locator("[data-ghost]")).toHaveCount(0);
 
       await page.getByRole("button", { name: "Generate loop" }).click();
       await expect(page.getByRole("dialog", { name: "Generate loop" })).toBeVisible();

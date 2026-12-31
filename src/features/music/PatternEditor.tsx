@@ -272,6 +272,7 @@ export function PatternEditor({ song }: { song: Song }) {
   const [length, setLength] = useState(2);
   const [shape, setShape] = useState<Shape>("note");
   const [keyOnly, setKeyOnly] = useState(true);
+  const [ghosts, setGhosts] = useState(true);
   const [bar, setBar] = useState(0);
   const seed = useRef(0);
   const pattern = song.patterns.find((p) => p.id === patternId);
@@ -290,6 +291,10 @@ export function PatternEditor({ song }: { song: Song }) {
       ? lastSynth
       : (pattern?.parts.findIndex(isSynth) ?? -1);
   const synth = pattern?.parts[synthIndex] ?? null;
+  /** The other melody instruments that have notes. */
+  const others = (pattern?.parts ?? [])
+    .map((p, i): [Part, number] => [p, i])
+    .filter(([p, i]) => i !== synthIndex && isSynth(p) && p.notes.length > 0);
   if (synth && synthIndex !== lastSynth) setLastSynth(synthIndex);
   // Melodies first, unless the pattern holds only drum hits.
   const drumsOnly = synthIndex < 0 && (pattern?.parts.some((p) => p.notes.length > 0) ?? false);
@@ -565,6 +570,31 @@ export function PatternEditor({ song }: { song: Song }) {
               <input type="checkbox" checked={keyOnly} onChange={(e) => setKeyOnly(e.target.checked)} />
               Only notes in key
             </label>
+            {others.length > 0 && (
+              <>
+                <label className="flex items-center gap-1 text-text-muted">
+                  <input type="checkbox" checked={ghosts} onChange={(e) => setGhosts(e.target.checked)} />
+                  Show others
+                </label>
+                {ghosts &&
+                  others.map(([p, i]) => (
+                    <button
+                      key={i}
+                      type="button"
+                      className="underline underline-offset-2"
+                      style={{ color: voice(i) }}
+                      title={`Scroll to ${p.name}'s notes`}
+                      onClick={() =>
+                        document
+                          .querySelector(`[data-ghost="${i}"]`)
+                          ?.scrollIntoView({ block: "center", inline: "nearest" })
+                      }
+                    >
+                      Find {p.name}
+                    </button>
+                  ))}
+              </>
+            )}
             <span className="ml-auto text-text-muted">Bar {shownBar + 1}:</span>
             <Button onClick={() => set({ barClip: copyBar(synth.notes, shownBar, steps) })}>Copy</Button>
             <Button
@@ -599,6 +629,7 @@ export function PatternEditor({ song }: { song: Song }) {
             length={length}
             shape={shape}
             keyOnly={keyOnly}
+            ghosts={ghosts}
             bar={shownBar}
             onBar={setBar}
           />

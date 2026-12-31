@@ -459,6 +459,13 @@ test("compose, build patterns, arrange, mix down and reopen", { timeout: 180_000
   await browser.$('[aria-label="Lead notes"] [data-row="C4"]').click();
   await label(browser, "C4 step 9").waitForExist();
   await browser.saveScreenshot(join(shots, "melody.png"));
+  // A second instrument is written against the first, shown faded behind it.
+  await select("Add instrument", "synth:Bass");
+  await label(browser, "Bass notes").waitForExist();
+  assert.equal(await count('[aria-label="Bass notes"] [data-ghost]'), 1);
+  await browser.saveScreenshot(join(shots, "ghost.png"));
+  await label(browser, "Remove Bass").click();
+  await label(browser, "Lead notes").waitForExist();
   await button(browser, "Drums").click();
   await label(browser, "Kick step 1").waitForExist();
   await label(browser, "Kick step 1").click();

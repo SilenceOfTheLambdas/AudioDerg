@@ -33,6 +33,8 @@ type Props = {
   shape: Shape;
   /** Only rows of the key, and any other with a note on it. */
   keyOnly: boolean;
+  /** Show the other melody instruments' notes, faded, behind this one's. */
+  ghosts: boolean;
   /** The bar that copy and paste act on. */
   bar: number;
   onBar: (bar: number) => void;
@@ -52,7 +54,13 @@ export function NoteRoll(props: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const size = useSize(scroller);
   const width = Math.max(STEP, (size.width - KEYS) / steps);
-  const used = new Set(part.notes.map((n) => n.pitch));
+  const others = props.ghosts
+    ? pattern.parts.flatMap((p, i) =>
+        i !== index && p.instrument.type === "synth" ? p.notes.map((note) => ({ note, of: i })) : [],
+      )
+    : [];
+  // A row for every note there is, its own or another's, even out of key.
+  const used = new Set([...part.notes, ...others.map((o) => o.note)].map((n) => n.pitch));
   const pitches = Array.from({ length: 128 }, (_, p) => 127 - p).filter(
     (p) => used.has(p) || (p >= LOW && p <= HIGH && (!keyOnly || inKey(song, p))),
   );
@@ -61,16 +69,22 @@ export function NoteRoll(props: Props) {
   const [cursor, setCursor] = useState<{ pitch: number; step: number } | null>(null);
   const home = homeOf(song, roleOf(part.name));
 
-  // Open around the notes there are, or where this instrument usually plays.
+  // Open around the notes there are, or where this instrument usually plays, and
+  // take in the other instruments' notes too if they all fit.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each instrument shown
   useLayoutEffect(() => {
     const element = scroller.current;
     if (!element) return;
-    const middle = part.notes.length
-      ? part.notes.reduce((sum, n) => sum + n.pitch, 0) / part.notes.length
-      : home + 7;
-    const row = pitches.findIndex((p) => p <= middle);
-    element.scrollTop = RULER + row * ROW - element.clientHeight / 2;
+    const mine = part.notes.length ? part.notes.map((n) => n.pitch) : [home, home + 12];
+    const all = [...mine, ...others.map((o) => o.note.pitch)];
+    const rows = (of: number[]) => {
+      const at = of.map((pitch) => pitches.findIndex((p) => p <= pitch));
+      return [Math.min(...at), Math.max(...at)] as const;
+    };
+    const whole = rows(all);
+    const fits = (whole[1] - whole[0] + 1) * ROW <= element.clientHeight - RULER;
+    const [top, bottom] = fits ? whole : rows(mine);
+    element.scrollTop = RULER + ((top + bottom + 1) * ROW) / 2 - element.clientHeight / 2;
   }, [pattern.id, index]);
 
   const commit = (notes: Note[]) => void edit((s) => changePart(s, pattern.id, index, { notes }));
@@ -334,6 +348,23 @@ export function NoteRoll(props: Props) {
                 }}
               />
             )}
+            {/* Other instruments: there to write against, not to be touched. */}
+            {others.map(({ note, of }) => (
+              <div
+                key={`${of}:${id(note)}`}
+                aria-hidden
+                data-ghost={of}
+                className="pointer-events-none absolute rounded-[5px] border opacity-40"
+                style={{
+                  left: note.step * width + 1,
+                  top: pitches.indexOf(note.pitch) * ROW + 3,
+                  width: note.length * width - 2,
+                  height: ROW - 6,
+                  borderColor: voice(of),
+                  background: `color-mix(in srgb, ${voice(of)} 45%, transparent)`,
+                }}
+              />
+            ))}
             {shown.map((note) => (
               <button
                 key={id(note)}
