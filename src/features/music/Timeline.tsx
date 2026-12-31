@@ -29,6 +29,7 @@ import {
   songFrames,
   trimClip,
 } from "./edit.ts";
+import { openClip } from "./openClip.ts";
 import { useMusic } from "./store.ts";
 
 /** How near, in pixels, a clip edge pulls another to it. */
@@ -455,7 +456,8 @@ const Clip = memo(function Clip({
       tabIndex={0}
       aria-label={`Clip ${name} on ${track.name}`}
       aria-pressed={selected}
-      title="Drag to move or trim. Hold Shift to ignore snap, Escape to cancel."
+      data-clip={clip.id}
+      title="Double-click to edit its sound. Drag to move or trim. Hold Shift to ignore snap, Escape to cancel."
       className={`absolute top-1 cursor-grab touch-none overflow-hidden rounded-lg px-2 py-1 ${selected ? "outline-2 outline-text" : ""} ${ghost ? "shadow-lg" : ""} ${ghost && !ghost.free ? "opacity-60 outline-warning! outline-dashed" : ""}`}
       style={{
         left: toPx(shown.start),
@@ -470,11 +472,13 @@ const Clip = memo(function Clip({
         dragClip(e, clip.id);
       }}
       onFocus={() => set({ clipId: clip.id, trackId: track.id })}
+      onDoubleClick={() => void openClip(clip.id)}
       onKeyDown={(e) => {
         if (e.key === "Delete" || e.key === "Backspace") void remove();
         else if (e.ctrlKey && e.key.toLowerCase() === "d") void duplicate();
         else if (e.key === "ArrowLeft") nudge(-1);
         else if (e.key === "ArrowRight") nudge(1);
+        else if (e.key === "Enter") void openClip(clip.id);
         else return;
         e.preventDefault();
         e.stopPropagation();

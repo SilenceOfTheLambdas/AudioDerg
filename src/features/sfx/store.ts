@@ -9,6 +9,8 @@ import { guard, useStore } from "../../lib/store.ts";
 import { useTransport } from "../../lib/transport.ts";
 import { useSoundSelection } from "../export/variations.ts";
 import { useLibrary } from "../library/store.ts";
+import { useEditing } from "../music/editing.ts";
+import { useMusic } from "../music/store.ts";
 import { removeNode, unjoin } from "./graph.ts";
 
 export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] as number;
@@ -292,6 +294,12 @@ export const useSfx = create<Sfx>((set, get) => {
       // "Save as new" beside an unchanged name would make two alike.
       const taken = useLibrary.getState().library.assets.some((a) => a.name === name.trim());
       const called = name.trim() && !(asNew && taken) ? name.trim() : suggestedName(get());
+      // Clips playing the whole of it, which a longer sound may not fit.
+      const before = linkedAsset(get())?.frames;
+      const whole = (useMusic.getState().song?.tracks ?? [])
+        .flatMap((t) => t.clips)
+        .filter((c) => c.source.id === over && c.sourceIn === 0 && c.length === before)
+        .map((c) => c.id);
       set({ saving: true });
       const update = await useLibrary
         .getState()
@@ -304,6 +312,14 @@ export const useSfx = create<Sfx>((set, get) => {
         links: { ...get().links, [doc]: asset.id },
         saved: { ...get().saved, [asset.id]: keyOf(sound) },
       });
+      const { editing } = useEditing.getState();
+      if (editing && editing.sourceId === over) {
+        const short = (useMusic.getState().song?.tracks ?? [])
+          .flatMap((t) => t.clips)
+          .filter((c) => whole.includes(c.id) && c.length < asset.frames)
+          .map((c) => c.id);
+        useEditing.setState({ editing: { ...editing, short } });
+      }
       const notes = [
         over ? `Updated “${asset.name}” wherever it is used.` : `Saved “${asset.name}” to the library.`,
         trimCleared && "Its trim no longer fitted and was removed.",

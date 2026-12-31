@@ -34,7 +34,7 @@ The project name at the top left opens the **Project** menu: new, open, recent p
 | Music | Arranging sounds and patterns on tracks |
 | Audio | Trimming, fading and cleaning up a recording or saved sound |
 
-The **library panel** sits beside Sounds, Music and Audio (**Ctrl+B** shows or hides it). **My sounds** are the project's own; **Built-in** are the factory presets, which play on the spot and are copied into the project when used. Drag a sound onto a track, or below the last one to make a new track. Double-click or press Enter to use it in the open section. In a narrow window the panel and the inspector take turns. The full library, with import, tags, collections and export, opens from the panel or the Project menu.
+The **library panel** sits beside Sounds, Music and Audio (**Ctrl+B** shows or hides it). **My sounds** are the project's own; **Built-in** are the factory presets, which play on the spot and are copied into the project when used. Drag a sound onto a track, or below the last one to make a new track. Double-click or press Enter to use it in the open section. Double-clicking a clip on the timeline, or pressing Enter on it, opens what made it: a graph, a pattern or the Audio view, with **Back to timeline** at the top. In a narrow window the panel and the inspector take turns. The full library, with import, tags, collections and export, opens from the panel or the Project menu.
 
 ## Design a sound
 

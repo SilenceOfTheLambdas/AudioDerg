@@ -1095,6 +1095,23 @@ test("built-in sounds play, and dragging one makes a track", { timeout: 120_000 
   await browser.waitUntil(async () => (await tracks()) === before + 1, { timeout: 15_000 });
   await browser.$(`//*[@role="button" and starts-with(@aria-label, "Clip ${name} on")]`).waitForExist();
   await browser.saveScreenshot(join(shots, "library-panel.png"));
+
+  // Enter on the clip opens its graph; saving updates it, and there is a way back.
+  const clip = `//*[@role="button" and starts-with(@aria-label, "Clip ${name} on")]`;
+  await browser.execute((track) => {
+    const at = document.querySelector(`[aria-label="Clip ${track} on ${track}"]`);
+    at.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  }, name);
+  const bar = await browser.$('[aria-label="Editing a clip"]');
+  await bar.waitForExist();
+  await label(browser, "Sound name").waitForExist();
+  await addModule(browser, "Echo").click();
+  await browser.$('//*[@aria-label="Sound state" and normalize-space(.)="Changed"]').waitForExist();
+  await button(browser, "Save").click();
+  await browser.$('//*[@aria-label="Sound state" and normalize-space(.)="Saved"]').waitForExist();
+  await browser.saveScreenshot(join(shots, "editing-clip.png"));
+  await button(browser, "Back to timeline").click();
+  await browser.$(clip).waitForExist();
   await assertNoAlerts(browser);
   await app.quit();
 });

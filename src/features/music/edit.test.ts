@@ -6,6 +6,8 @@ import {
   duplicateClip,
   findClip,
   freeStart,
+  MAX_SONG_FRAMES,
+  makeRoom,
   newPattern,
   placeClip,
   removePattern,
@@ -191,5 +193,41 @@ describe("step settings", () => {
     ]);
     expect([1, 2, 3, 4].map(() => (turn("roll") as { roll?: number }).roll)).toEqual([2, 3, 4, undefined]);
     expect(notes[0]).toEqual({ ...note, velocity: 1 });
+  });
+});
+
+const EMPTY: Song = {
+  tempo: 120,
+  beatsPerBar: 4,
+  masterDb: 0,
+  loopRegion: null,
+  tracks: [],
+  patterns: [],
+} as unknown as Song;
+
+describe("making room", () => {
+  it("lengthens the short clip and moves what follows only as far as needed", () => {
+    const clip = (id: string, start: number, length: number) => ({
+      id,
+      source: { kind: "asset" as const, id: "a" },
+      start,
+      sourceIn: 0,
+      length,
+      gainDb: 0,
+      fadeIn: 0,
+      fadeOut: 0,
+    });
+    const song = addTrack(EMPTY, "One", "t");
+    const track = song.tracks[0];
+    if (!track) throw new Error("no track");
+    track.clips = [clip("x", 0, 100), clip("y", 100, 50), clip("z", 400, 50)];
+    const roomy = makeRoom(song, ["x"], 180);
+    expect(roomy.tracks[0]?.clips.map((c) => [c.start, c.length])).toEqual([
+      [0, 180],
+      [180, 50],
+      [400, 50],
+    ]);
+    // No room before the end of the song: nothing moves.
+    expect(makeRoom(song, ["x"], MAX_SONG_FRAMES).tracks[0]).toBe(track);
   });
 });

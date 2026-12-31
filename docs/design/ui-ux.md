@@ -133,6 +133,8 @@ Inspector: the picked layer's busyness, joining height and four corner sounds
 
 The timeline takes all spare height. Generation options open as a popover. Clip and track properties live in the inspector.
 
+**Editing a clip:** double-click or Enter on a clip opens the graph of a sound made here, the pattern editor for a pattern, and the Audio view for anything else. A bar replaces the section's description: **Editing “Shot” from track Shot** and **Back to timeline**, which returns with the clip focused. Save updates the clip. If the longer sound would cover the next clip, the bar offers **Move what follows** (undone with Ctrl+Z in Music).
+
 ## Audio
 
 ```text

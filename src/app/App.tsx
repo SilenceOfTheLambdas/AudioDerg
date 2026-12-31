@@ -10,7 +10,9 @@ import { Library } from "../features/library/Library.tsx";
 import { Carrying, LibraryPanel } from "../features/library/Panel.tsx";
 import { hasPanel, usePanelShown } from "../features/library/panel.ts";
 import { useLibrary } from "../features/library/store.ts";
+import { EditingBar } from "../features/music/EditingBar.tsx";
 import { MusicStudio } from "../features/music/MusicStudio.tsx";
+import { useInFront } from "../features/music/openClip.ts";
 import { useMusic } from "../features/music/store.ts";
 import { Overview } from "../features/overview/Overview.tsx";
 import { NewProjectDialog, OpenProjectDialog, SaveAsDialog } from "../features/projects/ProjectDialogs.tsx";
@@ -82,6 +84,7 @@ export function App() {
   const { app, workspace, dialog, run, switching } = useStore();
   useShortcuts();
   const panel = usePanelShown();
+  const editing = useInFront();
 
   useEffect(() => {
     void run(ipc.appState);
@@ -133,7 +136,11 @@ export function App() {
       <div className="flex min-h-0 flex-1">
         {panel && hasPanel(workspace) && <LibraryPanel />}
         <main aria-label={workspace} className="flex min-w-0 flex-1 flex-col">
-          {app.project && <p className="shrink-0 px-4 pb-1.5 text-text-muted">{PURPOSE[workspace]}</p>}
+          {editing ? (
+            <EditingBar editing={editing} />
+          ) : (
+            app.project && <p className="shrink-0 px-4 pb-1.5 text-text-muted">{PURPOSE[workspace]}</p>
+          )}
           <div className="min-h-0 flex-1 overflow-auto">
             <ErrorBoundary key={workspace}>
               <WorkspaceView workspace={workspace} />

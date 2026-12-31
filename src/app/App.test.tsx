@@ -1,11 +1,12 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEditor } from "../features/editor/store.ts";
 import { useExport } from "../features/export/store.ts";
 import { useSoundSelection } from "../features/export/variations.ts";
 import { useLibrary } from "../features/library/store.ts";
+import { useEditing } from "../features/music/editing.ts";
 import { useMusic } from "../features/music/store.ts";
 import { MODULES } from "../features/sfx/graph.ts";
 import { useSfx } from "../features/sfx/store.ts";
@@ -61,6 +62,8 @@ const GRAPH: Graph = {
   wires: [{ from: 1, to: 2, port: "in", amount: 1 }],
 };
 let generations: number;
+/** The stored arrangement, when a test needs one. */
+let arrangement: Song | null;
 let state: AppState;
 let calls: [string, unknown][];
 
@@ -73,6 +76,7 @@ beforeEach(() => {
   assets = [DOOR, { ...DOOR, id: "a2", name: "Rain loop", tags: [], origin: "procedural" }];
   calls = [];
   generations = 0;
+  arrangement = null;
   state = {
     version: "0.1.0",
     errorLog: "/home/dev/.config/AudioDerg/errors.log",
@@ -151,7 +155,7 @@ beforeEach(() => {
       const { id, name, request } = args as { id: string | null; name: string; request: GenerateRequest };
       const before = assets.find((a) => a.id === id);
       const asset = before
-        ? { ...before, request, revision: before.revision + 1 }
+        ? { ...before, request, revision: before.revision + 1, frames: before.frames * 2 }
         : { ...DOOR, name, id: `saved-${assets.length}`, origin: "procedural" as const, request };
       assets = before ? assets.map((a) => (a.id === id ? asset : a)) : [asset, ...assets];
       return { asset, cut: 0, trimCleared: false };
@@ -165,6 +169,7 @@ beforeEach(() => {
       state = { ...state, settings: (args as { settings: AppState["settings"] }).settings };
     }
     if (command === "asset_versions") return [{ revision: 1, replacedAt: "2026-12-31T10:00:00Z" }];
+    if (command === "song" && arrangement) return arrangement;
     if (command === "song") {
       return {
         tempo: 120,
@@ -412,6 +417,56 @@ describe("Sounds", () => {
     await user.selectOptions(screen.getByLabelText("Open sound"), "saved-2");
     await waitFor(() => expect(status()).toBe("Saved"));
     expect(screen.getByLabelText("Sound name")).toHaveProperty("value", "Laser 1");
+  });
+
+  it("offers to move what follows when a clip's saved sound grows into it", async () => {
+    state = {
+      ...state,
+      projectSession: "A",
+      project: { id: "1", name: "Game", path: "/p/Game.adproj", description: "", createdAt: "" },
+    };
+    const user = await studio();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent("save_sound")).toHaveLength(1));
+    const clip = (id: string, start: number, length: number) => ({
+      id,
+      source: { kind: "asset" as const, id: "saved-2" },
+      start,
+      sourceIn: 0,
+      length,
+      gainDb: 0,
+      fadeIn: 0,
+      fadeOut: 0,
+    });
+    const track = { id: "t", name: "Shot", color: "#ffffff", gainDb: 0, pan: 0, mute: false, solo: false };
+    arrangement = {
+      tempo: 120,
+      beatsPerBar: 4,
+      masterDb: 0,
+      loopRegion: null,
+      patterns: [],
+      // The second clip is trimmed short, so only the first is asked to grow.
+      tracks: [{ ...track, clips: [clip("a", 0, 48000), clip("b", 48000, 100)] }],
+    } as unknown as Song;
+    act(() => {
+      useMusic.setState({ song: arrangement });
+      useEditing.setState({
+        editing: { clipId: "a", trackId: "t", kind: "sound", sourceId: "saved-2", short: [] },
+      });
+    });
+    const bar = within(screen.getByRole("region", { name: "Editing a clip" }));
+    const add = within(screen.getByRole("toolbar", { name: "Add a module" }));
+    await user.click(add.getByRole("button", { name: "Filter" }));
+    expect(bar.getByText("Save to update the clip.")).toBeDefined();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await user.click(await bar.findByRole("button", { name: "Move what follows" }));
+    await waitFor(() => expect(sent("save_song")).toHaveLength(1));
+    const { song } = sent("save_song")[0] as { song: Song };
+    expect(song.tracks[0]?.clips.map((c) => [c.start, c.length])).toEqual([
+      [0, 96000],
+      [96000, 100],
+    ]);
   });
 
   it("connects from the inspector alone", async () => {

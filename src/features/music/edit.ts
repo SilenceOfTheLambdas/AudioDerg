@@ -217,6 +217,27 @@ export function trimClip(song: Song, id: string, edge: "start" | "end", frame: n
   return placeClip(song, track.id, next);
 }
 
+/**
+ * Let these clips play `frames` of their sound, pushing what follows them on the
+ * same track later. A track with no room left is left as it was.
+ */
+export function makeRoom(song: Song, ids: string[], frames: number): Song {
+  return {
+    ...song,
+    tracks: song.tracks.map((track) => {
+      if (!track.clips.some((c) => ids.includes(c.id))) return track;
+      let end = 0;
+      const clips = sorted(track.clips).map((clip) => {
+        const start = Math.max(clip.start, end);
+        const length = ids.includes(clip.id) ? Math.max(clip.length, frames - clip.sourceIn) : clip.length;
+        end = start + length;
+        return { ...clip, start, length };
+      });
+      return end > MAX_SONG_FRAMES ? track : { ...track, clips };
+    }),
+  };
+}
+
 export function addTrack(song: Song, name = `Track ${song.tracks.length + 1}`, id = newId()): Song {
   if (song.tracks.length >= MAX_TRACKS) return song;
   const color = TRACK_COLOURS[song.tracks.length % TRACK_COLOURS.length] as string;

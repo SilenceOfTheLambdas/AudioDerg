@@ -616,6 +616,24 @@ for (const [width, height] of [
       await expect(clips).toHaveCount(count + 1);
     });
 
+    test("double-clicking a clip opens what made it, with a way back", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Music", exact: true }).click();
+      const bar = page.getByRole("region", { name: "Editing a clip" });
+      const clip = page.getByRole("button", { name: "Clip A on Drums" }).first();
+      await clip.dblclick();
+      await expect(bar).toContainText("Editing pattern A from track Drums");
+      await expect(page.getByRole("button", { name: "Loop pattern" })).toBeInViewport();
+      await page.screenshot({ path: `test-results/shots/${width}-editing.png` });
+      await bar.getByRole("button", { name: "Back to timeline" }).click();
+      await expect(clip).toBeFocused();
+      await expect(bar).toHaveCount(0);
+      // The keyboard does the same.
+      await page.keyboard.press("Enter");
+      await expect(bar).toBeVisible();
+    });
+
     test("the project menu holds saving and opening", async ({ page }) => {
       await mockBackend(page, true);
       await page.goto("/");

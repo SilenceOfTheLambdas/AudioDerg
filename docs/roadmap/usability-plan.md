@@ -1,6 +1,6 @@
 # Usability plan
 
-**Approved 2026-12-31. Stages 1 to 3 are built; 4 is not started.** Written against `bc77205`. It answers six requests: say what each section is for; clear Save, Save As and Open for projects; double-click a clip to adjust its sound; a better layout around saving and opening sounds; a library panel with built-in and own sounds; drag from the library onto the timeline.
+**Approved 2026-12-31. All four stages are built.** Written against `bc77205`. It answers six requests: say what each section is for; clear Save, Save As and Open for projects; double-click a clip to adjust its sound; a better layout around saving and opening sounds; a library panel with built-in and own sounds; drag from the library onto the timeline.
 
 ## What the review found
 
