@@ -12,6 +12,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",
+    "notices": "node scripts/notices.mjs",
     "test:web": "playwright test",
     "test:native": "npm run build && cargo build -p audioderg --features e2e && node --test tests/native/app.test.mjs"
   },

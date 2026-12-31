@@ -8,7 +8,7 @@ Status: proposed. This is engineering guidance, not legal advice.
 
 ## Dependencies
 
-Allow MIT, Apache-2.0, BSD, ISC, Zlib, Unicode. Review MPL-2.0 (Symphonia: file-level copyleft; fine to link, and modifications to its files must be published) and OFL-1.1 (fonts, keep licence text). Reject GPL/AGPL without an explicit decision. `cargo deny` and an npm audit enforce this; an About screen and `THIRD-PARTY-NOTICES` list them.
+Allow MIT, Apache-2.0, BSD, ISC, Zlib, Unicode. Review MPL-2.0 (Symphonia: file-level copyleft; fine to link, and modifications to its files must be published) and OFL-1.1 (fonts, keep licence text). Reject GPL/AGPL without an explicit decision. `cargo deny` and an npm audit enforce this; the About screen and [`THIRD-PARTY-NOTICES`](../../THIRD-PARTY-NOTICES) (installed with the app) list them. Both are generated: run `npm run notices` after changing a dependency; CI fails if they are out of date.
 
 System libraries (WebKitGTK and GTK, LGPL) are dynamically linked from the distribution. A Flatpak or AppImage that bundles them needs a separate review.
 

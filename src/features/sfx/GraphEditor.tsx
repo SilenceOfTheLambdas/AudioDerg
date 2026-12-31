@@ -1,6 +1,7 @@
 import { Maximize, Minus, Plus } from "lucide-react";
 import { type KeyboardEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
+import { openMenu } from "../../design-system/ContextMenu.tsx";
 import type { Graph } from "../../generated/Graph.ts";
 import type { Node } from "../../generated/Node.ts";
 import type { Port } from "../../generated/Port.ts";
@@ -11,6 +12,7 @@ import { useSize } from "../../lib/useSize.ts";
 import { useLibrary } from "../library/store.ts";
 import {
   addModule,
+  duplicateNode,
   findNode,
   HEIGHT,
   isMotion,
@@ -83,6 +85,7 @@ function WireLine(props: { graph: Graph; wire: Wire; picked: boolean; onPick: ()
         strokeDasharray={wire.port === "in" ? undefined : "2 6"}
         strokeLinecap="round"
       />
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Delete removes the picked wire */}
       <path
         d={d}
         data-wire={wireKey(wire)}
@@ -93,6 +96,12 @@ function WireLine(props: { graph: Graph; wire: Wire; picked: boolean; onPick: ()
           event.stopPropagation();
           props.onPick();
         }}
+        onContextMenu={(event) => {
+          props.onPick();
+          openMenu(event, "Wire", [
+            { label: "Delete wire", keys: "Del", run: () => useSfx.getState().removePicked() },
+          ]);
+        }}
       />
     </g>
   );
@@ -100,6 +109,43 @@ function WireLine(props: { graph: Graph; wire: Wire; picked: boolean; onPick: ()
 
 const DOT =
   "absolute z-10 size-6 -translate-1/2 rounded-full before:absolute before:inset-[6px] before:rounded-full before:border-2 before:border-canvas before:bg-(--dot) hover:before:inset-[3px]";
+
+/** What right-clicking a module offers. */
+function moduleMenu(graph: Graph, node: Node) {
+  const { editGraph, pick, removePicked } = useSfx.getState();
+  const output = node.module.type === "output";
+  const wired = graph.wires.some((w) => w.from === node.id || w.to === node.id);
+  return [
+    {
+      label: "Duplicate module",
+      disabled: output || graph.nodes.length >= MAX_NODES,
+      detail: "A copy with the same settings and wires.",
+      run: () => {
+        let made = node.id;
+        editGraph((g) => {
+          const added = duplicateNode(g, node.id);
+          made = added.id;
+          return added.graph;
+        });
+        pick({ node: made });
+      },
+    },
+    {
+      label: "Disconnect wires",
+      disabled: !wired,
+      run: () =>
+        editGraph((g) => ({ ...g, wires: g.wires.filter((w) => w.from !== node.id && w.to !== node.id) })),
+    },
+    "separator" as const,
+    {
+      label: "Delete module",
+      keys: "Del",
+      disabled: output,
+      detail: output ? "Every sound needs its output." : undefined,
+      run: removePicked,
+    },
+  ];
+}
 
 function NodeCard(props: {
   graph: Graph;
@@ -131,9 +177,14 @@ function NodeCard(props: {
         : "var(--color-control-border)";
   const moved = motionPorts(module);
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: right-click only; the keyboard reaches it from what is inside
     <div
       className="absolute"
       data-node={node.id}
+      onContextMenu={(event) => {
+        props.onPick();
+        openMenu(event, name, moduleMenu(graph, node));
+      }}
       style={{ left: node.x, top: node.y, width: WIDTH, height: HEIGHT }}
     >
       <button
@@ -205,22 +256,29 @@ const GROUPS: Kind[][] = [
   ["curve", "lfo"],
 ];
 
+/**
+ * Add a module of `kind`: wired after the selected one, or at `at` on the
+ * canvas, going into the sound there as if none were selected.
+ */
+function addKind(kind: Kind, at?: Point) {
+  const { picked, editGraph, pick } = useSfx.getState();
+  const sample = useLibrary.getState().library.assets.find((a) => !a.missing);
+  let made = 0;
+  editGraph((graph) => {
+    const module = MODULES[kind].fresh();
+    if (module.type === "sample" && sample) module.assetId = sample.id;
+    const selected = !at && picked && "node" in picked ? picked.node : null;
+    const added = addModule(graph, module, selected);
+    made = added.id;
+    return at ? moveNode(added.graph, added.id, at.x, at.y) : added.graph;
+  });
+  pick({ node: made });
+}
+
 function AddBar() {
-  const { sound, picked, editGraph, pick } = useSfx();
-  const assets = useLibrary((s) => s.library.assets);
-  const usable = assets.find((a) => !a.missing);
+  const { sound } = useSfx();
+  const usable = useLibrary((s) => s.library.assets.some((a) => !a.missing));
   const full = (sound?.graph.nodes.length ?? 0) >= MAX_NODES;
-  const add = (kind: Kind) => {
-    let made = 0;
-    editGraph((graph) => {
-      const module = MODULES[kind].fresh();
-      if (module.type === "sample" && usable) module.assetId = usable.id;
-      const added = addModule(graph, module, picked && "node" in picked ? picked.node : null);
-      made = added.id;
-      return added.graph;
-    });
-    pick({ node: made });
-  };
   return (
     <div role="toolbar" aria-label="Add a module" className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {GROUPS.map((group) => (
@@ -235,7 +293,7 @@ function AddBar() {
                 title={
                   missing ? "Needs a sound in the library" : full ? "This graph is full" : "Add to the graph"
                 }
-                onClick={() => add(kind)}
+                onClick={() => addKind(kind)}
                 className="flex h-7 items-center gap-1.5 rounded-full px-2 text-text-muted hover:enabled:bg-elevated hover:enabled:text-text disabled:opacity-40"
               >
                 <span className="size-2 rounded-full" style={{ background: MODULES[kind].color }} />
@@ -374,6 +432,8 @@ export function GraphEditor() {
   };
   const hold = (event: PointerEvent, next: Drag) => {
     event.stopPropagation();
+    // The right button opens a menu; it drags nothing.
+    if (event.button === 2) return;
     surface.current?.setPointerCapture(event.pointerId);
     drag.current = next;
   };
@@ -435,6 +495,7 @@ export function GraphEditor() {
     <section aria-label="Sound graph" className="flex min-h-0 flex-1 flex-col gap-2">
       <AddBar />
       <div className="relative min-h-40 flex-1">
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the module bar adds with the keyboard */}
         <div
           ref={surface}
           data-testid="canvas"
@@ -445,6 +506,27 @@ export function GraphEditor() {
           onPointerMove={move}
           onPointerUp={release}
           onPointerCancel={abandon}
+          onContextMenu={(event) => {
+            const box = event.currentTarget.getBoundingClientRect();
+            const snap = (v: number) => Math.round(v / GRID) * GRID;
+            const at = {
+              x: snap((event.clientX - box.left - view.x) / view.zoom),
+              y: snap((event.clientY - box.top - view.y) / view.zoom),
+            };
+            const full = graph.nodes.length >= MAX_NODES;
+            const sample = useLibrary.getState().library.assets.some((a) => !a.missing);
+            openMenu(event, "Graph", [
+              { label: "Show all", run: showAll },
+              ...GROUPS.flatMap((group) => [
+                "separator" as const,
+                ...group.map((kind) => ({
+                  label: `Add ${MODULES[kind].name}`,
+                  disabled: full || (kind === "sample" && !sample),
+                  run: () => addKind(kind, at),
+                })),
+              ]),
+            ]);
+          }}
         >
           <div
             className="absolute top-0 left-0 origin-top-left"
@@ -491,6 +573,7 @@ export function GraphEditor() {
                   hold(event, { kind: "node", id: node.id, from: world(event), at, tag: gesture() });
                 }}
                 onWire={(event) => {
+                  if (event.button === 2) return;
                   hold(event, { kind: "wire", id: node.id });
                   setLoose({ from: node.id, to: world(event) });
                 }}

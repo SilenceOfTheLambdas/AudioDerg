@@ -36,6 +36,8 @@ The project name at the top left opens the **Project** menu: new, open, recent p
 
 The **library panel** sits beside Sounds, Music and Audio (**Ctrl+B** shows or hides it). **My sounds** are the project's own; **Built-in** are the factory presets, which play on the spot and are copied into the project when used. Drag a sound onto a track, or below the last one to make a new track. Double-click or press Enter to use it in the open section. Double-clicking a clip on the timeline, or pressing Enter on it, opens what made it: a graph, a pattern or the Audio view, with **Back to timeline** at the top. In a narrow window the panel and the inspector take turns. The full library, with import, tags, collections and export, opens from the panel or the Project menu.
 
+**Right-click** a clip, a track, empty time, a library sound or a module to see what can be done with it, or press **Shift+F10** on the selected one. **About AudioDerg** in the Project menu has the version and the licences of the third-party software, also listed in [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
+
 ## Design a sound
 
 Open **Sounds → Design** and choose **Riser**, **Sweep** or **Drone**. Adjust the inspector and use **Play sound** to audition the result. **Set A** and **Set B** capture two parents. Use **Breed variations** (Ctrl+Enter) to make four children. Select a child, then use **Set A** or **Set B** to breed another generation.

@@ -1,6 +1,7 @@
 import { Maximize2, PanelLeftClose, Play, Star } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
+import { type MenuEntry, openMenu } from "../../design-system/ContextMenu.tsx";
 import type { Asset } from "../../generated/Asset.ts";
 import { RATE, seconds } from "../../lib/format.ts";
 import { useStore } from "../../lib/store.ts";
@@ -10,7 +11,7 @@ import { useMusic } from "../music/store.ts";
 import { CATEGORIES } from "../sfx/categories.ts";
 import { useSfx } from "../sfx/store.ts";
 import { type Carried, carry, place, useCarry } from "./dragging.ts";
-import { openInEditor } from "./Library.tsx";
+import { assetMenu, builtinMenu, openBuiltinInSounds, openInEditor } from "./menus.ts";
 import { togglePanel } from "./panel.ts";
 import { useLibrary } from "./store.ts";
 
@@ -28,10 +29,7 @@ async function use(item: Carried) {
     return place(item, { trackId: track?.id ?? null });
   }
   if (workspace === "Sounds") {
-    if (item.kind === "builtin") {
-      useSfx.setState({ designing: false, mode: "graph" });
-      return useSfx.getState().startFrom(item.id);
-    }
+    if (item.kind === "builtin") return openBuiltinInSounds(item.id);
     if (asset?.request) return useSfx.getState().openAsset(asset);
   }
   const chosen = asset ?? (await addBuiltin(item.id));
@@ -45,6 +43,7 @@ function Row(props: {
   missing?: boolean;
   onPlay: () => void;
   onSelect?: () => void;
+  menu: () => MenuEntry[];
   children?: React.ReactNode;
 }) {
   const { item } = props;
@@ -52,6 +51,10 @@ function Row(props: {
   const dragged = useRef(false);
   return (
     <li
+      onContextMenu={(e) => {
+        props.onSelect?.();
+        openMenu(e, item.name, props.menu());
+      }}
       className={`flex items-center gap-0.5 rounded-lg pr-1 ${props.selected ? "bg-elevated" : "hover:bg-elevated/60"}`}
     >
       <Button
@@ -106,6 +109,7 @@ function Mine({ assets }: { assets: Asset[] }) {
           detail={seconds(asset.frames)}
           selected={selectedId === asset.id}
           missing={asset.missing}
+          menu={() => assetMenu(asset)}
           onSelect={() => select(asset.id)}
           onPlay={() => {
             select(asset.id);
@@ -224,6 +228,14 @@ export function LibraryPanel() {
                         name: p.name,
                         frames: Math.round(p.durationSecs * RATE),
                       }}
+                      menu={() =>
+                        builtinMenu({
+                          kind: "builtin",
+                          id: p.id,
+                          name: p.name,
+                          frames: Math.round(p.durationSecs * RATE),
+                        })
+                      }
                       onPlay={() => void useTransport.getState().play({ kind: "preset", id: p.id })}
                     />
                   ))}

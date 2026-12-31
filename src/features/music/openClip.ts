@@ -1,7 +1,7 @@
 // From a clip to whatever made its sound, and back.
 import { useStore } from "../../lib/store.ts";
 import { useEditor } from "../editor/store.ts";
-import { openInEditor } from "../library/Library.tsx";
+import { openInEditor } from "../library/menus.ts";
 import { useLibrary } from "../library/store.ts";
 import { linkedAsset, useSfx } from "../sfx/store.ts";
 import { findClip, makeRoom } from "./edit.ts";

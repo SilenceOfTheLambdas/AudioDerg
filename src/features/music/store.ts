@@ -106,6 +106,9 @@ function position(key: string) {
   return loaded === key && state.status !== "stopped" ? Math.round(state.positionSecs * RATE) : null;
 }
 
+/** Where "split" cuts: the playhead, moving or not. */
+export const splitFrame = () => position("song") ?? useMusic.getState().cursor;
+
 export const useMusic = create<Music>((set, get) => {
   /** Play what is in front. `keep` swaps it in without losing the beat. */
   async function start(from: number, keep = false) {
@@ -288,9 +291,9 @@ export const useMusic = create<Music>((set, get) => {
       set({ clipId: copy });
     },
     split: async () => {
-      const { clipId, cursor } = get();
+      const { clipId } = get();
       if (!clipId) return;
-      const at = position("song") ?? cursor;
+      const at = splitFrame();
       await get().edit((s) => splitClip(s, clipId, at));
     },
     remove: async () => {

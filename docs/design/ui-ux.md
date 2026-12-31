@@ -151,7 +151,8 @@ Inspector: edit list (reorder not supported; toggle/remove), file info
 
 - **Library:** filter bar (search, type, category, tags, ★) above a virtualised list with mini waveforms; inspector shows metadata, licence, recipe.
 - **Exports:** presets on the left; history table with status, path, "Show in folder", "Export again".
-- **Settings:** Audio (device, buffer size, test tone), Projects, Appearance (UI scale), Shortcuts, About and licences.
+- **Settings:** Audio (device, buffer size, test tone), Projects, Appearance (UI scale), Shortcuts.
+- **About:** from the Project menu. Version, what the app is, its licence, and every piece of third-party software with its licence text.
 
 ## Interaction
 
@@ -162,6 +163,7 @@ Inspector: edit list (reorder not supported; toggle/remove), file info
 | Save · export · import        | Ctrl+S · Ctrl+E · Ctrl+I |
 | Save project as               | Ctrl+Shift+S             |
 | Show or hide the library      | Ctrl+B                   |
+| Menu for the selected item    | Right-click · Shift+F10  |
 | Generate                      | Ctrl+Enter               |
 | Loop toggle                   | L                        |
 | Split at playhead · duplicate | S · Ctrl+D               |
@@ -170,6 +172,7 @@ Inspector: edit list (reorder not supported; toggle/remove), file info
 | Toggle current variation for export | K |
 | Workspaces                    | Ctrl+1…6                 |
 
+- **Right-click** opens a menu for the thing under the pointer: a clip, a track, empty time, a library sound, a module, a wire or the graph canvas. It never offers anything that cannot be done some other way or undone, except that deleting a sound asks first. Text fields keep the system's own menu; elsewhere the web view's menu is turned off.
 - Single-key shortcuts are ignored while a text field has focus; Space on a focused button activates that button.
 - Every slider and dial has an editable number, arrow-key steps (Shift = ×10) and double-click reset. Dials turn by dragging up or down; Shift makes the drag finer.
 - The timeline and waveform are keyboard operable: arrows move the playhead or clip, and canvas content has a parallel accessible description.

@@ -1115,3 +1115,38 @@ test("built-in sounds play, and dragging one makes a track", { timeout: 120_000 
   await assertNoAlerts(browser);
   await app.quit();
 });
+
+test("right-click menus and the About screen", { timeout: 120_000 }, async () => {
+  const app = await launch();
+  const { browser } = app;
+  await go(browser, "Music");
+  await browser.$("(//*[@data-clip])[1]").waitForExist();
+  const clips = async () => (await browser.$$("[data-clip]")).length;
+  const before = await clips();
+  const item = (name) => browser.$(`[role="menu"] [role="menuitem"][aria-label="${name}"]`);
+  // The driver has no right button, so the event is sent here.
+  const cancelled = await browser.execute(() => {
+    const at = document.querySelector("[data-clip]");
+    const box = at.getBoundingClientRect();
+    const event = { bubbles: true, cancelable: true, clientX: box.x + 10, clientY: box.y + 10 };
+    // Cancelled means the web view's own menu stays away.
+    return !at.dispatchEvent(new MouseEvent("contextmenu", event));
+  });
+  assert.ok(cancelled);
+  await item("Duplicate").waitForExist();
+  await browser.saveScreenshot(join(shots, "clip-menu.png"));
+  await item("Duplicate").click();
+  await browser.waitUntil(async () => (await clips()) === before + 1);
+
+  await menu(browser, "About AudioDerg");
+  const about = await browser.$('//dialog[.//h2[normalize-space(.)="About AudioDerg"]]');
+  await about.waitForExist();
+  await browser.$('//dialog//summary[normalize-space(.)="Third-party software"]').click();
+  // Read from a separate file, which the content security policy must allow.
+  await browser.$('(//dialog//*[@aria-label="Third-party software"]//summary)[1]').waitForExist();
+  await browser.saveScreenshot(join(shots, "about.png"));
+  await button(browser, "Close").click();
+  await about.waitForExist({ reverse: true });
+  await assertNoAlerts(browser);
+  await app.quit();
+});

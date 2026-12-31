@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../design-system/Button.tsx";
+import { focusFirst, MenuItem, menuKeys } from "../design-system/Menu.tsx";
 import { ipc } from "../lib/ipc.ts";
 import { guard, useStore } from "../lib/store.ts";
 
@@ -12,34 +13,6 @@ const STATES = {
 
 /** How many recent projects the menu lists. */
 const RECENT = 4;
-
-function Item(props: {
-  label: string;
-  keys?: string;
-  disabled?: boolean;
-  detail?: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      tabIndex={-1}
-      aria-label={props.label}
-      title={props.detail}
-      disabled={props.disabled}
-      onClick={props.onClick}
-      className="flex w-full items-center justify-between gap-6 rounded-lg px-3 py-1.5 text-left hover:enabled:bg-panel focus:bg-panel disabled:opacity-40"
-    >
-      <span className="truncate">{props.label}</span>
-      {props.keys && (
-        <span aria-hidden className="text-text-muted">
-          {props.keys}
-        </span>
-      )}
-    </button>
-  );
-}
 
 /** The project's name, whether it is saved, and everything done to it. */
 export function ProjectMenu() {
@@ -53,7 +26,7 @@ export function ProjectMenu() {
 
   useEffect(() => {
     if (!open) return;
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]:enabled')?.focus();
+    focusFirst(menu.current);
     const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -68,20 +41,6 @@ export function ProjectMenu() {
   const run = (action: () => unknown) => () => {
     close();
     void action();
-  };
-  const onKey = (event: KeyboardEvent) => {
-    // The menu keeps its own keys; app shortcuts stay out of it.
-    if (!event.ctrlKey) event.nativeEvent.stopPropagation();
-    if (event.key === "Escape" || event.key === "Tab") {
-      event.preventDefault();
-      return close();
-    }
-    const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:enabled') ?? [])];
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[event.key];
-    if (to === undefined) return;
-    event.preventDefault();
-    items[(to + items.length) % items.length]?.focus();
   };
   const [state, colour, why] = STATES[saveState];
 
@@ -111,18 +70,18 @@ export function ProjectMenu() {
           ref={menu}
           role="menu"
           aria-label="Project"
-          onKeyDown={onKey}
+          onKeyDown={(e) => menuKeys(e, menu.current, close)}
           className="absolute top-full left-0 z-30 mt-1 w-72 rounded-2xl bg-elevated p-1.5 shadow-xl shadow-black/60"
         >
-          <Item label="New project" keys="Ctrl+N" onClick={run(() => openDialog("new"))} />
-          <Item label="Open project" keys="Ctrl+O" onClick={run(() => openDialog("open"))} />
+          <MenuItem label="New project" keys="Ctrl+N" onClick={run(() => openDialog("new"))} />
+          <MenuItem label="Open project" keys="Ctrl+O" onClick={run(() => openDialog("open"))} />
           {recents.length > 0 && (
             <fieldset aria-label="Open recent">
               <div aria-hidden className="px-3 pt-2 pb-0.5 text-text-muted">
                 Open recent
               </div>
               {recents.map((recent) => (
-                <Item
+                <MenuItem
                   key={recent.path}
                   label={recent.name}
                   detail={recent.path}
@@ -132,28 +91,30 @@ export function ProjectMenu() {
             </fieldset>
           )}
           <hr className="my-1 border-border" />
-          <Item label="Save project" keys="Ctrl+S" disabled={!project} onClick={run(save)} />
-          <Item
+          <MenuItem label="Save project" keys="Ctrl+S" disabled={!project} onClick={run(save)} />
+          <MenuItem
             label="Save project as"
             keys="Ctrl+Shift+S"
             disabled={!project}
             onClick={run(() => openDialog("saveAs"))}
           />
-          <Item
+          <MenuItem
             label="Show project folder"
             disabled={!project}
             onClick={run(() => guard(ipc.revealProject))}
           />
-          <Item label="All sounds" disabled={!project} onClick={run(() => show("Library"))} />
-          <Item label="Export history" disabled={!project} onClick={run(() => show("Exports"))} />
+          <MenuItem label="All sounds" disabled={!project} onClick={run(() => show("Library"))} />
+          <MenuItem label="Export history" disabled={!project} onClick={run(() => show("Exports"))} />
           <hr className="my-1 border-border" />
-          <Item
+          <MenuItem
             label="Close project"
             disabled={!project}
             onClick={run(async () => {
               if (await switchProject(ipc.closeProject)) show("Home");
             })}
           />
+          <hr className="my-1 border-border" />
+          <MenuItem label="About AudioDerg" onClick={run(() => openDialog("about"))} />
         </div>
       )}
     </div>

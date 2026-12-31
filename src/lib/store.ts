@@ -20,7 +20,7 @@ export type Workspace = (typeof WORKSPACES)[number];
 type Store = {
   app: AppState | null;
   workspace: Workspace;
-  dialog: "new" | "open" | "saveAs" | null;
+  dialog: "new" | "open" | "saveAs" | "about" | null;
   /** Whether everything changed has reached the project folder. */
   saveState: "saved" | "saving" | "failed";
   error: AppError | null;

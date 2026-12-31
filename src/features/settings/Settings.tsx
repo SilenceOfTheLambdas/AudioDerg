@@ -22,6 +22,7 @@ const SHORTCUTS = [
   ["Export selected sound", "Ctrl+E"],
   ["Undo, redo (editor)", "Ctrl+Z, Ctrl+Shift+Z"],
   ["Split at cursor (editor)", "S"],
+  ["Menu for the selected item", "Shift+F10, Menu key"],
 ];
 
 function Section({ title, children }: { title: string; children: ReactNode }) {

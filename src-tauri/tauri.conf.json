@@ -38,6 +38,7 @@
         "depends": ["libasound.so.2()(64bit)", "libpipewire-0.3.so.0()(64bit)", "libdbus-1.so.3()(64bit)"],
         "files": {
           "/usr/share/licenses/audioderg/LICENSE": "../LICENSE",
+          "/usr/share/licenses/audioderg/THIRD-PARTY-NOTICES": "../THIRD-PARTY-NOTICES",
           "/usr/share/licenses/audioderg/OFL-Instrument-Sans.txt": "../node_modules/@fontsource-variable/instrument-sans/LICENSE"
         }
       }

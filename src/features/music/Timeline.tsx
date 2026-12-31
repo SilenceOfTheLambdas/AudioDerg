@@ -2,6 +2,7 @@ import { Trash2 } from "lucide-react";
 import { memo, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { Button } from "../../design-system/Button.tsx";
+import { openMenu } from "../../design-system/ContextMenu.tsx";
 import { Range } from "../../design-system/Range.tsx";
 import { Waveform } from "../../design-system/Waveform.tsx";
 import type { Pattern } from "../../generated/Pattern.ts";
@@ -29,6 +30,7 @@ import {
   songFrames,
   trimClip,
 } from "./edit.ts";
+import { clipMenu, timeMenu, trackMenu } from "./menus.ts";
 import { openClip } from "./openClip.ts";
 import { useMusic } from "./store.ts";
 
@@ -99,11 +101,16 @@ function Ruler({ song, width, toPx }: { song: Song; width: number; toPx: (frames
   };
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the playhead inside takes the keyboard
     <div
       data-testid="ruler"
       className="relative h-7 cursor-text bg-bg"
       style={{ width }}
       onPointerDown={pointerDown}
+      onContextMenu={(e) => {
+        const at = toFrames(e.clientX - e.currentTarget.getBoundingClientRect().left);
+        openMenu(e, "Timeline", timeMenu(song, snapTo(song, snap, Math.max(0, at))));
+      }}
     >
       {Array.from({ length: bars }, (_, i) => i).map((i) =>
         i % every === 0 ? (
@@ -242,6 +249,14 @@ const TrackHeader = memo(function TrackHeader({ track, selected }: { track: Trac
       style={{ height: ROW }}
       onClick={() => set({ trackId: track.id, clipId: null })}
       onFocus={() => set({ trackId: track.id })}
+      onContextMenu={(e) => {
+        // The name field keeps the system's menu.
+        if (e.target instanceof HTMLInputElement && e.target.type === "text") return;
+        const { song } = useMusic.getState();
+        if (!song) return;
+        set({ trackId: track.id, clipId: null });
+        openMenu(e, `Track ${track.name}`, trackMenu(song, track.id));
+      }}
     >
       <div className="flex items-center gap-1">
         <input
@@ -253,6 +268,8 @@ const TrackHeader = memo(function TrackHeader({ track, selected }: { track: Trac
         />
         <input
           aria-label="Track name"
+          type="text"
+          data-track-name={track.id}
           defaultValue={track.name}
           key={track.name}
           onBlur={(e) => {
@@ -473,6 +490,12 @@ const Clip = memo(function Clip({
       }}
       onFocus={() => set({ clipId: clip.id, trackId: track.id })}
       onDoubleClick={() => void openClip(clip.id)}
+      onContextMenu={(e) => {
+        const now = useMusic.getState().song;
+        if (!now) return;
+        set({ clipId: clip.id, trackId: track.id });
+        openMenu(e, `Clip ${name}`, clipMenu(now, clip.id));
+      }}
       onKeyDown={(e) => {
         if (e.key === "Delete" || e.key === "Backspace") void remove();
         else if (e.ctrlKey && e.key.toLowerCase() === "d") void duplicate();
@@ -602,6 +625,12 @@ export const Timeline = memo(function Timeline({ song }: { song: Song }) {
               className="relative border-b border-border bg-canvas"
               style={{ width: length, height: ROW, backgroundImage: grid }}
               onClick={(e) => e.target === e.currentTarget && set({ trackId: track.id, clipId: null })}
+              onContextMenu={(e) => {
+                set({ trackId: track.id, clipId: null });
+                const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
+                const at = snapTo(song, useMusic.getState().snap, Math.max(0, (x / zoom) * RATE));
+                openMenu(e, `Track ${track.name}`, timeMenu(song, at));
+              }}
             >
               {track.clips.map((clip) => (
                 <Clip key={clip.id} song={song} track={track} clip={clip} row={row} zoom={zoom} />

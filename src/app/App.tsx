@@ -1,6 +1,8 @@
 import { X } from "lucide-react";
 import { type CSSProperties, useEffect, useLayoutEffect } from "react";
 import { Button } from "../design-system/Button.tsx";
+import { ContextMenu } from "../design-system/ContextMenu.tsx";
+import { About } from "../features/about/About.tsx";
 import { Editor } from "../features/editor/Editor.tsx";
 import { useEditor } from "../features/editor/store.ts";
 import { ExportDialog } from "../features/export/ExportDialog.tsx";
@@ -9,6 +11,7 @@ import { Exports } from "../features/exports/Exports.tsx";
 import { Library } from "../features/library/Library.tsx";
 import { Carrying, LibraryPanel } from "../features/library/Panel.tsx";
 import { hasPanel, usePanelShown } from "../features/library/panel.ts";
+import { SoundDialogs } from "../features/library/SoundDialogs.tsx";
 import { useLibrary } from "../features/library/store.ts";
 import { EditingBar } from "../features/music/EditingBar.tsx";
 import { MusicStudio } from "../features/music/MusicStudio.tsx";
@@ -155,7 +158,10 @@ export function App() {
       {dialog === "new" && <NewProjectDialog />}
       {dialog === "open" && <OpenProjectDialog />}
       {dialog === "saveAs" && <SaveAsDialog />}
+      {dialog === "about" && <About />}
+      <SoundDialogs />
       <Carrying />
+      <ContextMenu />
       {exporting && <ExportDialog />}
     </div>
   );

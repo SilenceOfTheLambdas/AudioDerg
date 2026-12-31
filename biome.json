@@ -8,6 +8,7 @@
       "!**/target",
       "!**/spikes",
       "!**/src/generated",
+      "!**/src/features/about/notices.json",
       "!**/src-tauri/gen",
       "!**/test-results",
       "!**/playwright-report"

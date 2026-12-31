@@ -1,25 +1,26 @@
 import { Download, Play, Star, Upload } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Button } from "../../design-system/Button.tsx";
+import { openMenu } from "../../design-system/ContextMenu.tsx";
 import { Waveform } from "../../design-system/Waveform.tsx";
 import type { Asset } from "../../generated/Asset.ts";
 import { seconds } from "../../lib/format.ts";
 import { ipc } from "../../lib/ipc.ts";
 import { guard, useStore } from "../../lib/store.ts";
-import { playAsset, useEditor } from "../editor/store.ts";
+import { playAsset } from "../editor/store.ts";
 import { useExport } from "../export/store.ts";
+import { assetMenu, openInEditor } from "./menus.ts";
 import { matches, useLibrary } from "./store.ts";
-
-export function openInEditor(id: string) {
-  useEditor.getState().open(id);
-  useStore.getState().show("Audio");
-}
 
 export function AssetRow({ asset, selectable = false }: { asset: Asset; selectable?: boolean }) {
   const { selectedId, select, update, markedIds, mark } = useLibrary();
   const selected = selectedId === asset.id;
   return (
     <li
+      onContextMenu={(e) => {
+        select(asset.id);
+        openMenu(e, asset.name, assetMenu(asset));
+      }}
       className={`flex items-center gap-1 rounded-xl py-1.5 pr-3 pl-1.5 ${selected ? "bg-elevated" : "hover:bg-panel"}`}
     >
       {selectable && (

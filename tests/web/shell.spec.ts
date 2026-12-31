@@ -260,6 +260,7 @@ async function mockBackend(page: Page, open: boolean) {
         return { frames: 96000, channels: [wave, wave] };
       }
       if (command === "export_history") return [];
+      if (command === "asset_usage") return { clips: 2, tracks: ["Drums"], patterns: [] };
       if (command === "update_settings") {
         state.settings = (args as unknown as { settings: typeof state.settings }).settings;
       }
@@ -858,6 +859,120 @@ for (const [width, height] of [
       await expect(page.getByRole("button", { name: "Save & export" })).toBeInViewport();
       expect(await main.evaluate((m) => m.scrollWidth - m.clientWidth)).toBe(0);
       await page.screenshot({ path: `test-results/shots/${width}-graph-wave.png` });
+    });
+
+    test("right-clicking offers what can be done to the thing", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Music", exact: true }).click();
+      const menu = page.getByRole("menu");
+      const item = (name: string) => page.getByRole("menuitem", { name, exact: true });
+      const clips = page.getByRole("button", { name: /^Clip / });
+      await expect(clips).toHaveCount(8);
+      const inside = async () => {
+        const box = await menu.boundingBox();
+        if (!box) throw new Error("no menu");
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        expect(box.y + box.height).toBeLessThanOrEqual(height);
+      };
+
+      const clip = page.getByRole("button", { name: "Clip A on Drums" }).first();
+      await clip.click({ button: "right" });
+      await expect(menu).toHaveAccessibleName("Clip A");
+      await expect(clip).toHaveAttribute("aria-pressed", "true");
+      await expect(item("Edit pattern")).toBeFocused();
+      await inside();
+      await page.screenshot({ path: `test-results/shots/${width}-clip-menu.png` });
+      await item("Duplicate").click();
+      await expect(menu).toHaveCount(0);
+      await expect(clips).toHaveCount(9);
+
+      // The keyboard opens it too, and Escape gives the focus back.
+      await clip.focus();
+      await page.keyboard.press("Shift+F10");
+      await expect(menu).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await expect(item("Play from here")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(clip).toBeFocused();
+      await page.keyboard.press("ContextMenu");
+      await item("Delete clip").click();
+      await expect(clips).toHaveCount(8);
+
+      // Near the bottom corner it still fits in the window.
+      await page.getByTestId("ruler").click({ button: "right", position: { x: 200, y: 10 } });
+      await expect(item("Move playhead here")).toBeVisible();
+      await inside();
+      await page.mouse.click(5, 5);
+      await expect(menu).toHaveCount(0);
+
+      const header = page.getByRole("group", { name: "Track Drums" });
+      await header.click({ button: "right", position: { x: 6, y: 40 } });
+      await expect(item("Move track up")).toBeDisabled();
+      await item("Mute").click();
+      await expect(page.getByRole("button", { name: "Mute Drums" })).toHaveAttribute("aria-pressed", "true");
+      // A field being typed in keeps the system's own menu.
+      await header.getByLabel("Track name").click({ button: "right" });
+      await expect(menu).toHaveCount(0);
+      await page.keyboard.press("Escape");
+
+      // A library sound: renaming and deleting ask first.
+      if (width < 1440) await page.getByRole("button", { name: "Library panel" }).click();
+      const panel = page.getByRole("complementary", { name: "Library panel" });
+      await panel.getByRole("button", { name: /^Door slam/ }).click({ button: "right" });
+      await expect(item("Add to timeline")).toBeVisible();
+      await page.screenshot({ path: `test-results/shots/${width}-sound-menu.png` });
+      await item("Rename…").click();
+      const rename = page.getByRole("dialog", { name: "Rename sound" });
+      await expect(rename.getByLabel("Name")).toHaveValue("Door slam");
+      await page.keyboard.press("Escape");
+      await expect(rename).toHaveCount(0);
+      await panel.getByRole("button", { name: /^Door slam/ }).click({ button: "right" });
+      await item("Delete…").click();
+      const remove = page.getByRole("dialog", { name: "Delete Door slam?" });
+      await expect(remove).toContainText("2 clips on Drums");
+      await remove.getByRole("button", { name: "Cancel" }).click();
+      await expect(remove).toHaveCount(0);
+
+      // A module, and the canvas behind it.
+      await page.getByRole("button", { name: "Sounds", exact: true }).click();
+      const canvas = page.getByTestId("canvas");
+      const nodes = page.locator("[data-node]");
+      await expect(page.locator("[data-wire]")).toHaveCount(9);
+      const count = await nodes.count();
+      await canvas.getByRole("button", { name: "Output", exact: true }).click({ button: "right" });
+      await expect(item("Delete module")).toBeDisabled();
+      await page.keyboard.press("Escape");
+      const room = await canvas.boundingBox();
+      if (!room) throw new Error("no canvas");
+      await page.mouse.click(room.x + 30, room.y + room.height - 30, { button: "right" });
+      await expect(menu).toHaveAccessibleName("Graph");
+      await inside();
+      await page.screenshot({ path: `test-results/shots/${width}-canvas-menu.png` });
+      await item("Add Noise").click();
+      await expect(nodes).toHaveCount(count + 1);
+    });
+
+    test("about shows the version and the third-party licences", async ({ page }) => {
+      await mockBackend(page, true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Project menu" }).click();
+      await page.getByRole("menuitem", { name: "About AudioDerg" }).click();
+      const about = page.getByRole("dialog", { name: "About AudioDerg" });
+      await expect(about).toContainText("version 0.1.0");
+      await page.screenshot({ path: `test-results/shots/${width}-about.png` });
+      await about.getByText("Third-party software").click();
+      await about.getByLabel("Search third-party software").fill("lucide");
+      const list = about.getByRole("list", { name: "Third-party software" });
+      await list.getByText("lucide-react").click();
+      await expect(list).toContainText("ISC License");
+      await expect(about.getByRole("button", { name: "Close" })).toBeInViewport();
+      await page.screenshot({ path: `test-results/shots/${width}-about-licences.png` });
+      await about.getByRole("button", { name: "Close" }).click();
+      await expect(about).toHaveCount(0);
     });
 
     test("settings and the new project dialog", async ({ page }) => {
