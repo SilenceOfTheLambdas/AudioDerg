@@ -16,7 +16,9 @@ const HISTORY = 100;
 /** Edits with the same tag this close together are one step of undo. */
 const MERGE_MS = 800;
 /** After the last edit, how long until the sound is played again. */
-const HEAR_MS = 220;
+const HEAR_MS = 90;
+/** The shortest time between swaps into a sound that is playing. */
+const SWAP_MS = 100;
 
 export type Form = GenerateRequest & { seedLocked: boolean };
 
@@ -105,9 +107,11 @@ export const gesture = () => `drag:${++gestures}`;
 let lastTag = "";
 let lastAt = 0;
 let rendering = false;
-/** Variations asked for while an earlier render was running. */
-let wanted: number | null = null;
+/** A render asked for while an earlier one was running. */
+let wanted: { variations: number; audible: boolean } | null = null;
 let hearing: ReturnType<typeof setTimeout> | undefined;
+let swapping: ReturnType<typeof setTimeout> | undefined;
+let swappedAt = 0;
 /** What the quick view last showed, made again when it returns. */
 let lastQuick: { request: GenerateRequest; selected: number } | null = null;
 
@@ -130,8 +134,26 @@ export const useSfx = create<Sfx>((set, get) => {
     const playing = mine && state.status === "playing";
     // Resuming would play what it was before the change.
     if (mine && state.status === "paused") void stop();
-    if (playing && (state.looping || !get().autoPlay)) return void playSelected(true);
+    if (playing && (state.looping || !get().autoPlay)) return swapSoon();
     if (get().autoPlay) hearing = setTimeout(() => void playSelected(false), HEAR_MS);
+  }
+
+  /**
+   * Swap the change into what is playing. Each swap fades, so they are spaced
+   * out; the last one always happens.
+   */
+  function swapSoon() {
+    if (swapping !== undefined) return;
+    swapping = setTimeout(
+      () => {
+        swapping = undefined;
+        swappedAt = Date.now();
+        const { state, loaded } = useTransport.getState();
+        // Stopped meanwhile: leave it stopped.
+        if (state.status === "playing" && loaded?.startsWith("variation:")) void playSelected(true);
+      },
+      Math.max(0, swappedAt + SWAP_MS - Date.now()),
+    );
   }
 
   async function playSelected(keep: boolean) {
@@ -141,23 +163,26 @@ export const useSfx = create<Sfx>((set, get) => {
     await useTransport.getState().play(target, keep ? { keep } : undefined);
   }
 
-  /** Make the sound again. Only the newest state is made if edits pile up. */
+  /**
+   * Make the sound again. Edits made meanwhile share the next render, and each
+   * finished one is shown, so that a long drag is seen and heard as it goes.
+   */
   async function render(variations = 1, audible = true) {
-    wanted = variations;
+    wanted = { variations, audible };
     if (rendering) return;
     rendering = true;
     while (wanted !== null) {
-      const count: number = wanted;
+      const next: { variations: number; audible: boolean } = wanted;
       wanted = null;
       const { sound, mode } = get();
       if (!sound || mode !== "graph") break;
       await guard(async () => {
-        const generation = await ipc.generate(requestOf(sound, count), true);
-        // Something newer, or the other view, is on its way.
-        if (wanted !== null || get().mode !== "graph") return;
+        const generation = await ipc.generate(requestOf(sound, next.variations), true);
+        // The other view is on its way.
+        if (get().mode !== "graph") return;
         show(generation);
         useStore.setState({ error: null });
-        if (audible) hear();
+        if (next.audible) hear();
       });
     }
     rendering = false;

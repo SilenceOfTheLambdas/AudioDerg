@@ -10,7 +10,7 @@ use ad_core::{
 };
 use ad_dsp::{Graph, GraphRecipe, Macros, Preset, Recipe, Rendered, Sampled, Scope};
 use ad_engine::{Clip, Engine, Range};
-use ad_media::{Audio as Buffer, NoteCache, Pyramid, Sounds as SongSounds};
+use ad_media::{Audio as Buffer, NoteCache, PartCache, Pyramid, Sounds as SongSounds};
 use ad_project::{Generated, sound_ids};
 use tauri::State;
 use tauri::ipc::Channel;
@@ -57,7 +57,15 @@ pub struct Audio {
     sounds: Mutex<Sounds>,
     /// Most recently used last.
     cache: Mutex<VecDeque<Cached>>,
+    /// Held while the arrangement renders, so that it is only made once.
     music: Mutex<Music>,
+    /// Instrument parts already synthesised.
+    parts: PartCache,
+    /// Apart from the arrangement, so neither waits for the other.
+    scene: Mutex<SceneRender>,
+    /// Held while generating, so only one generation runs at a time and what
+    /// is already there can still be played.
+    generating: Mutex<()>,
 }
 
 /// What the arrangement is rendered from, kept between edits.
@@ -67,10 +75,13 @@ struct Music {
     sounds: HashMap<String, (Vec<EditOp>, Arc<Buffer>)>,
     /// The last mix: what it was made from, and the result.
     mix: Option<(String, Arc<Prepared>)>,
-    /// The soundscape's notes and last render, apart from the arrangement's so
-    /// that going between the two costs nothing.
+}
+
+/// The soundscape's notes and last render.
+#[derive(Default)]
+struct SceneRender {
     notes: NoteCache,
-    scene: Option<(String, Arc<Prepared>)>,
+    last: Option<(String, Arc<Prepared>)>,
 }
 
 #[derive(Default)]
@@ -78,6 +89,9 @@ struct Sounds {
     next_id: u32,
     generation: u32,
     variations: Vec<Variation>,
+    /// The set a live edit replaced, which may still be asked for while the
+    /// new one is on its way to the screen.
+    before: (u32, Vec<Variation>),
     // One Synth preview, independent of the current Sound FX batch.
     synth: Option<(u32, Variation)>,
 }
@@ -90,10 +104,14 @@ impl Sounds {
         {
             return Ok(sound);
         }
-        self.variations
-            .get(index as usize)
-            .filter(|_| self.generation == id)
-            .ok_or_else(gone)
+        let set = if self.generation == id {
+            &self.variations
+        } else if self.before.0 == id {
+            &self.before.1
+        } else {
+            return Err(gone());
+        };
+        set.get(index as usize).ok_or_else(gone)
     }
 }
 
@@ -108,6 +126,9 @@ impl Audio {
             sounds: Mutex::default(),
             cache: Mutex::default(),
             music: Mutex::default(),
+            parts: PartCache::default(),
+            scene: Mutex::default(),
+            generating: Mutex::default(),
         }
     }
 
@@ -186,9 +207,10 @@ impl Audio {
         }
         let audio = match song.patterns.first() {
             Some(pattern) if one => {
-                ad_media::render_pattern(pattern, song.tempo, song.beats_per_bar, &sounds)
+                let (tempo, beats) = (song.tempo, song.beats_per_bar);
+                ad_media::render_pattern_with(pattern, tempo, beats, &sounds, &self.parts)
             }
-            _ => ad_media::mix(&song, &sounds),
+            _ => ad_media::mix_with(&song, &sounds, &self.parts),
         };
         let prepared = Prepared::new(audio);
         music.mix = Some((key, prepared.clone()));
@@ -200,14 +222,14 @@ impl Audio {
         let scene = scene.clone().validated()?;
         let key = serde_json::to_string(&scene)
             .map_err(|e| invalid("The soundscape could not be read.").detail(e))?;
-        let mut music = lock(&self.music);
-        if let Some((made_from, prepared)) = &music.scene
+        let mut last = lock(&self.scene);
+        if let Some((made_from, prepared)) = &last.last
             && *made_from == key
         {
             return Ok(prepared.clone());
         }
-        let prepared = Prepared::new(ad_media::render_scene(&scene, &mut music.notes));
-        music.scene = Some((key, prepared.clone()));
+        let prepared = Prepared::new(ad_media::render_scene(&scene, &mut last.notes));
+        last.last = Some((key, prepared.clone()));
         Ok(prepared)
     }
 
@@ -463,8 +485,7 @@ pub fn generate(
     if !(1..=MAX_VARIATIONS).contains(&request.variations) {
         return Err(invalid("Choose between 1 and 16 variations."));
     }
-    // Held while rendering, so only one generation runs at a time.
-    let mut sounds = lock(&audio.sounds);
+    let _turn = lock(&audio.generating);
     let made = match &request.graph {
         Some(graph) => from_graph(&audio, &session, &request, graph)?,
         None => from_preset(&request)?,
@@ -473,13 +494,22 @@ pub fn generate(
         audio.engine.stop();
     }
     let (info, mut variations): (Vec<_>, Vec<_>) = made.into_iter().unzip();
+    let mut sounds = lock(&audio.sounds);
     sounds.next_id += 1;
     let id = sounds.next_id;
     if preview {
         sounds.synth = Some((id, variations.pop().ok_or_else(gone)?));
     } else {
+        let replaced = (
+            sounds.generation,
+            std::mem::replace(&mut sounds.variations, variations),
+        );
+        sounds.before = if live.unwrap_or(false) {
+            replaced
+        } else {
+            (0, Vec::new())
+        };
         sounds.generation = id;
-        sounds.variations = variations;
     }
     Ok(Generation {
         id,

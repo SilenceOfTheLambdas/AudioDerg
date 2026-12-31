@@ -1,11 +1,12 @@
 //! Renders patterns and mixes the arrangement. Playback plays this buffer and
 //! export writes it, so what you hear is what you get.
 
-use std::collections::HashMap;
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
-use ad_core::{ClipSource, Instrument, Note, Pattern, STEPS_PER_BEAT, Song, SongClip};
-use ad_dsp::{DrumVoice, Voiced, loop_effects, play_note, render_drum};
+use ad_core::{ClipSource, Instrument, Note, Part, Pattern, STEPS_PER_BEAT, Song, SongClip};
+use ad_dsp::{Voiced, loop_effects, play_note, render_drum};
 
 use crate::{Audio, RATE, convert_channels};
 
@@ -37,77 +38,254 @@ fn add(out: &mut [[f32; 2]], at: usize, sound: &[f32], channels: u16, gain: f32)
 /// One pass of a pattern, made to loop without a seam. Stereo only if one of
 /// its instruments is.
 pub fn render_pattern(pattern: &Pattern, tempo: f64, beats_per_bar: u8, sounds: &Sounds) -> Audio {
+    render_pattern_with(pattern, tempo, beats_per_bar, sounds, &PartCache::default())
+}
+
+/// `render_pattern`, synthesising only the parts `cache` does not hold.
+pub fn render_pattern_with(
+    pattern: &Pattern,
+    tempo: f64,
+    beats_per_bar: u8,
+    sounds: &Sounds,
+    cache: &PartCache,
+) -> Audio {
+    let parts = cache.parts(&[pattern], tempo, beats_per_bar, sounds);
+    let length = pattern_frames(pattern, tempo, beats_per_bar);
+    assemble(length, parts.first().map_or(&[], Vec::as_slice))
+}
+
+/// The parts of a pattern added together.
+fn assemble(length: usize, parts: &[Arc<Audio>]) -> Audio {
+    let mut out = vec![[0.0_f32; 2]; length];
+    let mut stereo = false;
+    for part in parts {
+        stereo |= part.channels > 1;
+        add(&mut out, 0, &part.samples, part.channels, 1.0);
+    }
+    audio_of(out, stereo)
+}
+
+fn audio_of(frames: Vec<[f32; 2]>, stereo: bool) -> Audio {
+    Audio {
+        channels: 1 + u16::from(stereo),
+        rate: RATE,
+        samples: if stereo {
+            frames.into_iter().flatten().collect()
+        } else {
+            frames.into_iter().map(|f| f[0]).collect()
+        },
+    }
+}
+
+/// One instrument of a pattern, with its effects, one pass long.
+fn render_part(
+    pattern: &Pattern,
+    part: &Part,
+    tempo: f64,
+    beats_per_bar: u8,
+    sounds: &Sounds,
+) -> Audio {
     let length = pattern_frames(pattern, tempo, beats_per_bar);
     let step = frames_per_step(tempo);
     let steps = pattern.steps(beats_per_bar);
     let mut out = vec![[0.0_f32; 2]; length];
     let mut stereo = false;
-    let mut drums: HashMap<DrumVoice, Vec<f32>> = HashMap::new();
-    for part in &pattern.parts {
-        let pad = match &part.instrument {
-            Instrument::Sample { asset_id } => sounds.get(asset_id).map(|a| convert_channels(a, 1)),
-            _ => None,
+    let mut drum: Option<Vec<f32>> = None;
+    let pad = match &part.instrument {
+        Instrument::Sample { asset_id } => sounds.get(asset_id).map(|a| convert_channels(a, 1)),
+        _ => None,
+    };
+    let mut played: HashMap<(u8, Option<u8>, u16), Voiced> = HashMap::new();
+    for note in part.notes.iter().filter(|n| u32::from(n.step) < steps) {
+        let late = if note.step % 2 == 1 {
+            f64::from(pattern.swing) * 0.33
+        } else {
+            0.0
         };
-        let mut played: HashMap<(u8, Option<u8>, u16), Voiced> = HashMap::new();
-        // Effects belong to the part, so it is mixed by itself first.
-        let mut own = match &part.instrument {
-            Instrument::Synth { patch } if patch.has_effects() => vec![[0.0_f32; 2]; length],
-            _ => Vec::new(),
-        };
-        let target = if own.is_empty() { &mut out } else { &mut own };
-        for note in part.notes.iter().filter(|n| u32::from(n.step) < steps) {
-            let late = if note.step % 2 == 1 {
-                f64::from(pattern.swing) * 0.33
-            } else {
-                0.0
-            };
-            let at = ((f64::from(note.step) + late) * step).round() as usize;
-            match &part.instrument {
-                Instrument::Synth { patch } => {
-                    let before = (patch.glide > 0.0)
-                        .then(|| previous(&part.notes, note, steps))
-                        .flatten();
-                    // Parts repeat notes a lot; loudness is linear in
-                    // velocity, so one rendering serves them all.
-                    let sound = played
-                        .entry((note.pitch, before, note.length))
-                        .or_insert_with(|| {
-                            let gate = (f64::from(note.length) * step).round() as usize;
-                            play_note(patch, note.pitch, before, gate, 1.0)
-                        });
-                    stereo |= sound.channels > 1;
-                    add(target, at, &sound.samples, sound.channels, note.velocity);
-                }
-                Instrument::Drum { voice } => {
-                    let hit = drums.entry(*voice).or_insert_with(|| render_drum(*voice));
-                    add(target, at, hit, 1, note.velocity * DRUM_LEVEL);
-                }
-                Instrument::Sample { .. } => {
-                    if let Some(pad) = &pad {
-                        add(target, at, &pad.samples, 1, note.velocity);
-                    }
-                }
+        let at = ((f64::from(note.step) + late) * step).round() as usize;
+        match &part.instrument {
+            Instrument::Synth { patch } => {
+                let before = (patch.glide > 0.0)
+                    .then(|| previous(&part.notes, note, steps))
+                    .flatten();
+                // Parts repeat notes a lot; loudness is linear in
+                // velocity, so one rendering serves them all.
+                let sound = played
+                    .entry((note.pitch, before, note.length))
+                    .or_insert_with(|| {
+                        let gate = (f64::from(note.length) * step).round() as usize;
+                        play_note(patch, note.pitch, before, gate, 1.0)
+                    });
+                stereo |= sound.channels > 1;
+                add(&mut out, at, &sound.samples, sound.channels, note.velocity);
             }
-        }
-        if let Instrument::Synth { patch } = &part.instrument
-            && !own.is_empty()
-        {
-            loop_effects(patch, &mut own, step * f64::from(STEPS_PER_BEAT));
-            stereo = true;
-            for (slot, frame) in out.iter_mut().zip(&own) {
-                slot[0] += frame[0];
-                slot[1] += frame[1];
+            Instrument::Drum { voice } => {
+                let hit = drum.get_or_insert_with(|| render_drum(*voice));
+                add(&mut out, at, hit, 1, note.velocity * DRUM_LEVEL);
+            }
+            Instrument::Sample { .. } => {
+                if let Some(pad) = &pad {
+                    add(&mut out, at, &pad.samples, 1, note.velocity);
+                }
             }
         }
     }
-    Audio {
-        channels: 1 + u16::from(stereo),
-        rate: RATE,
-        samples: if stereo {
-            out.into_iter().flatten().collect()
-        } else {
-            out.into_iter().map(|f| f[0]).collect()
-        },
+    if let Instrument::Synth { patch } = &part.instrument
+        && patch.has_effects()
+    {
+        loop_effects(patch, &mut out, step * f64::from(STEPS_PER_BEAT));
+        stereo = true;
+    }
+    audio_of(out, stereo)
+}
+
+/// Audio the cache may keep beyond the last render: about 190 MB.
+const PART_SAMPLES: usize = 48_000_000;
+
+/// Rendered instrument parts, so that a change to the mix, the arrangement or
+/// another part does not synthesise them again. Parts that play a library
+/// sound only copy it, so they are not kept.
+#[derive(Default)]
+pub struct PartCache(Mutex<Kept>);
+
+#[derive(Default)]
+struct Kept {
+    /// What a part was made from, when it was last used and the result.
+    parts: HashMap<String, (u64, Arc<Audio>)>,
+    renders: u64,
+    clock: u64,
+}
+
+impl PartCache {
+    fn kept(&self) -> MutexGuard<'_, Kept> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// How many parts have been synthesised.
+    pub fn renders(&self) -> u64 {
+        self.kept().renders
+    }
+
+    /// The parts of each pattern, rendering side by side those not yet held.
+    fn parts(
+        &self,
+        patterns: &[&Pattern],
+        tempo: f64,
+        beats_per_bar: u8,
+        sounds: &Sounds,
+    ) -> Vec<Vec<Arc<Audio>>> {
+        // Without a key a part is always rendered.
+        let keys: Vec<Vec<Option<String>>> = patterns
+            .iter()
+            .map(|p| {
+                let key = |part: &Part| {
+                    let made_from = (
+                        &part.instrument,
+                        &part.notes,
+                        tempo,
+                        p.steps(beats_per_bar),
+                        p.swing,
+                    );
+                    match part.instrument {
+                        Instrument::Sample { .. } => None,
+                        _ => serde_json::to_string(&made_from).ok(),
+                    }
+                };
+                p.parts.iter().map(key).collect()
+            })
+            .collect();
+        let mut found: Vec<Vec<Option<Arc<Audio>>>> = Vec::new();
+        let mut wanted = Vec::new();
+        {
+            let mut kept = self.kept();
+            kept.clock += 1;
+            let now = kept.clock;
+            let mut asked = HashSet::new();
+            for (p, keys) in keys.iter().enumerate() {
+                let mut row = Vec::new();
+                for (i, key) in keys.iter().enumerate() {
+                    let held = key.as_ref().and_then(|k| kept.parts.get_mut(k));
+                    row.push(held.map(|(used, audio)| {
+                        *used = now;
+                        audio.clone()
+                    }));
+                    // Two parts made the same way are rendered once.
+                    if row[i].is_none() && key.as_ref().is_none_or(|k| asked.insert(k)) {
+                        wanted.push((p, i));
+                    }
+                }
+                found.push(row);
+            }
+        }
+
+        let next = AtomicUsize::new(0);
+        let threads = std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .saturating_sub(2)
+            .clamp(1, wanted.len().max(1));
+        let rendered: Vec<(usize, usize, Arc<Audio>)> = std::thread::scope(|scope| {
+            let jobs: Vec<_> = (0..threads)
+                .map(|_| {
+                    scope.spawn(|| {
+                        let mut made = Vec::new();
+                        while let Some(&(p, i)) = wanted.get(next.fetch_add(1, Ordering::Relaxed)) {
+                            let pattern = patterns[p];
+                            let part = &pattern.parts[i];
+                            let audio = render_part(pattern, part, tempo, beats_per_bar, sounds);
+                            made.push((p, i, Arc::new(audio)));
+                        }
+                        made
+                    })
+                })
+                .collect();
+            jobs.into_iter()
+                .flat_map(|job| job.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))
+                .collect()
+        });
+
+        let mut kept = self.kept();
+        let now = kept.clock;
+        for (p, i, audio) in rendered {
+            kept.renders += 1;
+            if let Some(key) = &keys[p][i] {
+                kept.parts.insert(key.clone(), (now, audio.clone()));
+            }
+            found[p][i] = Some(audio);
+        }
+        let parts = found
+            .into_iter()
+            .zip(&keys)
+            .map(|(row, keys)| {
+                row.into_iter()
+                    .zip(keys)
+                    // A repeat of a part rendered above.
+                    .filter_map(|(audio, key)| {
+                        audio.or_else(|| Some(kept.parts.get(key.as_ref()?)?.1.clone()))
+                    })
+                    .collect()
+            })
+            .collect();
+        kept.trim(now);
+        parts
+    }
+}
+
+impl Kept {
+    /// Forget the parts used longest ago, but never one used at `now`.
+    fn trim(&mut self, now: u64) {
+        let mut total: usize = self.parts.values().map(|(_, a)| a.samples.len()).sum();
+        while total > PART_SAMPLES {
+            let oldest = self
+                .parts
+                .iter()
+                .filter(|(_, (used, _))| *used < now)
+                .min_by_key(|(_, (used, _))| *used)
+                .map(|(key, _)| key.clone());
+            let Some((_, audio)) = oldest.and_then(|key| self.parts.remove(&key)) else {
+                break;
+            };
+            total -= audio.samples.len();
+        }
     }
 }
 
@@ -144,8 +322,8 @@ fn pan_gains(pan: f32, channels: u16) -> [f32; 2] {
     }
 }
 
-/// Every pattern a clip plays, rendered side by side.
-fn render_used<'a>(song: &'a Song, sounds: &Sounds) -> HashMap<&'a str, Audio> {
+/// Every pattern a clip plays.
+fn render_used<'a>(song: &'a Song, sounds: &Sounds, cache: &PartCache) -> HashMap<&'a str, Audio> {
     let used: Vec<&Pattern> = song
         .patterns
         .iter()
@@ -156,37 +334,26 @@ fn render_used<'a>(song: &'a Song, sounds: &Sounds) -> HashMap<&'a str, Audio> {
                 .any(|c| matches!(&c.source, ClipSource::Pattern { id } if *id == p.id))
         })
         .collect();
-    let threads = std::thread::available_parallelism()
-        .map_or(1, |n| n.get())
-        .saturating_sub(2)
-        .max(1);
-    let per_thread = used.len().div_ceil(threads).max(1);
-    std::thread::scope(|scope| {
-        let jobs: Vec<_> = used
-            .chunks(per_thread)
-            .map(|chunk| {
-                scope.spawn(move || {
-                    chunk
-                        .iter()
-                        .map(|p| {
-                            let audio = render_pattern(p, song.tempo, song.beats_per_bar, sounds);
-                            (p.id.as_str(), audio)
-                        })
-                        .collect::<Vec<_>>()
-                })
-            })
-            .collect();
-        jobs.into_iter()
-            .flat_map(|job| job.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))
-            .collect()
-    })
+    let parts = cache.parts(&used, song.tempo, song.beats_per_bar, sounds);
+    used.iter()
+        .zip(parts)
+        .map(|(p, parts)| {
+            let length = pattern_frames(p, song.tempo, song.beats_per_bar);
+            (p.id.as_str(), assemble(length, &parts))
+        })
+        .collect()
 }
 
 /// The whole arrangement in stereo. No limiter: the export matches the mix.
 pub fn mix(song: &Song, sounds: &Sounds) -> Audio {
+    mix_with(song, sounds, &PartCache::default())
+}
+
+/// `mix`, synthesising only the parts `cache` does not hold.
+pub fn mix_with(song: &Song, sounds: &Sounds, cache: &PartCache) -> Audio {
     let frames = song.frames() as usize;
     let mut out = vec![0.0_f32; frames * 2];
-    let patterns = render_used(song, sounds);
+    let patterns = render_used(song, sounds, cache);
     let any_solo = song.tracks.iter().any(|t| t.solo);
     let master = amplitude(song.master_db);
     for track in &song.tracks {
@@ -243,12 +410,13 @@ pub fn mix(song: &Song, sounds: &Sounds) -> Audio {
 /// second time round.
 pub fn mix_region(song: &Song, sounds: &Sounds, (start, end): (u32, u32), wrap: bool) -> Audio {
     let (from, until) = (start as usize * 2, end as usize * 2);
+    let cache = PartCache::default();
     let only = |keep: &dyn Fn(&SongClip) -> bool| {
         let mut part = song.clone();
         for track in &mut part.tracks {
             track.clips.retain(keep);
         }
-        mix(&part, sounds).samples
+        mix_with(&part, sounds, &cache).samples
     };
     // Nothing that begins after the region belongs in it.
     let whole = only(&|c| c.start < end);

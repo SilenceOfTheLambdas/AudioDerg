@@ -14,6 +14,7 @@ import {
   changeTrack,
   findClip,
   framesPerStep,
+  newId,
   patternFrames,
   patternSteps,
   placeClip,
@@ -132,6 +133,19 @@ function TrackHeader({ track, selected }: { track: Track; selected: boolean }) {
   const { edit, set } = useMusic();
   const change = (changes: Partial<Track>, tag?: string) =>
     void edit((s) => changeTrack(s, track.id, changes), tag && `${tag}:${track.id}`);
+  /** Set while a fader is held, so that the whole drag is one step of undo. */
+  const held = useRef("");
+  const fader = {
+    onPointerDown: () => {
+      held.current = `drag:${newId()}:`;
+    },
+    onPointerUp: () => {
+      held.current = "";
+    },
+    onPointerCancel: () => {
+      held.current = "";
+    },
+  };
   const toggle = (name: "mute" | "solo", letter: string, label: string) => (
     <Button
       aria-label={`${label} ${track.name}`}
@@ -189,7 +203,8 @@ function TrackHeader({ track, selected }: { track: Track; selected: boolean }) {
           max={6}
           step={0.5}
           value={track.gainDb}
-          onChange={(e) => change({ gainDb: Number(e.target.value) }, "gain")}
+          {...fader}
+          onChange={(e) => change({ gainDb: Number(e.target.value) }, `${held.current}gain`)}
           onDoubleClick={() => change({ gainDb: 0 })}
           className="min-w-0 flex-1"
         />
@@ -203,7 +218,8 @@ function TrackHeader({ track, selected }: { track: Track; selected: boolean }) {
           max={100}
           centred
           value={Math.round(track.pan * 100)}
-          onChange={(e) => change({ pan: Number(e.target.value) / 100 }, "pan")}
+          {...fader}
+          onChange={(e) => change({ pan: Number(e.target.value) / 100 }, `${held.current}pan`)}
           onDoubleClick={() => change({ pan: 0 })}
           className="min-w-0 flex-1"
         />

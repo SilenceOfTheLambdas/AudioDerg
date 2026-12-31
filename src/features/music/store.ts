@@ -65,8 +65,9 @@ const clean = {
 };
 
 let era = 0;
-/** Replays after edits run one at a time, so the newest is heard last. */
-let following: Promise<unknown> = Promise.resolve();
+/** The replay in flight, and whether the song has changed since it began. */
+let following: Promise<void> | null = null;
+let changed = false;
 let lastTag = "";
 let lastAt = 0;
 let measuring: ReturnType<typeof setTimeout> | undefined;
@@ -103,21 +104,36 @@ export const useMusic = create<Music>((set, get) => {
     }
   }
 
-  /** After a change: what is playing carries on, with the new sound. */
+  async function replay() {
+    const target = musicTarget();
+    const { state, loaded, stop } = useTransport.getState();
+    const pattern = loaded?.startsWith("pattern:") ?? false;
+    if (get().view === "patterns" ? !pattern : loaded !== "song") return;
+    // Resuming would play what it was before the change.
+    if (state.status === "paused") return stop();
+    if (state.status !== "playing") return;
+    // Everything that was playing has been removed.
+    if (!target) return stop();
+    // From the top of the range: `keep` supplies the position.
+    await start(0, true);
+  }
+
+  /**
+   * After a change: what is playing carries on, with the new sound. Changes
+   * made while one replay renders share the next, so they never queue up.
+   */
   function follow() {
-    following = following.then(async () => {
-      const target = musicTarget();
-      const { state, loaded, stop } = useTransport.getState();
-      const pattern = loaded?.startsWith("pattern:") ?? false;
-      if (get().view === "patterns" ? !pattern : loaded !== "song") return;
-      // Resuming would play what it was before the change.
-      if (state.status === "paused") return stop();
-      if (state.status !== "playing") return;
-      // Everything that was playing has been removed.
-      if (!target) return stop();
-      // From the top of the range: `keep` supplies the position.
-      await start(0, true);
-    });
+    changed = true;
+    following ??= (async () => {
+      try {
+        while (changed) {
+          changed = false;
+          await replay();
+        }
+      } finally {
+        following = null;
+      }
+    })();
     return following;
   }
 
@@ -137,7 +153,7 @@ export const useMusic = create<Music>((set, get) => {
   async function commit(next: Song) {
     const from = era;
     set({ song: next });
-    const ok = await enqueueWrite(
+    const write = enqueueWrite(
       "song",
       async (session) => {
         if (from !== era) return;
@@ -146,9 +162,10 @@ export const useMusic = create<Music>((set, get) => {
       },
       true,
     );
-    if (!ok || from !== era) return;
-    measure();
-    await follow();
+    // Heard without waiting for the disk.
+    const heard = follow();
+    if ((await write) && from === era) measure();
+    await heard;
   }
 
   return {
@@ -192,7 +209,8 @@ export const useMusic = create<Music>((set, get) => {
       const next = change(song);
       if (next === song) return;
       const now = Date.now();
-      const merge = tag !== "" && tag === lastTag && now - lastAt < MERGE_MS;
+      // One drag is one step, however long it rests.
+      const merge = tag !== "" && tag === lastTag && (tag.startsWith("drag:") || now - lastAt < MERGE_MS);
       lastTag = tag;
       lastAt = now;
       set({ past: merge ? past : [...past, song].slice(-HISTORY), future: [] });

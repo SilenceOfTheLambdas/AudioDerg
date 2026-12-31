@@ -21,7 +21,10 @@ pub use scene::{
     Event, NoteCache, add_scene, blend, events, new_chords, presence, render_scene, voicings,
     write_scene,
 };
-pub use song::{Sounds, levels, mix, mix_region, pattern_frames, render_pattern};
+pub use song::{
+    PartCache, Sounds, levels, mix, mix_region, mix_with, pattern_frames, render_pattern,
+    render_pattern_with,
+};
 
 /// The rate audio is edited and played at.
 pub const RATE: u32 = 48_000;

@@ -4,7 +4,10 @@ use ad_core::{
     ClipSource, ComposeRequest, Instrument, Mood, Note, Part, Pattern, Scale, Song, SongClip, Track,
 };
 use ad_dsp::{DrumVoice, render_drum, render_note, synth_presets};
-use ad_media::{Audio, Sounds, add_loop, compose, mix, mix_region, pattern_frames, render_pattern};
+use ad_media::{
+    Audio, PartCache, Sounds, add_loop, compose, mix, mix_region, mix_with, pattern_frames,
+    render_pattern,
+};
 
 type Result = std::result::Result<(), Box<dyn std::error::Error>>;
 
@@ -396,4 +399,48 @@ fn chords_on_the_wide_patches_stay_near_the_same_loudness() {
         assert!(peak < 1.4, "{} {peak}", preset.name);
         assert!((-26.0..-12.0).contains(&level), "{} {level}", preset.name);
     }
+}
+
+#[test]
+fn a_change_synthesises_only_what_it_touched() -> Result {
+    let request = ComposeRequest {
+        mood: Mood::Upbeat,
+        bars: 4,
+        seed: 7,
+    };
+    let mut song = add_loop(&Song::default(), request)?;
+    let empty = Sounds::new();
+    let cache = PartCache::default();
+    let same = |song: &Song, cache: &PartCache| {
+        mix_with(song, &empty, cache).samples == mix(song, &empty).samples
+    };
+    assert!(same(&song, &cache));
+    let first = cache.renders();
+    assert!(first > 1);
+
+    // The faders and the clips only mix.
+    song.tracks[0].gain_db -= 6.0;
+    song.tracks[0].pan = 0.5;
+    song.tracks[1].mute = true;
+    song.tracks[0].clips[0].start += 4_800;
+    song.master_db = -3.0;
+    assert!(same(&song, &cache));
+    assert_eq!(cache.renders(), first);
+
+    // A note changes one part.
+    let note = song
+        .patterns
+        .iter_mut()
+        .flat_map(|p| &mut p.parts)
+        .find_map(|part| part.notes.first_mut())
+        .ok_or("a loop has notes")?;
+    note.velocity *= 0.5;
+    assert!(same(&song, &cache));
+    assert_eq!(cache.renders(), first + 1);
+
+    // A new tempo changes all of them.
+    song.tempo += 1.0;
+    assert!(same(&song, &cache));
+    assert_eq!(cache.renders(), 2 * first + 1);
+    Ok(())
 }
