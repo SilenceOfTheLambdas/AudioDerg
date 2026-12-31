@@ -10,6 +10,8 @@ import {
   removePattern,
   scalePitches,
   setTempo,
+  snapEdge,
+  snapMove,
   snapTo,
   splitClip,
   toggleNote,
@@ -121,4 +123,51 @@ it("builds patterns and notes", () => {
     source: { kind: "pattern", id: "1" },
   });
   expect(removePattern(withClip, "1").tracks[0]?.clips).toEqual([]);
+});
+
+describe("snapping beside other clips", () => {
+  // At 120 BPM a beat is 24,000 frames; the first sound ends between two.
+  const first = clip("a", 0, 30_000);
+  const second = clip("b", 30_000, 30_000);
+  const track = {
+    id: "t",
+    name: "T",
+    color: "#fff",
+    gainDb: 0,
+    pan: 0,
+    mute: false,
+    solo: false,
+    clips: [first, second],
+  };
+  const song: Song = { ...empty, tracks: [track] };
+  const reach = 8_000;
+
+  it("goes back beside a neighbour that ends off the grid", () => {
+    for (const raw of [28_000, 30_000, 33_000, 37_000]) {
+      expect(snapMove(song, "beat", track, second, raw, reach)).toBe(30_000);
+    }
+    expect(snapMove(song, "off", track, second, 27_000, reach)).toBe(30_000);
+  });
+
+  it("butts up to a neighbour from either side and still follows the grid", () => {
+    const loose = clip("c", 200_000, 10_000);
+    const wide = { ...track, clips: [clip("d", 100_000, 30_000), loose] };
+    expect(snapMove(song, "beat", wide, loose, 132_000, reach)).toBe(130_000);
+    expect(snapMove(song, "beat", wide, loose, 91_000, reach)).toBe(90_000);
+    expect(snapMove(song, "beat", wide, loose, 170_000, reach)).toBe(168_000);
+    // Well inside a long clip is still refused: it stays on the grid.
+    const long = { ...track, clips: [clip("e", 100_000, 120_000), loose] };
+    expect(snapMove(song, "beat", long, loose, 160_000, reach)).toBe(168_000);
+  });
+
+  it("trims an edge up to a neighbour and no further", () => {
+    const cut = { ...first, length: 20_000 };
+    const wide = { ...track, clips: [cut, second] };
+    expect(snapEdge(song, "beat", wide, cut, "end", 29_000, reach)).toBe(30_000);
+    expect(snapEdge(song, "beat", wide, cut, "end", 47_000, reach)).toBe(30_000);
+    const late = { ...second, start: 40_000, length: 20_000 };
+    expect(snapEdge(song, "beat", { ...track, clips: [first, late] }, late, "start", 26_000, reach)).toBe(
+      30_000,
+    );
+  });
 });

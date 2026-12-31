@@ -46,6 +46,62 @@ export function snapTo(song: Song, snap: Snap, frames: number) {
   return Math.max(0, Math.round(Math.round(frames / size) * size));
 }
 
+/** How close an edge must be to pull. Never more than half the grid's spacing. */
+const pull = (song: Song, snap: Snap, reach: number) =>
+  snap === "off" ? reach : Math.min(reach, snapFrames(song, snap) / 2);
+
+const closest = (frames: number[], to: number) =>
+  [...frames].sort((a, b) => Math.abs(a - to) - Math.abs(b - to))[0];
+
+/**
+ * Where a clip dragged to `raw` on `track` should start. Besides the grid it
+ * snaps against its neighbours and back to where it came from, neither of which
+ * need be on the grid. `reach` is how far in frames an edge pulls.
+ */
+export function snapMove(song: Song, snap: Snap, track: Track, clip: SongClip, raw: number, reach: number) {
+  const beside = track.clips
+    .filter((c) => c.id !== clip.id)
+    .flatMap((c) => [c.start + c.length, c.start - clip.length]);
+  const open = [clip.start, ...beside].filter((start) => fits(track, { ...clip, start }));
+  const near = (within: number) =>
+    closest(
+      open.filter((start) => Math.abs(start - raw) <= within),
+      raw,
+    );
+  const grid = snapTo(song, snap, raw);
+  const held = near(pull(song, snap, reach));
+  if (held !== undefined) return held;
+  if (fits(track, { ...clip, start: grid })) return grid;
+  // The grid line is under a neighbour: settle against it instead.
+  return near(Math.max(reach, snapFrames(song, snap))) ?? grid;
+}
+
+/** The same for one edge being trimmed to `raw`, which stops at a neighbour. */
+export function snapEdge(
+  song: Song,
+  snap: Snap,
+  track: Track,
+  clip: SongClip,
+  edge: "start" | "end",
+  raw: number,
+  reach: number,
+) {
+  const end = clip.start + clip.length;
+  const others = track.clips.filter((c) => c.id !== clip.id);
+  const limit =
+    edge === "start"
+      ? Math.max(0, ...others.map((c) => c.start + c.length).filter((at) => at <= clip.start))
+      : Math.min(MAX_SONG_FRAMES, ...others.map((c) => c.start).filter((at) => at >= end));
+  const home = edge === "start" ? clip.start : end;
+  const within = pull(song, snap, reach);
+  const held = closest(
+    [home, limit].filter((at) => Math.abs(at - raw) <= within),
+    raw,
+  );
+  const frame = held ?? snapTo(song, snap, raw);
+  return edge === "start" ? Math.max(frame, limit) : Math.min(frame, limit);
+}
+
 export const songFrames = (song: Song) =>
   song.tracks.reduce((end, t) => t.clips.reduce((e, c) => Math.max(e, c.start + c.length), end), 0);
 

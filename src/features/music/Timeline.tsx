@@ -21,13 +21,17 @@ import {
   patternFrames,
   patternSteps,
   placeClip,
+  snapEdge,
   snapFrames,
+  snapMove,
   snapTo,
   songFrames,
   trimClip,
 } from "./edit.ts";
 import { useMusic } from "./store.ts";
 
+/** How near, in pixels, a clip edge pulls another to it. */
+const PULL = 10;
 const HEADER = "w-56 shrink-0 bg-bg";
 const ROW = 72;
 /** Longest audio, in pixels, drawn whole so that trimming only crops it. */
@@ -341,6 +345,7 @@ function dragClip(event: ReactPointerEvent, id: string, edge?: "start" | "end") 
   set({ clipId: id, trackId: track.id });
   const row = song.tracks.indexOf(track);
   const end = clip.start + clip.length;
+  const reach = (PULL / zoom) * RATE;
   let ghost: Ghost | null = null;
   const show = (next: Ghost | null) => {
     ghost = next;
@@ -349,10 +354,11 @@ function dragClip(event: ReactPointerEvent, id: string, edge?: "start" | "end") 
   startDrag(event, {
     ...scrolling(event.currentTarget),
     move: (dx, dy, { shiftKey }) => {
-      const by = shiftKey ? "off" : snap;
       const delta = (dx / zoom) * RATE;
+      // Shift places it exactly where the pointer is.
+      const free = Math.max(0, Math.round((edge === "end" ? end : clip.start) + delta));
       if (edge) {
-        const frame = snapTo(song, by, (edge === "start" ? clip.start : end) + delta);
+        const frame = shiftKey ? free : snapEdge(song, snap, track, clip, edge, free, reach);
         const next = trimClip(song, id, edge, frame);
         // Running into a neighbour: stay at the last length that fitted.
         const trimmed = next !== song && findClip(next, id)?.clip;
@@ -360,7 +366,7 @@ function dragClip(event: ReactPointerEvent, id: string, edge?: "start" | "end") 
       } else {
         const lane = Math.max(0, Math.min(song.tracks.length - 1, row + Math.round(dy / ROW)));
         const target = song.tracks[lane] as Track;
-        const start = snapTo(song, by, clip.start + delta);
+        const start = shiftKey ? free : snapMove(song, snap, target, clip, free, reach);
         show({ ...clip, trackId: target.id, start, free: fits(target, { ...clip, start }) });
       }
     },
